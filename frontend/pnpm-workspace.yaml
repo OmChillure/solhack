@@ -1,0 +1,6 @@
+allowBuilds:
+  '@reown/appkit': false
+minimumReleaseAgeExclude:
+  - '@privy-io/api-base@2.2.0'
+  - '@privy-io/js-sdk-core@0.82.0'
+  - '@privy-io/react-auth@3.52.2'

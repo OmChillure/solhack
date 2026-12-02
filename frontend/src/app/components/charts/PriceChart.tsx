@@ -1,0 +1,189 @@
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { usdPrice } from '../../lib/format'
+import type { Series } from '../../types'
+
+const M = { top: 14, right: 70, bottom: 28, left: 4 }
+
+function niceTicks(min: number, max: number, count = 4) {
+  const span = max - min || Math.abs(max) || 1
+  const raw = span / count
+  const mag = 10 ** Math.floor(Math.log10(raw))
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => span / s <= count) ?? 10 * mag
+  const out: number[] = []
+  for (let v = Math.ceil(min / step) * step; v <= max + step * 1e-6; v += step) out.push(+v.toFixed(10))
+  return out
+}
+
+const fmtTime = (t: number, spanMs: number) =>
+  new Date(t).toLocaleString('en-US', spanMs <= 2 * 86400_000 ? { hour: 'numeric', minute: '2-digit' } : spanMs <= 400 * 86400_000 ? { month: 'short', day: 'numeric' } : { month: 'short', year: '2-digit' })
+
+const fmtFull = (t: number) =>
+  new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+
+/**
+ * Single-series price area chart (amber, 2px line) with crosshair + tooltip on
+ * hover/touch, arrow-key scrubbing, and a data-table toggle for screen readers.
+ */
+export function PriceChart({ series, label, height = 280 }: { series: Series; label: string; height?: number }) {
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(640)
+  const [active, setActive] = useState<number | null>(null)
+  const [showTable, setShowTable] = useState(false)
+  const gradId = useId()
+
+  useEffect(() => {
+    const el = wrapRef.current
+    if (!el) return
+    const ro = new ResizeObserver(([e]) => e && setWidth(Math.max(260, Math.round(e.contentRect.width))))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  const pts = useMemo(() => series.filter(([t, v]) => Number.isFinite(t) && Number.isFinite(v)), [series])
+
+  const geo = useMemo(() => {
+    if (pts.length < 2) return null
+    const t0 = pts[0]![0]
+    const t1 = pts[pts.length - 1]![0]
+    let lo = Infinity
+    let hi = -Infinity
+    for (const [, v] of pts) {
+      if (v < lo) lo = v
+      if (v > hi) hi = v
+    }
+    const pad = (hi - lo) * 0.08 || Math.abs(hi) * 0.02 || 1
+    const yMin = lo - pad
+    const yMax = hi + pad
+    const iw = width - M.left - M.right
+    const ih = height - M.top - M.bottom
+    const x = (t: number) => M.left + ((t - t0) / (t1 - t0 || 1)) * iw
+    const y = (v: number) => M.top + (1 - (v - yMin) / (yMax - yMin)) * ih
+    const line = pts.map(([t, v], i) => `${i ? 'L' : 'M'}${x(t).toFixed(1)},${y(v).toFixed(1)}`).join('')
+    const area = `${line}L${x(t1).toFixed(1)},${M.top + ih}L${x(t0).toFixed(1)},${M.top + ih}Z`
+    const yTicks = niceTicks(yMin, yMax, 4).filter((v) => v >= yMin && v <= yMax)
+    const xTicks = Array.from({ length: 5 }, (_, i) => t0 + ((t1 - t0) * (i + 0.5)) / 5)
+    return { t0, t1, x, y, line, area, yTicks, xTicks, iw, ih, lo, hi }
+  }, [pts, width, height])
+
+  if (!geo) return <div className="chart-empty">Not enough price history for this range.</div>
+
+  const nearest = (px: number) => {
+    const t = geo.t0 + ((px - M.left) / geo.iw) * (geo.t1 - geo.t0)
+    let a = 0
+    let b = pts.length - 1
+    while (b - a > 1) {
+      const m = (a + b) >> 1
+      if (pts[m]![0] < t) a = m
+      else b = m
+    }
+    return t - pts[a]![0] < pts[b]![0] - t ? a : b
+  }
+
+  const onMove = (e: PointerEvent<SVGRectElement>) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    setActive(nearest(M.left + ((e.clientX - r.left) / r.width) * geo.iw))
+  }
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+    e.preventDefault()
+    const stride = e.shiftKey ? 10 : 1
+    setActive((i) => Math.min(pts.length - 1, Math.max(0, (i ?? pts.length - 1) + (e.key === 'ArrowRight' ? stride : -stride))))
+  }
+
+  const ap = active !== null ? pts[active] : undefined
+  const first = pts[0]![1]
+  const last = pts[pts.length - 1]![1]
+  const span = geo.t1 - geo.t0
+  const tipLeft = ap ? geo.x(ap[0]) : 0
+  const flip = tipLeft > width - 190
+
+  return (
+    <figure className="chart">
+      <div
+        ref={wrapRef}
+        className="chart__plot"
+        tabIndex={0}
+        role="img"
+        aria-label={`${label}: from ${usdPrice(first)} to ${usdPrice(last)}; low ${usdPrice(geo.lo)}, high ${usdPrice(geo.hi)}. Use arrow keys to inspect points.`}
+        onKeyDown={onKey}
+        onBlur={() => setActive(null)}
+      >
+        <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
+          <defs>
+            <linearGradient id={gradId} x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          {geo.yTicks.map((v) => (
+            <g key={v}>
+              <line x1={M.left} x2={M.left + geo.iw} y1={geo.y(v)} y2={geo.y(v)} className="chart__grid" />
+              <text x={width - 4} y={geo.y(v)} dy="0.32em" textAnchor="end" className="chart__tick">
+                {usdPrice(v)}
+              </text>
+            </g>
+          ))}
+          {geo.xTicks.map((t) => (
+            <text key={t} x={geo.x(t)} y={height - 8} textAnchor="middle" className="chart__tick">
+              {fmtTime(t, span)}
+            </text>
+          ))}
+          <path d={geo.area} fill={`url(#${gradId})`} />
+          <path d={geo.line} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+          {ap && (
+            <g pointerEvents="none">
+              <line x1={geo.x(ap[0])} x2={geo.x(ap[0])} y1={M.top} y2={M.top + geo.ih} className="chart__cross" />
+              <circle cx={geo.x(ap[0])} cy={geo.y(ap[1])} r="5" fill="var(--accent)" stroke="var(--surface)" strokeWidth="2" />
+            </g>
+          )}
+          {/* Hit area larger than the line: the whole plot. */}
+          <rect
+            x={M.left}
+            y={0}
+            width={geo.iw}
+            height={height}
+            fill="transparent"
+            onPointerMove={onMove}
+            onPointerDown={onMove}
+            onPointerLeave={() => setActive(null)}
+          />
+        </svg>
+        {ap && (
+          <div className="chart__tip" style={{ left: tipLeft, transform: `translateX(${flip ? 'calc(-100% - 12px)' : '12px'})` }}>
+            <div className="chart__tip-v">{usdPrice(ap[1])}</div>
+            <div className="chart__tip-t">{fmtFull(ap[0])}</div>
+          </div>
+        )}
+      </div>
+      <figcaption className="chart__cap">
+        <span>{label}</span>
+        <button type="button" className="linkish" onClick={() => setShowTable((v) => !v)} aria-expanded={showTable}>
+          {showTable ? 'Hide data' : 'View data'}
+        </button>
+      </figcaption>
+      {showTable && (
+        <div className="chart__table">
+          <table className="tbl tbl--compact">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th className="num">Price</th>
+              </tr>
+            </thead>
+            <tbody>
+              {pts
+                .filter((_, i) => i % Math.max(1, Math.floor(pts.length / 60)) === 0 || i === pts.length - 1)
+                .reverse()
+                .map(([t, v]) => (
+                  <tr key={t}>
+                    <td>{fmtFull(t)}</td>
+                    <td className="num">{usdPrice(v)}</td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </figure>
+  )
+}

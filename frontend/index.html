@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Nine pages, one system, zero cleanup. A dark-mode website template for small studios that build well and have never had a week to design their own site."
+    />
+    <meta name="theme-color" content="#000000" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Umbra — a dark-mode agency system</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap"
+    />
+
+    <!-- Must run before first paint: skip the intro veil on repeat visits / reduced motion. -->
+    <script>
+      try {
+        var r = document.documentElement,
+          m = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        sessionStorage.getItem("umbra-veil") && !m && r.classList.add("veiled");
+        (sessionStorage.getItem("umbra-intro") || sessionStorage.getItem("umbra-veil")) &&
+          r.classList.add("no-intro");
+      } catch (e) {}
+    </script>
+    <noscript><style>.intro{display:none}</style></noscript>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

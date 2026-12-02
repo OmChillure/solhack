@@ -1,0 +1,10 @@
+/** Public (browser) configuration. Only VITE_* vars exist here — never secrets. */
+const clean = (v: string | undefined) => (v && v.trim() ? v.trim() : undefined)
+
+export const env = {
+  privyAppId: clean(import.meta.env.VITE_PRIVY_APP_ID),
+  privyClientId: clean(import.meta.env.VITE_PRIVY_CLIENT_ID),
+  walletConnectProjectId: clean(import.meta.env.VITE_WALLETCONNECT_PROJECT_ID),
+  /** '' = same origin (Vite dev proxy / reverse proxy in prod). */
+  apiUrl: (clean(import.meta.env.VITE_API_URL) ?? '').replace(/\/$/, ''),
+}
