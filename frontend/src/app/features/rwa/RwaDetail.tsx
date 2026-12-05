@@ -1,28 +1,28 @@
-import { useState } from 'react'
-import { PriceChart } from '../../components/charts/PriceChart'
-import { AssetIcon, CopyButton, Segmented, StatTile } from '../../components/ui/bits'
+import { useState, type ReactNode } from 'react'
+import { CandleChart } from '../../components/charts/CandleChart'
+import { AssetIcon, Segmented, StatTile } from '../../components/ui/bits'
 import { Change } from '../../components/ui/Change'
 import { ErrorNote } from '../../components/ui/ErrorNote'
 import { StarButton } from '../../components/ui/StarButton'
-import { useRwaChart, useRwaDetail, useRwaTickers } from '../../hooks/queries'
-import { RANGES, TYPE_LABEL, type Range } from '../../lib/constants'
-import { chainLabel, pct, shortAddr, usdCompact, usdPrice } from '../../lib/format'
-import { SolanaTokenPanel } from '../onchain/SolanaTokenPanel'
+import { useCoinOhlcv, useRwaDetail, useTokenPrices, type Timeframe } from '../../hooks/queries'
+import { TYPE_LABEL } from '../../lib/constants'
+import { chainLabel, usdCompact, usdPrice } from '../../lib/format'
+import type { RwaDetail as RwaDetailT } from '../../types'
+import { TokenInsights } from './TokenInsights'
+import { TradePanel } from './TradePanel'
 
-/** Everything about one real-world asset: price, every tokenized version, venues, on-chain. */
+type Mode = 'trade' | 'data' | 'charts'
+
 export function RwaDetail({ id }: { id: string }) {
-  const [days, setDays] = useState<Range>('30')
-  const [mint, setMint] = useState<string | null>(null)
+  const [mode, setMode] = useState<Mode>('trade')
   const detail = useRwaDetail(id)
-  const chart = useRwaChart(id, days)
-  const tickers = useRwaTickers(id)
 
   if (detail.isError) return <ErrorNote error={detail.error} what="This asset" onRetry={() => detail.refetch()} />
   if (detail.isPending) return <div className="skel-block skel-block--tall" />
 
   const d = detail.data
   const m = d.tokenized_market_data
-  const tokens = [...(d.tokens ?? [])].sort((a, b) => Number(!!b.platforms?.solana) - Number(!!a.platforms?.solana))
+  const onSolana = (d.tokens ?? []).filter((t) => t.platforms?.solana).length
 
   return (
     <article className="detail">
@@ -43,148 +43,108 @@ export function RwaDetail({ id }: { id: string }) {
         <span className="muted">24h</span>
       </div>
 
-      <div className="tiles tiles--4">
-        <StatTile label="Tokenized market cap" value={usdCompact(m?.market_cap)} sub={<Change value={m?.market_cap_change_percentage_24h} />} />
-        <StatTile label="Volume 24h" value={usdCompact(m?.total_volume)} />
-        <StatTile label="24h range" value={`${usdPrice(m?.low_24h)} – ${usdPrice(m?.high_24h)}`} />
-        <StatTile label="Tokenized versions" value={String(d.tokens?.length ?? 0)} sub={`${tokens.filter((t) => t.platforms?.solana).length} on Solana`} />
-      </div>
+      <Segmented<Mode>
+        label="View"
+        value={mode}
+        onChange={setMode}
+        options={[
+          { value: 'trade', label: 'Trade' },
+          { value: 'charts', label: 'Charts' },
+          { value: 'data', label: 'Data' },
+        ]}
+      />
 
-      <section className="detail__section">
-        <div className="section-head">
-          <h3>Price</h3>
-          <Segmented<Range> label="Chart range" value={days} onChange={setDays} options={RANGES.map((r) => ({ ...r }))} />
+      {mode === 'trade' && <TradePanel detail={d} />}
+
+      {mode === 'data' && (
+        <div className="tiles tiles--4">
+          <StatTile label="Tokenized market cap" value={usdCompact(m?.market_cap)} sub={<Change value={m?.market_cap_change_percentage_24h} />} />
+          <StatTile label="Volume 24h" value={usdCompact(m?.total_volume)} />
+          <StatTile label="24h range" value={`${usdPrice(m?.low_24h)} – ${usdPrice(m?.high_24h)}`} />
+          <StatTile label="Tokenized versions" value={String(d.tokens?.length ?? 0)} sub={`${onSolana} on Solana`} />
         </div>
-        {chart.isError ? (
-          <ErrorNote error={chart.error} what="Price history" onRetry={() => chart.refetch()} />
-        ) : chart.isPending ? (
-          <div className="skel-block" />
-        ) : (
-          <>
-            <PriceChart series={chart.data.prices} label={`${d.name} tokenized price (USD)`} />
-            {chart.data.source?.kind === 'token' && (
-              <p className="muted small">
-                Showing {chart.data.source.name ?? chart.data.source.id}. The aggregate RWA chart needs a paid CoinGecko plan.
-              </p>
-            )}
-          </>
-        )}
-      </section>
+      )}
 
-      <section className="detail__section">
-        <h3>Tokenized versions</h3>
-        <div className="tbl-wrap">
-          <table className="tbl tbl--compact">
-            <thead>
-              <tr>
-                <th>Token</th>
-                <th>Issuer</th>
-                <th>Chains</th>
-                <th>Solana mint</th>
-              </tr>
-            </thead>
-            <tbody>
-              {tokens.map((t) => {
-                const sol = t.platforms?.solana
-                return (
-                  <tr key={t.id} className={sol && mint === sol ? 'is-selected' : ''}>
-                    <td>
-                      <div className="asset__name">{t.name}</div>
-                      <div className="asset__sub">{t.symbol.toUpperCase()}</div>
-                    </td>
-                    <td>{t.issuer_details?.name ?? '—'}</td>
-                    <td>
-                      <div className="chips">
-                        {Object.keys(t.platforms ?? {}).map((c) => (
-                          <span key={c} className={`chip${c === 'solana' ? ' chip--sol' : ''}`}>
-                            {chainLabel(c)}
-                          </span>
-                        ))}
-                      </div>
-                    </td>
-                    <td>
-                      {sol ? (
-                        <div className="mint">
-                          <code title={sol}>{shortAddr(sol, 5, 5)}</code>
-                          <CopyButton text={sol} />
-                          <button type="button" className="mini-btn mini-btn--accent" onClick={() => setMint(mint === sol ? null : sol)} aria-expanded={mint === sol}>
-                            {mint === sol ? 'Hide' : 'On-chain'}
-                          </button>
-                        </div>
-                      ) : (
-                        <span className="muted">—</span>
-                      )}
-                    </td>
-                  </tr>
-                )
-              })}
-              {!tokens.length && (
-                <tr>
-                  <td colSpan={4} className="empty">
-                    No tokenized versions listed.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-        {mint && <SolanaTokenPanel address={mint} />}
-      </section>
-
-      <section className="detail__section">
-        <h3>Where it trades</h3>
-        {tickers.isError ? (
-          <ErrorNote error={tickers.error} what="Venue liquidity" />
-        ) : tickers.isPending ? (
-          <div className="skel-block skel-block--sm" />
-        ) : (
-          <div className="tbl-wrap">
-            <table className="tbl tbl--compact">
-              <thead>
-                <tr>
-                  <th>Venue</th>
-                  <th>Pair</th>
-                  <th className="num">Price</th>
-                  <th className="num">Spread</th>
-                  <th className="num">Volume 24h</th>
-                  <th className="num">Depth ±2%</th>
-                </tr>
-              </thead>
-              <tbody>
-                {tickers.data.tickers.slice(0, 15).map((t, i) => (
-                  <tr key={`${t.market.identifier}-${t.base}-${t.target}-${i}`}>
-                    <td>
-                      {t.trade_url ? (
-                        <a href={t.trade_url} target="_blank" rel="noreferrer">
-                          {t.market.name}
-                        </a>
-                      ) : (
-                        t.market.name
-                      )}
-                    </td>
-                    <td className="muted">
-                      {t.base}/{t.target}
-                    </td>
-                    <td className="num">{usdPrice(t.converted_last?.usd)}</td>
-                    <td className="num">{t.bid_ask_spread_percentage == null ? '—' : pct(t.bid_ask_spread_percentage).replace('+', '')}</td>
-                    <td className="num">{usdCompact(t.converted_volume?.usd)}</td>
-                    <td className="num muted">
-                      {t.cost_to_move_up_usd != null ? `${usdCompact(t.cost_to_move_down_usd)} / ${usdCompact(t.cost_to_move_up_usd)}` : '—'}
-                    </td>
-                  </tr>
-                ))}
-                {!tickers.data.tickers.length && (
-                  <tr>
-                    <td colSpan={6} className="empty">
-                      No venues reported.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+      {mode !== 'trade' && <TokenTabs detail={d} mode={mode} />}
     </article>
   )
 }
+
+const CHART_CHAINS = ['solana', 'ethereum', 'base', 'binance-smart-chain', 'arbitrum-one']
+
+const TIMEFRAMES: { value: Timeframe; label: string }[] = [
+  { value: '5m', label: '5m' },
+  { value: '15m', label: '15m' },
+  { value: '1h', label: '1H' },
+  { value: '4h', label: '4H' },
+  { value: '1d', label: '1D' },
+]
+
+/** Charts and Data are about one tokenized version; the picker is shared so the choice sticks between them. */
+function TokenTabs({ detail, mode }: { detail: RwaDetailT; mode: Exclude<Mode, 'trade'> }) {
+  const [picked, setPicked] = useState<string | null>(null)
+
+  const tokens = (detail.tokens ?? []).filter((t) => CHART_CHAINS.some((c) => t.platforms?.[c]))
+  const prices = useTokenPrices(
+    tokens.map((t) => t.id),
+    'usd',
+  )
+
+  const volume = new Map((prices.data ?? []).map((m) => [m.id, m.total_volume ?? 0]))
+  const ranked = [...tokens].sort((a, b) => (volume.get(b.id) ?? 0) - (volume.get(a.id) ?? 0))
+  const tokenId = picked ?? (prices.isPending ? null : (ranked[0]?.id ?? null))
+
+  if (!tokens.length) return <div className="note">No on-chain version of {detail.name} yet.</div>
+
+  const picker = (
+    <select className="input chart-pick" value={tokenId ?? ''} onChange={(e) => setPicked(e.target.value)} aria-label="Tokenized version">
+      {ranked.map((t) => (
+        <option key={t.id} value={t.id}>
+          {t.issuer_details?.name ?? t.name} · {t.symbol.toUpperCase()}
+        </option>
+      ))}
+    </select>
+  )
+
+  if (!tokenId) return <div className="skel-block skel-block--tall" />
+
+  return mode === 'charts' ? (
+    <ChartView tokenId={tokenId} picker={picker} />
+  ) : (
+    <section className="detail__section">
+      <div className="section-head">{picker}</div>
+      <TokenInsights tokenId={tokenId} />
+    </section>
+  )
+}
+
+function ChartView({ tokenId, picker }: { tokenId: string; picker: ReactNode }) {
+  const [tf, setTf] = useState<Timeframe>('1h')
+  const ohlcv = useCoinOhlcv(tokenId, tf)
+
+  return (
+    <section className="detail__section">
+      <div className="section-head">
+        {picker}
+        <Segmented<Timeframe> label="Timeframe" value={tf} onChange={setTf} options={TIMEFRAMES} />
+      </div>
+
+      {ohlcv.isError ? (
+        <ErrorNote error={ohlcv.error} what="Candles" onRetry={() => ohlcv.refetch()} />
+      ) : ohlcv.isPending ? (
+        <div className="skel-block skel-block--tall" />
+      ) : ohlcv.data.candles.length ? (
+        <>
+          <CandleChart candles={ohlcv.data.candles} />
+          <p className="muted small">
+            On-chain trades on {chainLabel(PLATFORM_OF[ohlcv.data.network] ?? ohlcv.data.network)}, USD. Data by GeckoTerminal.
+          </p>
+        </>
+      ) : (
+        <div className="note">No trades in this timeframe.</div>
+      )}
+    </section>
+  )
+}
+
+const PLATFORM_OF: Record<string, string> = { solana: 'solana', eth: 'ethereum', base: 'base', bsc: 'binance-smart-chain', arbitrum: 'arbitrum-one' }

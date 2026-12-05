@@ -2,19 +2,17 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { api, qs } from '../lib/api'
 import type {
   AppUser,
+  PlatformWallet,
   AssetType,
   Category,
   ChartResponse,
   CoinDetail,
   CoinMarket,
-  HoldersResponse,
-  OnchainToken,
-  PoolsResponse,
+  NewsItem,
+  OhlcvResponse,
+  TokenProfile,
   RwaDetail,
   RwaMarket,
-  SearchResult,
-  Ticker,
-  Trade,
   WatchItem,
   WatchKind,
 } from '../types'
@@ -30,10 +28,20 @@ export const useSessionSync = (enabled: boolean) =>
     enabled,
     staleTime: Infinity,
     queryFn: () =>
-      api<{ user: AppUser; wallets: string[]; profileSynced: boolean }>('/api/auth/sync', {
+      api<{ user: AppUser; wallets: string[]; profileSynced: boolean; platformWallet: PlatformWallet | null; platformWallets: PlatformWallet[] }>('/api/auth/sync', {
         method: 'POST',
         identity: true,
       }),
+  })
+
+/** The signed-in user's account and platform wallet (for the profile page). */
+export const useMe = () =>
+  useQuery({
+    queryKey: ['me'],
+    queryFn: () =>
+      api<{ user: AppUser; session: { expiresAt: number }; platformWallet: PlatformWallet | null; platformWallets: PlatformWallet[] }>(
+        '/api/auth/me',
+      ),
   })
 
 /* ── RWA ─────────────────────────────────────────────────── */
@@ -70,21 +78,6 @@ export const useRwaByIds = (ids: string[]) =>
 export const useRwaDetail = (id: string | null) =>
   useQuery({ queryKey: ['rwa', 'detail', id], enabled: !!id, queryFn: () => api<RwaDetail>(`/api/rwa/${id}`) })
 
-export const useRwaChart = (id: string | null, days: string) =>
-  useQuery({
-    queryKey: ['rwa', 'chart', id, days],
-    enabled: !!id,
-    staleTime: 5 * 60_000,
-    queryFn: () => api<ChartResponse>(`/api/rwa/${id}/chart${qs({ days })}`),
-  })
-
-export const useRwaTickers = (id: string | null) =>
-  useQuery({
-    queryKey: ['rwa', 'tickers', id],
-    enabled: !!id,
-    queryFn: () => api<{ name: string; tickers: Ticker[] }>(`/api/rwa/${id}/tickers${qs({ depth: true })}`),
-  })
-
 /* ── coins / categories ──────────────────────────────────── */
 
 export const useCategoryMarkets = (category: string) =>
@@ -104,6 +97,15 @@ export const useCoinsByIds = (ids: string[]) =>
       api<CoinMarket[]>(`/api/coins/markets${qs({ ids: ids.join(','), sparkline: true, price_change_percentage: '7d' })}`),
   })
 
+/** Live prices for a set of tokens in any CoinGecko vs_currency (usd, inr, eur, btc…). */
+export const useTokenPrices = (ids: string[], currency: string) =>
+  useQuery({
+    queryKey: ['coins', 'prices', ids, currency],
+    enabled: ids.length > 0,
+    staleTime: 60_000,
+    queryFn: () => api<CoinMarket[]>(`/api/coins/markets${qs({ ids: ids.join(','), vs_currency: currency, per_page: 250 })}`),
+  })
+
 export const useCoinDetail = (id: string | null) =>
   useQuery({ queryKey: ['coins', 'detail', id], enabled: !!id, queryFn: () => api<CoinDetail>(`/api/coins/${id}`) })
 
@@ -115,57 +117,36 @@ export const useCoinChart = (id: string | null, days: string) =>
     queryFn: () => api<ChartResponse>(`/api/coins/${id}/chart${qs({ days })}`),
   })
 
+export type Timeframe = '5m' | '15m' | '1h' | '4h' | '1d'
+
+export const useCoinOhlcv = (id: string | null, tf: Timeframe) =>
+  useQuery({
+    queryKey: ['coins', 'ohlcv', id, tf],
+    enabled: !!id,
+    queryFn: () => api<OhlcvResponse>(`/api/coins/${id}/ohlcv${qs({ tf })}`),
+  })
+
+export const useCoinProfile = (id: string | null) =>
+  useQuery({
+    queryKey: ['coins', 'profile', id],
+    enabled: !!id,
+    staleTime: 5 * 60_000,
+    queryFn: () => api<TokenProfile>(`/api/coins/${id}/profile`),
+  })
+
+export const useCoinNews = (id: string | null) =>
+  useQuery({
+    queryKey: ['coins', 'news', id],
+    enabled: !!id,
+    staleTime: 5 * 60_000,
+    queryFn: () => api<NewsItem[]>(`/api/coins/${id}/news`),
+  })
+
 export const useRwaCategories = () =>
   useQuery({
     queryKey: ['market', 'rwa-categories'],
     staleTime: 5 * 60_000,
     queryFn: () => api<Category[]>('/api/market/rwa-categories'),
-  })
-
-export const useSearch = (q: string) =>
-  useQuery({
-    queryKey: ['search', q],
-    enabled: q.trim().length >= 2,
-    staleTime: 5 * 60_000,
-    queryFn: () => api<SearchResult>(`/api/market/search${qs({ q: q.trim() })}`),
-  })
-
-/* ── on-chain (Solana) ───────────────────────────────────── */
-
-const SOL = '/api/onchain/networks/solana'
-
-export const useRwaPools = (sort: string) =>
-  useQuery({ queryKey: ['onchain', 'rwa-pools', sort], queryFn: () => api<PoolsResponse>(`/api/onchain/rwa-pools${qs({ sort })}`) })
-
-export const useOnchainToken = (address: string | null) =>
-  useQuery({
-    queryKey: ['onchain', 'token', address],
-    enabled: !!address,
-    queryFn: () => api<OnchainToken>(`${SOL}/tokens/${address}`),
-  })
-
-export const useTokenPools = (address: string | null) =>
-  useQuery({
-    queryKey: ['onchain', 'pools', address],
-    enabled: !!address,
-    queryFn: () => api<PoolsResponse>(`${SOL}/tokens/${address}/pools`),
-  })
-
-export const usePoolTrades = (pool: string | null) =>
-  useQuery({
-    queryKey: ['onchain', 'trades', pool],
-    enabled: !!pool,
-    staleTime: 15_000,
-    refetchInterval: 30_000,
-    queryFn: () => api<{ data: Trade[] }>(`${SOL}/pools/${pool}/trades`),
-  })
-
-export const useTopHolders = (address: string | null) =>
-  useQuery({
-    queryKey: ['onchain', 'holders', address],
-    enabled: !!address,
-    staleTime: 5 * 60_000,
-    queryFn: () => api<HoldersResponse>(`${SOL}/tokens/${address}/holders${qs({ holders: 10 })}`),
   })
 
 /* ── watchlist ───────────────────────────────────────────── */

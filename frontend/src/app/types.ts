@@ -63,20 +63,45 @@ export interface ChartResponse {
   total_volumes: Series
 }
 
-export interface Ticker {
-  base: string
-  target: string
-  market: { name: string; identifier: string; logo?: string }
-  last: number
-  converted_last: { usd: number }
-  converted_volume: { usd: number }
-  bid_ask_spread_percentage: number | null
-  trade_url: string | null
-  coin_id: string
-  is_stale: boolean
-  is_anomaly: boolean
-  cost_to_move_up_usd?: number
-  cost_to_move_down_usd?: number
+export interface Candle {
+  time: number
+  open: number
+  high: number
+  low: number
+  close: number
+  volume: number
+}
+
+export interface OhlcvResponse {
+  network: string
+  address: string
+  candles: Candle[]
+}
+
+export interface TokenProfile {
+  categories: string[]
+  notices: string[]
+  homepage: string | null
+  onchain: {
+    network: string
+    address: string
+    gtScore: number | null
+    verified: boolean
+    holders: number | null
+    top10Pct: number | null
+    mintAuthority: string | null
+    freezeAuthority: string | null
+    honeypot: string | boolean | null
+  } | null
+}
+
+export interface NewsItem {
+  title: string
+  url: string
+  image: string | null
+  author: string | null
+  posted_at: string
+  source_name: string | null
 }
 
 export interface CoinMarket {
@@ -120,94 +145,6 @@ export interface Category {
   top_3_coins: string[]
 }
 
-export interface SearchResult {
-  coins: { id: string; name: string; symbol: string; thumb: string; market_cap_rank: number | null }[]
-  rwas?: { id: string; name: string; symbol: string; asset_type: AssetType }[]
-}
-
-/* ── On-chain (JSON:API) ─────────────────────────────────── */
-
-export interface Rel {
-  data: { id: string; type: string } | null
-}
-
-export interface Pool {
-  id: string
-  type: 'pool'
-  attributes: {
-    name: string
-    address: string
-    base_token_price_usd: string | null
-    quote_token_price_usd: string | null
-    reserve_in_usd: string | null
-    fdv_usd: string | null
-    market_cap_usd: string | null
-    pool_created_at: string | null
-    volume_usd: { h24?: string | null; h6?: string | null; h1?: string | null }
-    price_change_percentage: { h24?: string | null; h1?: string | null }
-    transactions: { h24?: { buys: number; sells: number; buyers?: number; sellers?: number } }
-  }
-  relationships: { base_token?: Rel; quote_token?: Rel; dex?: Rel; network?: Rel }
-}
-
-export interface Included {
-  id: string
-  type: 'token' | 'dex' | 'network'
-  attributes: { name: string; symbol?: string; address?: string; image_url?: string | null }
-}
-
-export interface PoolsResponse {
-  data: Pool[]
-  included?: Included[]
-}
-
-export interface OnchainToken {
-  data: {
-    id: string
-    attributes: {
-      address: string
-      name: string
-      symbol: string
-      image_url: string | null
-      coingecko_coin_id: string | null
-      price_usd: string | null
-      fdv_usd: string | null
-      market_cap_usd: string | null
-      total_reserve_in_usd: string | null
-      volume_usd: { h24: string | null }
-      normalized_total_supply?: string | null
-    }
-  }
-  included?: Pool[]
-}
-
-export interface Trade {
-  id: string
-  attributes: {
-    tx_hash: string
-    tx_from_address: string
-    kind: 'buy' | 'sell'
-    volume_in_usd: string
-    price_to_in_usd: string
-    price_from_in_usd: string
-    block_timestamp: string
-  }
-}
-
-export interface Holder {
-  rank: number
-  address: string
-  label: string | null
-  amount: string
-  percentage: string
-  value: string
-  explorer_url?: string
-}
-
-export interface HoldersResponse {
-  data: { attributes: { holders: Holder[]; last_updated_at: string } }
-}
-
 /* ── App data (Supabase) ─────────────────────────────────── */
 
 export type WatchKind = 'rwa' | 'coin' | 'token'
@@ -217,6 +154,13 @@ export interface WatchItem {
   kind: WatchKind
   assetId: string
   label: string | null
+  createdAt: string
+}
+
+/** Custodial wallet Umbra creates for each user, one per chain. Only the public address is sent. */
+export interface PlatformWallet {
+  address: string
+  chain: 'solana' | 'ethereum'
   createdAt: string
 }
 
