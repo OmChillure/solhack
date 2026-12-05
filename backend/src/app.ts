@@ -3,28 +3,17 @@ import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 import { requestId } from "hono/request-id";
 import { secureHeaders } from "hono/secure-headers";
-import { requireAuth } from "./middleware/auth";
-import { notFound, onError } from "./middleware/error-handler";
-import { rateLimit } from "./middleware/rate-limit";
+import { requireAuth } from "./lib/require-auth";
+import { notFound, onError } from "./lib/error-handler";
+import { rateLimit } from "./lib/rate-limit";
 import { authRoutes } from "./routes/auth";
 import { coinRoutes } from "./routes/coins";
 import { healthRoutes } from "./routes/health";
 import { marketRoutes } from "./routes/market";
-import { onchainRoutes } from "./routes/onchain";
 import { rwaRoutes } from "./routes/rwa";
 import { watchlistRoutes } from "./routes/watchlist";
 import type { AppDeps, AppEnv } from "./types";
 
-/**
- *   /health            public probes
- *   /api/*             requireAuth (Privy JWT) → rateLimit → route modules
- *     /auth            sync + me (Supabase users)
- *     /rwa             tokenized stocks / commodities / ETFs
- *     /coins           coin markets, categories, charts
- *     /market          global, search, trending, RWA sectors, API usage
- *     /onchain         Solana (and other) DEX pools, trades, OHLCV, holders
- *     /watchlist       per-user starred assets
- */
 export function createApp(deps: AppDeps) {
   const app = new Hono<AppEnv>();
 
@@ -52,6 +41,7 @@ export function createApp(deps: AppDeps) {
     .use("*", rateLimit({ limit: deps.config.RATE_LIMIT_PER_MINUTE }))
     .use("*", async (c, next) => {
       await next();
+
       // Required attribution for anything built on the CoinGecko API.
       c.header("X-Data-Source", "CoinGecko API");
     })
@@ -59,10 +49,10 @@ export function createApp(deps: AppDeps) {
     .route("/rwa", rwaRoutes(deps))
     .route("/coins", coinRoutes(deps))
     .route("/market", marketRoutes(deps))
-    .route("/onchain", onchainRoutes(deps))
     .route("/watchlist", watchlistRoutes(deps));
 
   app.route("/api", api);
+
   return app;
 }
 

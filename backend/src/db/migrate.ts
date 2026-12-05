@@ -10,6 +10,7 @@ if (!url) {
 }
 
 const client = postgres(url, { prepare: false, max: 1 });
+
 try {
   await migrate(drizzle({ client }), { migrationsFolder: new URL("../../drizzle", import.meta.url).pathname });
   console.log("✔ migrations applied");

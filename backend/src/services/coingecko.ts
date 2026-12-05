@@ -1,5 +1,5 @@
-import { HttpError } from "../../lib/errors";
-import { TtlCache } from "../../lib/cache";
+import { HttpError } from "../lib/errors";
+import { TtlCache } from "../lib/cache";
 
 export type CoinGeckoPlan = "demo" | "pro";
 export type Query = Record<string, string | number | boolean | undefined | null>;
@@ -7,7 +7,6 @@ export type Query = Record<string, string | number | boolean | undefined | null>
 export interface CoinGeckoClientOptions {
   apiKey: string;
   plan: CoinGeckoPlan;
-  /** Injected in tests. */
   fetch?: typeof fetch;
   cache?: TtlCache;
   timeoutMs?: number;
@@ -18,7 +17,7 @@ const BASE = {
   pro: { url: "https://pro-api.coingecko.com/api/v3", header: "x-cg-pro-api-key" },
 } as const;
 
-/** Cache lifetimes (ms) — tuned to how often CoinGecko itself refreshes each dataset. */
+/** Cache lifetimes (ms), matched to how often CoinGecko refreshes each dataset. */
 export const TTL = {
   static: 6 * 60 * 60_000, // lists of ids / categories
   slow: 5 * 60_000, // charts, details, categories with market data
@@ -27,10 +26,7 @@ export const TTL = {
   none: 0,
 } as const;
 
-/**
- * Server-side CoinGecko client. The API key never leaves the backend (leaking it
- * disqualifies a hackathon entry). Responses are cached + de-duplicated per URL.
- */
+/** The API key never leaves the backend: leaking it disqualifies a hackathon entry. */
 export class CoinGeckoClient {
   readonly plan: CoinGeckoPlan;
   private readonly base: (typeof BASE)[CoinGeckoPlan];
@@ -52,12 +48,15 @@ export class CoinGeckoClient {
       if (v === undefined || v === null || v === "") continue;
       url.searchParams.set(k, String(v));
     }
+
     url.searchParams.sort(); // stable cache keys
+
     return url;
   }
 
   get<T = unknown>(path: string, query: Query = {}, ttlMs: number = TTL.market): Promise<T> {
     const url = this.buildUrl(path, query);
+
     return this.cache.wrap(url.toString(), ttlMs, () => this.request<T>(url));
   }
 
@@ -74,15 +73,17 @@ export class CoinGeckoClient {
     }
 
     if (res.ok) return (await res.json()) as T;
+
     throw await toHttpError(res);
   }
 }
 
-/** Normalise CoinGecko's several error body shapes into our error contract. */
+/** CoinGecko has several error body shapes. */
 async function toHttpError(res: Response): Promise<HttpError> {
   const body = (await res.json().catch(() => null)) as
     | { status?: { error_code?: number; error_message?: string }; error?: string | { status?: string }; errors?: { title?: string; detail?: string }[] }
     | null;
+
   const message =
     body?.status?.error_message ??
     (typeof body?.error === "string" ? body.error : undefined) ??
@@ -94,10 +95,9 @@ async function toHttpError(res: Response): Promise<HttpError> {
   if (res.status === 404) return new HttpError(404, "NOT_FOUND", message);
   if (res.status === 400 || res.status === 422) return new HttpError(400, "BAD_REQUEST", message);
   if (res.status === 401 || res.status === 403) {
-    // Plan-gated endpoints answer 401 with "exclusive to … plan" — surface that distinctly
-    // so the UI can show "needs a paid plan" instead of a generic failure.
     if (/plan|upgrade|exclusive|subscri/i.test(message)) return new HttpError(403, "PLAN_REQUIRED", message);
     return new HttpError(502, "UPSTREAM_ERROR", `CoinGecko rejected the API key: ${message}`);
   }
+
   return new HttpError(502, "UPSTREAM_ERROR", message);
 }

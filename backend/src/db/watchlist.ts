@@ -1,6 +1,6 @@
 import { and, desc, eq } from "drizzle-orm";
-import type { Database } from "../db/client";
-import { watchlist, type WatchItem, type WatchKind } from "../db/schema";
+import type { Database } from "./client";
+import { watchlist, type WatchItem, type WatchKind } from "./schema";
 
 export const watchlistRepo = (db: Database) => ({
   list(userId: string): Promise<WatchItem[]> {
@@ -16,6 +16,7 @@ export const watchlistRepo = (db: Database) => ({
         set: { label: item.label ?? null },
       })
       .returning();
+
     return row!;
   },
 
@@ -24,6 +25,7 @@ export const watchlistRepo = (db: Database) => ({
       .delete(watchlist)
       .where(and(eq(watchlist.userId, userId), eq(watchlist.kind, kind), eq(watchlist.assetId, assetId)))
       .returning({ id: watchlist.id });
+
     return rows.length > 0;
   },
 });

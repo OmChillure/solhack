@@ -10,7 +10,6 @@ export type ErrorCode =
   | "UPSTREAM_ERROR"
   | "INTERNAL";
 
-/** Throw anywhere in a handler; the error middleware turns it into `{ error: { code, message } }`. */
 export class HttpError extends Error {
   constructor(
     readonly status: ContentfulStatusCode,
@@ -19,6 +18,7 @@ export class HttpError extends Error {
     readonly details?: unknown,
   ) {
     super(message);
+
     this.name = "HttpError";
   }
 }

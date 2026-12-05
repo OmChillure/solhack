@@ -29,21 +29,29 @@ const EnvSchema = z.object({
   COINGECKO_API_PLAN: z.enum(["demo", "pro"]).default("pro"),
 
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(120),
+
+  /** `openssl rand -base64 32` */
+  WALLET_ENCRYPTION_KEY: z
+    .string()
+    .trim()
+    .refine((v) => Buffer.from(v, "base64").length === 32, "WALLET_ENCRYPTION_KEY must be 32 random bytes, base64 (openssl rand -base64 32)"),
 });
 
 export type Env = z.infer<typeof EnvSchema>;
 
-/** Parse + validate process env once at boot; exits with a readable list of problems. */
 export function loadEnv(source: Record<string, string | undefined> = process.env): Env {
   const parsed = EnvSchema.safeParse(source);
+
   if (!parsed.success) {
     const problems = parsed.error.issues
       .map((i) => `  • ${i.path.join(".") || "(root)"}: ${i.message}`)
       .join("\n");
+
     console.error(`\n✖ Invalid environment — check backend/.env (see .env.example):\n${problems}\n`);
     process.exit(1);
   }
-  // PEM keys pasted into .env usually carry literal "\n" sequences.
+
   const key = parsed.data.PRIVY_JWT_VERIFICATION_KEY?.replace(/\\n/g, "\n");
+
   return { ...parsed.data, PRIVY_JWT_VERIFICATION_KEY: key };
 }

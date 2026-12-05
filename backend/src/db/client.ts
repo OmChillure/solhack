@@ -10,6 +10,7 @@ export function createDb(url: string) {
   // Supabase's transaction pooler (port 6543) doesn't support prepared statements.
   const client = postgres(url, { prepare: false, max: 10, idle_timeout: 20 });
   const db = drizzle({ client, schema }) as unknown as Database;
+
   return { db, close: () => client.end({ timeout: 5 }) };
 }
 
