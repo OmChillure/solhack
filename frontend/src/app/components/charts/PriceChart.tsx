@@ -24,7 +24,17 @@ const fmtFull = (t: number) =>
  * Single-series price area chart (amber, 2px line) with crosshair + tooltip on
  * hover/touch, arrow-key scrubbing, and a data-table toggle for screen readers.
  */
-export function PriceChart({ series, label, height = 280 }: { series: Series; label: string; height?: number }) {
+export function PriceChart({
+  series,
+  label,
+  height = 280,
+  format = usdPrice,
+}: {
+  series: Series
+  label: string
+  height?: number
+  format?: (v: number) => string
+}) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(640)
   const [active, setActive] = useState<number | null>(null)
@@ -104,7 +114,7 @@ export function PriceChart({ series, label, height = 280 }: { series: Series; la
         className="chart__plot"
         tabIndex={0}
         role="img"
-        aria-label={`${label}: from ${usdPrice(first)} to ${usdPrice(last)}; low ${usdPrice(geo.lo)}, high ${usdPrice(geo.hi)}. Use arrow keys to inspect points.`}
+        aria-label={`${label}: from ${format(first)} to ${format(last)}; low ${format(geo.lo)}, high ${format(geo.hi)}. Use arrow keys to inspect points.`}
         onKeyDown={onKey}
         onBlur={() => setActive(null)}
       >
@@ -119,7 +129,7 @@ export function PriceChart({ series, label, height = 280 }: { series: Series; la
             <g key={v}>
               <line x1={M.left} x2={M.left + geo.iw} y1={geo.y(v)} y2={geo.y(v)} className="chart__grid" />
               <text x={width - 4} y={geo.y(v)} dy="0.32em" textAnchor="end" className="chart__tick">
-                {usdPrice(v)}
+                {format(v)}
               </text>
             </g>
           ))}
@@ -150,7 +160,7 @@ export function PriceChart({ series, label, height = 280 }: { series: Series; la
         </svg>
         {ap && (
           <div className="chart__tip" style={{ left: tipLeft, transform: `translateX(${flip ? 'calc(-100% - 12px)' : '12px'})` }}>
-            <div className="chart__tip-v">{usdPrice(ap[1])}</div>
+            <div className="chart__tip-v">{format(ap[1])}</div>
             <div className="chart__tip-t">{fmtFull(ap[0])}</div>
           </div>
         )}
@@ -177,7 +187,7 @@ export function PriceChart({ series, label, height = 280 }: { series: Series; la
                 .map(([t, v]) => (
                   <tr key={t}>
                     <td>{fmtFull(t)}</td>
-                    <td className="num">{usdPrice(v)}</td>
+                    <td className="num">{format(v)}</td>
                   </tr>
                 ))}
             </tbody>

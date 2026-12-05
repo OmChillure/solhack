@@ -6,7 +6,6 @@ import { ErrorNote } from '../../components/ui/ErrorNote'
 import { StarButton } from '../../components/ui/StarButton'
 import { useCoinChart, useCoinDetail } from '../../hooks/queries'
 import { chainLabel, shortAddr, usdCompact, usdPrice } from '../../lib/format'
-import { SolanaTokenPanel } from '../onchain/SolanaTokenPanel'
 import { RANGES, type Range } from '../../lib/constants'
 
 /** One token (e.g. tesla-xstock): price, contracts per chain, and Solana on-chain data. */
@@ -76,12 +75,6 @@ export function CoinDetail({ id }: { id: string }) {
         </section>
       )}
 
-      {sol && (
-        <section className="detail__section">
-          <h3>On Solana</h3>
-          <SolanaTokenPanel address={sol} />
-        </section>
-      )}
     </article>
   )
 }
