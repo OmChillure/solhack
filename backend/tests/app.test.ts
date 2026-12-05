@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { exportSPKI, generateKeyPair, SignJWT } from "jose";
 import { createPrivyAuth, toProfile } from "../src/services/auth";
+import { platformWallets } from "../src/db/schema";
 import { makeApp, planError } from "./helpers";
 
 const TOKEN = "valid:did:privy:alice";
@@ -62,8 +63,8 @@ describe("CoinGecko proxy", () => {
   });
 
   test("demo plan uses the demo host + header", async () => {
-    const { call, calls } = await makeApp({ plan: "demo", routes: { "/rwas/list": () => Response.json([]) } });
-    await call("/api/rwa/list", { token: TOKEN });
+    const { call, calls } = await makeApp({ plan: "demo", routes: { "/rwas/markets": () => Response.json([]) } });
+    await call("/api/rwa/markets", { token: TOKEN });
     expect(calls[0]!.url.origin).toBe("https://api.coingecko.com");
     expect(calls[0]!.headers.get("x-cg-demo-api-key")).toBe("cg-test-key");
   });
@@ -84,54 +85,16 @@ describe("CoinGecko proxy", () => {
   });
 
   test("plan-gated upstream 401 → 403 PLAN_REQUIRED", async () => {
-    const { call } = await makeApp({ routes: { "/rwas/tesla/tickers": planError } });
-    const res = await call("/api/rwa/tesla/tickers", { token: TOKEN });
+    const { call } = await makeApp({ routes: { "/rwas/tesla": planError } });
+    const res = await call("/api/rwa/tesla", { token: TOKEN });
     expect(res.status).toBe(403);
     expect((await res.json()).error.code).toBe("PLAN_REQUIRED");
   });
 
   test("upstream 429 → 429 RATE_LIMITED", async () => {
-    const { call } = await makeApp({ routes: { "/global": () => new Response("{}", { status: 429 }) } });
-    const res = await call("/api/market/global", { token: TOKEN });
+    const { call } = await makeApp({ routes: { "/coins/categories": () => new Response("{}", { status: 429 }) } });
+    const res = await call("/api/market/rwa-categories", { token: TOKEN });
     expect(res.status).toBe(429);
-  });
-
-  test("RWA chart falls back to the Solana xStock token when the plan lacks /rwas/{id}/market_chart", async () => {
-    const { call, calls } = await makeApp({
-      routes: {
-        "/rwas/tesla/market_chart": planError,
-        "/rwas/tesla": () =>
-          Response.json({
-            id: "tesla",
-            tokens: [
-              { id: "tesla-bstocks", platforms: { "binance-smart-chain": "0x1" } },
-              { id: "tesla-xstock", name: "Tesla xStock", platforms: { solana: "XsDo" }, issuer_details: { id: "xstocks-ecosystem" } },
-            ],
-          }),
-        "/coins/tesla-xstock/market_chart": () => Response.json({ prices: [[1, 400]], market_caps: [[1, 9]], total_volumes: [[1, 3]] }),
-      },
-    });
-    const res = await call("/api/rwa/tesla/chart?days=30", { token: TOKEN });
-    expect(res.status).toBe(200);
-    const body = await res.json();
-    expect(body.source).toEqual({ kind: "token", id: "tesla-xstock", name: "Tesla xStock" });
-    expect(body.prices).toEqual([[1, 400]]);
-    expect(calls.at(-1)!.url.searchParams.get("days")).toBe("30");
-  });
-
-  test("RWA chart uses the native endpoint when available", async () => {
-    const { call } = await makeApp({
-      routes: { "/rwas/gold/market_chart": () => Response.json({ tokenized_prices: [[1, 2]], tokenized_market_caps: [], tokenized_total_volumes: [] }) },
-    });
-    const body = await (await call("/api/rwa/gold/chart", { token: TOKEN })).json();
-    expect(body.source.kind).toBe("rwa");
-    expect(body.prices).toEqual([[1, 2]]);
-  });
-
-  test("/coins/categories is not swallowed by /coins/:id", async () => {
-    const { call, calls } = await makeApp({ routes: { "/coins/categories": () => Response.json([]) } });
-    expect((await call("/api/coins/categories", { token: TOKEN })).status).toBe(200);
-    expect(calls[0]!.url.pathname).toBe("/api/v3/coins/categories");
   });
 
   test("rwa-categories filters to tokenized/RWA sectors", async () => {
@@ -145,17 +108,55 @@ describe("CoinGecko proxy", () => {
     expect(body.map((c: { id: string }) => c.id)).toEqual(["xstocks-ecosystem", "some-new-thing"]);
   });
 
-  test("onchain megafilter sends the rwa_stock preset", async () => {
-    const { call, calls } = await makeApp({ routes: { "/onchain/pools/megafilter": () => Response.json({ data: [] }) } });
-    expect((await call("/api/onchain/rwa-pools", { token: TOKEN })).status).toBe(200);
-    const q = calls[0]!.url.searchParams;
-    expect(q.get("quote_token_preset")).toBe("rwa_stock");
-    expect(q.get("networks")).toBe("solana");
+  test("ohlcv charts the chain with the most recent volume, oldest candle first", async () => {
+    const { call, calls } = await makeApp({
+      routes: {
+        "/coins/nvidia-xstock": () => Response.json({ platforms: { ethereum: "0xabc", solana: "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh" } }),
+        "/onchain/networks/eth/tokens/0xabc/ohlcv/hour": () => Response.json({ data: { attributes: { ohlcv_list: [[200, 9, 9, 9, 9, 1]] } } }),
+        "/onchain/networks/solana/tokens/Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh/ohlcv/hour": () =>
+          Response.json({ data: { attributes: { ohlcv_list: [[200, 2, 3, 1, 2.5, 10], [100, 1, 2, 0.5, 2, 5]] } } }),
+      },
+    });
+
+    const body = await (await call("/api/coins/nvidia-xstock/ohlcv?tf=4h", { token: TOKEN })).json();
+
+    expect(body.network).toBe("solana");
+    expect(body.candles.map((k: { time: number }) => k.time)).toEqual([100, 200]);
+    expect(body.candles[1]).toEqual({ time: 200, open: 2, high: 3, low: 1, close: 2.5, volume: 10 });
+    expect(calls.filter((x) => x.url.pathname.includes("/ohlcv/")).every((x) => x.url.searchParams.get("aggregate") === "4")).toBe(true);
   });
 
-  test("onchain address params are validated", async () => {
+  test("profile merges CoinGecko categories/notices with on-chain risk facts from the most-held chain", async () => {
+    const info = (count: number, score: number) => () =>
+      Response.json({ data: { attributes: { gt_score: score, gt_verified: true, holders: { count, distribution_percentage: { top_10: "66.3" } }, mint_authority: "yes", freeze_authority: "no", is_honeypot: "no" } } });
+
+    const { call } = await makeApp({
+      routes: {
+        "/coins/nvidia-xstock": () =>
+          Response.json({ platforms: { ethereum: "0xabc", solana: "Xsc9" }, categories: ["Tokenized Stocks"], public_notice: "<b>Paused</b> on X", links: { homepage: ["", "https://xstocks.com"] } }),
+        "/onchain/networks/eth/tokens/0xabc/info": info(10, 20),
+        "/onchain/networks/solana/tokens/Xsc9/info": info(5000, 79),
+      },
+    });
+
+    const body = await (await call("/api/coins/nvidia-xstock/profile", { token: TOKEN })).json();
+
+    expect(body.categories).toEqual(["Tokenized Stocks"]);
+    expect(body.notices).toEqual(["Paused on X"]);
+    expect(body.homepage).toBe("https://xstocks.com");
+    expect(body.onchain).toMatchObject({ network: "solana", gtScore: 79, holders: 5000, top10Pct: 66.3, mintAuthority: "yes", freezeAuthority: "no" });
+  });
+
+  test("news is filtered to the token", async () => {
+    const { call, calls } = await makeApp({ routes: { "/news": () => Response.json([{ title: "t" }]) } });
+
+    expect(await (await call("/api/coins/pax-gold/news", { token: TOKEN })).json()).toEqual([{ title: "t" }]);
+    expect(calls[0]!.url.searchParams.get("coin_id")).toBe("pax-gold");
+  });
+
+  test("id params are validated before any upstream call", async () => {
     const { call, calls } = await makeApp();
-    const res = await call("/api/onchain/networks/solana/tokens/..%2F..%2Fkey", { token: TOKEN });
+    const res = await call("/api/coins/..%2F..%2Fkey", { token: TOKEN });
     expect(res.status).toBe(400);
     expect(calls.length).toBe(0);
   });
@@ -172,6 +173,37 @@ describe("users + watchlist (Supabase/Postgres)", () => {
 
     const me = await (await call("/api/auth/me", { token: TOKEN })).json();
     expect(me.user.id).toBe(body.user.id);
+  });
+
+  test("first sign-in creates encrypted Solana + Ethereum wallets; only addresses are exposed", async () => {
+    const { call, db } = await makeApp();
+    const first = await (await call("/api/auth/sync", { method: "POST", token: TOKEN })).json();
+    expect(first.platformWallet).toMatchObject({ chain: "solana" });
+    expect(first.platformWallet.address).toMatch(/^[1-9A-HJ-NP-Za-km-z]{32,44}$/);
+    expect(Object.keys(first.platformWallet).sort()).toEqual(["address", "chain", "createdAt"]);
+
+    // Same wallet on every later call, and on /me.
+    const again = await (await call("/api/auth/sync", { method: "POST", token: TOKEN })).json();
+    const me = await (await call("/api/auth/me", { token: TOKEN })).json();
+    expect(again.platformWallet.address).toBe(first.platformWallet.address);
+    expect(me.platformWallet.address).toBe(first.platformWallet.address);
+
+    // One wallet per chain, the Ethereum one checksummed, stable across calls.
+    expect(first.platformWallets.map((w: { chain: string }) => w.chain).sort()).toEqual(["ethereum", "solana"]);
+    const eth = first.platformWallets.find((w: { chain: string }) => w.chain === "ethereum");
+    expect(eth.address).toMatch(/^0x[0-9a-fA-F]{40}$/);
+    expect(me.platformWallets.find((w: { chain: string }) => w.chain === "ethereum").address).toBe(eth.address);
+
+    // A second user gets different wallets; rows link to the right user.
+    const bob = await (await call("/api/auth/sync", { method: "POST", token: "valid:did:privy:bob" })).json();
+    expect(bob.platformWallet.address).not.toBe(first.platformWallet.address);
+    const rows = await db.select().from(platformWallets);
+    expect(rows.length).toBe(4);
+    expect(rows.find((r) => r.address === first.platformWallet.address)?.userId).toBe(first.user.id);
+    expect(rows.find((r) => r.address === eth.address)?.userId).toBe(first.user.id);
+
+    // No response ever carries key material.
+    expect(JSON.stringify([first, again, me, bob])).not.toMatch(/ciphertext|wrappedDek|secret|authTag/i);
   });
 
   test("a failed profile lookup still records the DID without wiping known fields", async () => {
@@ -215,14 +247,14 @@ describe("users + watchlist (Supabase/Postgres)", () => {
 
 describe("rate limiting", () => {
   test("per-user limit returns 429 with Retry-After", async () => {
-    const { call } = await makeApp({ rateLimit: 2, routes: { "/global": () => Response.json({}) } });
-    expect((await call("/api/market/global", { token: TOKEN })).status).toBe(200);
-    expect((await call("/api/market/global", { token: TOKEN })).status).toBe(200);
-    const third = await call("/api/market/global", { token: TOKEN });
+    const { call } = await makeApp({ rateLimit: 2, routes: { "/coins/categories": () => Response.json([]) } });
+    expect((await call("/api/market/rwa-categories", { token: TOKEN })).status).toBe(200);
+    expect((await call("/api/market/rwa-categories", { token: TOKEN })).status).toBe(200);
+    const third = await call("/api/market/rwa-categories", { token: TOKEN });
     expect(third.status).toBe(429);
     expect(third.headers.get("retry-after")).toBeTruthy();
     // another user has their own bucket
-    expect((await call("/api/market/global", { token: "valid:did:privy:bob" })).status).toBe(200);
+    expect((await call("/api/market/rwa-categories", { token: "valid:did:privy:bob" })).status).toBe(200);
   });
 });
 

@@ -8,6 +8,20 @@
       "when": 1796197765235,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796381008195,
+      "tag": "0001_platform_wallets",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796381521360,
+      "tag": "0002_wallets_per_chain",
+      "breakpoints": true
     }
   ]
 }

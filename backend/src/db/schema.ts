@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { index, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { index, integer, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 /**
  * RLS is enabled on every table with *no* policies: Supabase's public Data API
@@ -11,9 +11,8 @@ export const users = pgTable(
   "users",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    /** Privy user DID, e.g. did:privy:cm3... */
     privyDid: text("privy_did").notNull(),
-    /** Primary Solana wallet linked in Privy (null until the first identity-token sync). */
+    /** Null until the first identity-token sync. */
     walletAddress: text("wallet_address"),
     email: text("email"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -40,6 +39,29 @@ export const watchlist = pgTable(
   (t) => [uniqueIndex("watchlist_user_asset_key").on(t.userId, t.kind, t.assetId)],
 ).enableRLS();
 
+/** Holds ciphertext only; see services/wallet-vault.ts. The master key never lives here. */
+export const platformWallets = pgTable(
+  "platform_wallets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    chain: text("chain").notNull().default("solana"),
+    address: text("address").notNull(),
+    keyVersion: integer("key_version").notNull(),
+    ciphertext: text("ciphertext").notNull(),
+    iv: text("iv").notNull(),
+    authTag: text("auth_tag").notNull(),
+    wrappedDek: text("wrapped_dek").notNull(),
+    dekIv: text("dek_iv").notNull(),
+    dekAuthTag: text("dek_auth_tag").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("platform_wallets_user_chain_key").on(t.userId, t.chain), uniqueIndex("platform_wallets_address_key").on(t.address)],
+).enableRLS();
+
 export type User = typeof users.$inferSelect;
+export type PlatformWallet = typeof platformWallets.$inferSelect;
 export type WatchItem = typeof watchlist.$inferSelect;
 export type WatchKind = (typeof watchKind.enumValues)[number];

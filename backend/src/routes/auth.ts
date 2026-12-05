@@ -1,5 +1,6 @@
 import { Hono } from "hono";
-import { usersRepo } from "../repositories/users";
+import { usersRepo } from "../db/users";
+import { publicWallet, walletsRepo } from "../db/wallets";
 import type { AppDeps, AppEnv } from "../types";
 
 const publicUser = (u: { id: string; privyDid: string; walletAddress: string | null; email: string | null; createdAt: Date; lastSeenAt: Date }) => ({
@@ -11,13 +12,23 @@ const publicUser = (u: { id: string; privyDid: string; walletAddress: string | n
   lastSeenAt: u.lastSeenAt,
 });
 
-/**
- * POST /api/auth/sync — call right after Privy login. Verifies the identity token
- * (header `privy-id-token`), pulls the linked Solana wallet and upserts the user
- * row in Supabase.  GET /api/auth/me — the current user's row.
- */
-export const authRoutes = ({ db, auth }: AppDeps) => {
+export const authRoutes = ({ db, auth, vault }: AppDeps) => {
   const repo = usersRepo(db);
+  const wallets = walletsRepo(db, vault);
+
+  /** Never blocks sign-in: a wallet failure is logged and reported as empty. */
+  const ensureWallets = async (userId: string) => {
+    try {
+      const list = (await wallets.ensureForUser(userId)).map(publicWallet);
+
+      return { platformWallet: list.find((w) => w.chain === "solana") ?? null, platformWallets: list };
+    } catch (err) {
+      console.error("[auth] platform wallets unavailable:", err instanceof Error ? err.message : err);
+
+      return { platformWallet: null, platformWallets: [] };
+    }
+  };
+
   return new Hono<AppEnv>()
     .post("/sync", async (c) => {
       const { privyDid } = c.get("auth");
@@ -25,6 +36,7 @@ export const authRoutes = ({ db, auth }: AppDeps) => {
 
       let profileSynced = true;
       let profile: Awaited<ReturnType<typeof auth.getProfile>> | null = null;
+
       try {
         profile = await auth.getProfile(privyDid, idToken);
       } catch (err) {
@@ -39,11 +51,14 @@ export const authRoutes = ({ db, auth }: AppDeps) => {
         walletAddress: profile?.solanaWallets[0] ?? null,
         email: profile?.email ?? null,
       });
-      return c.json({ user: publicUser(user), wallets: profile?.solanaWallets ?? [], profileSynced });
+
+      return c.json({ user: publicUser(user), wallets: profile?.solanaWallets ?? [], profileSynced, ...(await ensureWallets(user.id)) });
     })
+
     .get("/me", async (c) => {
       const { privyDid, expiresAt } = c.get("auth");
       const user = (await repo.findByDid(privyDid)) ?? (await repo.upsert({ privyDid }));
-      return c.json({ user: publicUser(user), session: { expiresAt } });
+
+      return c.json({ user: publicUser(user), session: { expiresAt }, ...(await ensureWallets(user.id)) });
     });
 };
