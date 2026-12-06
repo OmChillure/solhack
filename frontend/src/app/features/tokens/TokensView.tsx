@@ -8,6 +8,23 @@ import { useCategoryMarkets } from '../../hooks/queries'
 import { TOKEN_CATEGORIES } from '../../lib/constants'
 import { usdCompact, usdPrice } from '../../lib/format'
 import type { CoinMarket } from '../../types'
+import {
+  asset,
+  assetName,
+  assetSub,
+  colSpark,
+  colStar,
+  cx,
+  emptyCell,
+  num,
+  panelFlush,
+  srOnly,
+  strong,
+  tbl,
+  tblWrap,
+  thNum,
+  toolbar,
+} from '../../components/ui/styles'
 
 /** Token-level view: every individual tokenized asset, grouped by issuer family. */
 export function TokensView({ onOpen }: { onOpen: (coinId: string) => void }) {
@@ -15,16 +32,19 @@ export function TokensView({ onOpen }: { onOpen: (coinId: string) => void }) {
   const q = useCategoryMarkets(cat)
 
   return (
-    <section className="panel panel--flush" aria-label="Tokenized asset tokens">
-      <div className="toolbar toolbar--wrap">
-        <div className="pills" role="tablist" aria-label="Issuer family">
+    <section className={panelFlush} aria-label="Tokenized asset tokens">
+      <div className={toolbar}>
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Issuer family">
           {TOKEN_CATEGORIES.map((c) => (
             <button
               key={c.id}
               type="button"
               role="tab"
               aria-selected={cat === c.id}
-              className={`pill${cat === c.id ? ' is-on' : ''}`}
+              className={cx(
+                'h-8 py-0 px-[14px] rounded-[6px] border cursor-pointer text-[13px]',
+                cat === c.id ? 'text-on-accent bg-accent border-accent' : 'border-hair bg-transparent text-fg-2 hover:text-fg',
+              )}
               onClick={() => setCat(c.id)}
               title={c.note}
             >
@@ -36,20 +56,20 @@ export function TokensView({ onOpen }: { onOpen: (coinId: string) => void }) {
       {q.isError ? (
         <ErrorNote error={q.error} what="Tokens" onRetry={() => q.refetch()} />
       ) : (
-        <div className="tbl-wrap">
-          <table className="tbl tbl--click">
+        <div className={tblWrap}>
+          <table className={tbl({ click: true })}>
             <thead>
               <tr>
-                <th className="col-star">
-                  <span className="sr-only">Watch</span>
+                <th className={colStar}>
+                  <span className={srOnly}>Watch</span>
                 </th>
                 <th>Token</th>
-                <th className="num">Price</th>
-                <th className="num">24h</th>
-                <th className="num">7d</th>
-                <th className="num">Market cap</th>
-                <th className="num">Volume 24h</th>
-                <th className="col-spark">Last 7 days</th>
+                <th className={thNum}>Price</th>
+                <th className={thNum}>24h</th>
+                <th className={thNum}>7d</th>
+                <th className={thNum}>Market cap</th>
+                <th className={thNum}>Volume 24h</th>
+                <th className={colSpark}>Last 7 days</th>
               </tr>
             </thead>
             <tbody>
@@ -57,35 +77,35 @@ export function TokensView({ onOpen }: { onOpen: (coinId: string) => void }) {
                 <SkeletonRows cols={8} rows={12} />
               ) : q.data.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="empty">
+                  <td colSpan={8} className={emptyCell}>
                     No tokens in this category.
                   </td>
                 </tr>
               ) : (
                 q.data.map((c: CoinMarket) => (
                   <tr key={c.id} tabIndex={0} onClick={() => onOpen(c.id)} onKeyDown={(e) => e.key === 'Enter' && onOpen(c.id)}>
-                    <td className="col-star">
+                    <td className={colStar}>
                       <StarButton kind="coin" assetId={c.id} label={c.name} />
                     </td>
                     <td>
-                      <div className="asset">
+                      <div className={asset}>
                         <AssetIcon src={c.image} name={c.name} />
                         <div>
-                          <div className="asset__name">{c.name}</div>
-                          <div className="asset__sub">{c.symbol.toUpperCase()}</div>
+                          <div className={assetName}>{c.name}</div>
+                          <div className={assetSub}>{c.symbol.toUpperCase()}</div>
                         </div>
                       </div>
                     </td>
-                    <td className="num strong">{usdPrice(c.current_price)}</td>
-                    <td className="num">
+                    <td className={cx(num, strong)}>{usdPrice(c.current_price)}</td>
+                    <td className={num}>
                       <Change value={c.price_change_percentage_24h} />
                     </td>
-                    <td className="num">
+                    <td className={num}>
                       <Change value={c.price_change_percentage_7d_in_currency} />
                     </td>
-                    <td className="num">{usdCompact(c.market_cap)}</td>
-                    <td className="num">{usdCompact(c.total_volume)}</td>
-                    <td className="col-spark">
+                    <td className={num}>{usdCompact(c.market_cap)}</td>
+                    <td className={num}>{usdCompact(c.total_volume)}</td>
+                    <td className={colSpark}>
                       <Sparkline values={c.sparkline_in_7d?.price} />
                     </td>
                   </tr>

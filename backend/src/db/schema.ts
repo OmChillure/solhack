@@ -39,7 +39,11 @@ export const watchlist = pgTable(
   (t) => [uniqueIndex("watchlist_user_asset_key").on(t.userId, t.kind, t.assetId)],
 ).enableRLS();
 
-/** Holds ciphertext only; see services/wallet-vault.ts. The master key never lives here. */
+/**
+ * RETIRED: Tape no longer creates custodial wallets (users trade from their own).
+ * Kept, unused, so any wallet that was funded during testing stays recoverable
+ * with the old WALLET_ENCRYPTION_KEY. Drop it with a migration once confirmed empty.
+ */
 export const platformWallets = pgTable(
   "platform_wallets",
   {

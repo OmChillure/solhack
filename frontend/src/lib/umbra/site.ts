@@ -1,6 +1,6 @@
 // @ts-nocheck
 /**
- * Umbra motion + interaction runtime.
+ * Tape motion + interaction runtime.
  *
  * Ported from the template's original inline script. It drives the intro veil,
  * Lenis smooth scrolling, GSAP ScrollTrigger reveals, the masthead, mobile drawer,
@@ -16,6 +16,7 @@
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
+import { HUB_FILES, HUB_PICKS, HUB_TERMINAL, HUB_WALLETS } from "./hub-content";
 
 export function initSite(): void {
   const e = document.documentElement;
@@ -61,14 +62,8 @@ export function initSite(): void {
         d
           .fromTo(
             a,
-            { opacity: 0, letterSpacing: ".7em", paddingLeft: ".7em" },
-            {
-              opacity: 1,
-              letterSpacing: ".48em",
-              paddingLeft: ".48em",
-              duration: 1.1,
-              ease: "power3.out",
-            },
+            { opacity: 0, scale: 0.92 },
+            { opacity: 1, scale: 1, duration: 1.1, ease: "power3.out" },
             0.75,
           )
           .to(
@@ -141,28 +136,27 @@ export function initSite(): void {
         t = document.getElementById("calcOut"),
         n = document.getElementById("calcLine");
       if (!e) return;
+      // A 1% price gap between the cheapest and dearest version of one asset.
+      const GAP = 0.01,
+        usd = (v) =>
+          "$" +
+          v.toLocaleString("en-US", {
+            maximumFractionDigits: v < 100 && v % 1 ? 2 : 0,
+            minimumFractionDigits: v < 100 && v % 1 ? 2 : 0,
+          });
       function r() {
-        const r = o(Number(e.value) || 0, 0, 2e3),
-          a = Math.round(70 * r);
-        if (((t.textContent = "$" + a.toLocaleString("en-US")), r <= 0))
+        const r = o(Number(e.value) || 0, 0, 1e7),
+          a = r * GAP;
+        if (((t.textContent = usd(a)), r <= 0))
           return void (n.innerHTML =
-            "70 hours of design and build. Umbra is \x3cb>$79\x3c/b>.");
-        const s = 79 / r,
-          i =
-            s < 1.5
-              ? Math.max(1, Math.round(60 * s)) + " minutes"
-              : Math.round(10 * s) / 10 + " hours";
-        n.innerHTML = `70 hours at $${r.toLocaleString("en-US")}. Umbra is \x3cb>$79\x3c/b>, or about ${i} of your time.`;
+            "Put in an amount to see what a 1% gap costs.");
+        n.innerHTML = `On ${usd(r)}, buying the dearest version instead of the cheapest costs \x3cb>${usd(a)}\x3c/b>. Tape marks the cheapest one before you buy.`;
         const l = document.getElementById("ar");
         l &&
           l.style.setProperty(
             "--glow",
-            (0.35 + 0.65 * o((r - 10) / 290, 0, 1)).toFixed(3),
+            (0.35 + 0.65 * o(Math.log10(r / 100) / 4, 0, 1)).toFixed(3),
           );
-        const c = document.getElementById("calcUmbra"),
-          d = document.getElementById("calcU");
-        (c && c.style.setProperty("--u", o(s, 0.06, 1).toFixed(3)),
-          d && (d.textContent = "Umbra, " + i));
       }
       (e.addEventListener("input", () => {
         ((window.__calcTouched = !0), r());
@@ -171,8 +165,8 @@ export function initSite(): void {
           t.addEventListener("click", () => {
             ((e.value = o(
               (Number(e.value) || 0) + Number(t.dataset.step),
-              10,
-              2e3,
+              100,
+              1e7,
             )),
               (window.__calcTouched = !0),
               r());
@@ -711,7 +705,7 @@ export function initSite(): void {
             ((o.globalAlpha = 1), (a += 0.02 * e.speed));
           },
         };
-      })(n, () => r);
+      })(n, () => ((r.mode = document.documentElement.dataset.theme === "dark" ? "dark" : "light"), r));
     if (!a) return;
     n.style.filter = `hue-rotate(${r.hue}deg) saturate(${r.saturation})`;
     let s = 0,
@@ -963,6 +957,7 @@ export function initSite(): void {
       seed: 61.3,
       ink: [0.045, 0.2],
     };
+  const lightTheme = () => document.documentElement.dataset.theme !== "dark";
   function b(e, t) {
     if (!e) return [];
     const o = e.clientWidth,
@@ -1006,9 +1001,9 @@ export function initSite(): void {
         (w.lineTo(o + f, n + 20),
           w.lineTo(-f, n + 20),
           w.closePath(),
-          (w.fillStyle = "#000"),
+          (w.fillStyle = lightTheme() ? "#fff" : "#000"),
           w.fill(),
-          (w.strokeStyle = `rgba(255,255,255,${(t.ink[0] + t.ink[1] * m).toFixed(3)})`),
+          (w.strokeStyle = `rgba(${lightTheme() ? "0,0,0" : "255,255,255"},${(t.ink[0] + t.ink[1] * m).toFixed(3)})`),
           (w.lineWidth = 1),
           w.stroke());
       }
@@ -1748,66 +1743,15 @@ export function initSite(): void {
         },
         v = () => t.matches,
         w = (e) => new Promise((t) => setTimeout(t, v() ? 0 : e)),
-        x = ["We build the thing, not the deck.", "Quiet work, made to last."],
-        b = {
-          html: {
-            name: "index.html",
-            lang: "html",
-            src: [
-              "\x3c!doctype html>",
-              '\x3chtml lang="en">',
-              "\x3chead>",
-              '  \x3cmeta charset="utf-8">',
-              '  \x3cmeta name="viewport" content="width=device-width, initial-scale=1">',
-              "  \x3ctitle>Halden Row\x3c/title>",
-              '  \x3clink rel="stylesheet" href="assets/umbra-site.css">',
-              "\x3c/head>",
-              "\x3cbody>",
-              '  \x3ch1 class="hero">%H%\x3c/h1>',
-              "\x3c/body>",
-              "\x3c/html>",
-            ],
-          },
-          css: {
-            name: "umbra-site.css",
-            lang: "css",
-            src: [
-              "/* the Figma variables, one to one */",
-              ":root {",
-              "  --ink: #000000;",
-              "  --bone: #FFFFFF;",
-              "  --amber: #C9A227;",
-              "  --radius: 10px;",
-              "  --ease: cubic-bezier(.16, 1, .3, 1);",
-              "}",
-              ".hero {",
-              "  font: 300 clamp(3.5rem, 8vw, 7.5rem)/.95 var(--sans);",
-              "  letter-spacing: -.042em;",
-              "}",
-            ],
-          },
-          js: {
-            name: "umbra-site.js",
-            lang: "js",
-            src: [
-              "// one clock for every scroll animation",
-              "const lenis = new Lenis({ duration: 1.0 });",
-              "gsap.ticker.add(t => lenis.raf(t * 1000));",
-              "",
-              "// sections arrive as they come in",
-              "document.querySelectorAll('.band').forEach(el => {",
-              "  ScrollTrigger.create({",
-              "    trigger: el, start: 'top 84%',",
-              "    onEnter: () => el.classList.add('is-in')",
-              "  });",
-              "});",
-              "",
-            ],
-          },
-        },
+        x = HUB_PICKS,
+        b = HUB_FILES,
         S = (e) =>
           e.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"),
         M = {
+          json: [
+            /("(?:[^"\\]|\\.)*"(?=\s*:))|("(?:[^"\\]|\\.)*")|(-?\b\d+(?:\.\d+)?\b)|\b(true|false|null)\b/g,
+            ["a", "s", "n", "k"],
+          ],
           html: [
             /(<!--.*?-->)|(<\/?[!\w-]+)|(\/?>)|("[^"]*")|([\w-]+(?==))/g,
             ["c", "t", "t", "s", "a"],
@@ -1870,16 +1814,7 @@ export function initSite(): void {
       }
       let q = 0;
       const $ = (e) => e === q;
-      const k = [
-          ["$", "git add index.html"],
-          ["$", 'git commit -m "Hero line, final"'],
-          ["dim", "[main 3f2a91c] Hero line, final"],
-          ["dim", " 1 file changed, 1 insertion(+), 1 deletion(-)"],
-          ["$", "git log --oneline -3"],
-          ["ok", "3f2a91c Hero line, final"],
-          ["dim", "b81e04d Tokens from the Figma file"],
-          ["dim", "9c27a1a First pass, all nine pages"],
-        ],
+      const k = HUB_TERMINAL,
         R = '\x3cspan class="pr">$ \x3c/span>';
       const I = [...g.querySelectorAll("li")],
         P = g.querySelector(".dep__st b"),
@@ -1888,10 +1823,10 @@ export function initSite(): void {
         H = () => {
           (g.classList.remove("is-busy"),
             g.classList.add("is-done"),
-            (P.textContent = "Live"),
+            (P.textContent = HUB_WALLETS.done),
             I.forEach((e) => e.classList.add("is-up")),
             F.style.setProperty("--p", 1),
-            (B.textContent = "Published in 1.4s"));
+            (B.textContent = HUB_WALLETS.doneNote));
         };
       let D = -1,
         O = 0,
@@ -1940,9 +1875,11 @@ export function initSite(): void {
               await (async function (e) {
                 if ("html" !== _ && (L("html", !0), await w(520), !$(e)))
                   return;
-                const t = i.children[9],
-                  o = E("html", '  \x3ch1 class="hero">'),
-                  n = E("html", "\x3c/h1>"),
+                const H = b.html.src.findIndex((e) => e.includes("%H%")),
+                  [P0, P1] = b.html.src[H].split("%H%"),
+                  t = i.children[H],
+                  o = E(b.html.lang, P0),
+                  n = E(b.html.lang, P1),
                   r = x[A],
                   a = x[(A + 1) % x.length];
                 if (
@@ -2029,10 +1966,10 @@ export function initSite(): void {
                       await (async function (e) {
                         (g.classList.remove("is-done"),
                           g.classList.add("is-busy"),
-                          (P.textContent = "Uploading"),
+                          (P.textContent = HUB_WALLETS.busy),
                           I.forEach((e) => e.classList.remove("is-up")),
                           F.style.setProperty("--p", 0),
-                          (B.textContent = "Uploading 5 of 5"));
+                          (B.textContent = HUB_WALLETS.busyNote));
                         for (let t = 0; t < I.length; t++) {
                           if ((await w(300 + 160 * Math.random()), !$(e)))
                             return;
@@ -2608,7 +2545,8 @@ export function initSite(): void {
       }
       function f(t) {
         const o = s(d ? 52 : 54, d ? 48 : 50, a(0.3, 1, t)),
-          n = (d ? 22 : 26) * (1 - a(0, 0.6, t)),
+          // No hanging tab under the bar: the "tape." wordmark sits on the same line as the links.
+          n = 0,
           i = d ? 10 : 12,
           u = Math.min(i, n / 2),
           p = u,

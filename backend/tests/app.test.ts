@@ -29,6 +29,30 @@ describe("public + auth boundary", () => {
     expect((await res.json()).error.message).toMatch(/rejected: bad token/);
   });
 
+  test("/api/public serves the asset list and sectors without a token", async () => {
+    const { call } = await makeApp({
+      routes: {
+        "/rwas/markets": () => Response.json([{ id: "tesla" }]),
+        "/coins/categories": () => Response.json([{ id: "tokenized-stock", name: "Tokenized Stock" }]),
+      },
+    });
+    const list = await call("/api/public/rwa/markets?per_page=50");
+    expect(list.status).toBe(200);
+    expect(await list.json()).toEqual([{ id: "tesla" }]);
+    expect(list.headers.get("x-data-source")).toBe("CoinGecko API");
+    expect((await call("/api/public/market/rwa-categories")).status).toBe(200);
+  });
+
+  test("/api/public exposes nothing else; details, search and watchlist still need a token", async () => {
+    const { call, calls } = await makeApp();
+    // Anything not on the public list falls through to the signed-in API.
+    expect((await call("/api/public/rwa/tesla")).status).toBe(401);
+    expect((await call("/api/public/watchlist")).status).toBe(401);
+    expect((await call("/api/rwa/tesla")).status).toBe(401);
+    expect((await call("/api/watchlist")).status).toBe(401);
+    expect(calls.length).toBe(0);
+  });
+
   test("unknown route → JSON 404", async () => {
     const { call } = await makeApp();
     const res = await call("/nope");
@@ -175,35 +199,18 @@ describe("users + watchlist (Supabase/Postgres)", () => {
     expect(me.user.id).toBe(body.user.id);
   });
 
-  test("first sign-in creates encrypted Solana + Ethereum wallets; only addresses are exposed", async () => {
-    const { call, db } = await makeApp();
-    const first = await (await call("/api/auth/sync", { method: "POST", token: TOKEN })).json();
-    expect(first.platformWallet).toMatchObject({ chain: "solana" });
-    expect(first.platformWallet.address).toMatch(/^[1-9A-HJ-NP-Za-km-z]{32,44}$/);
-    expect(Object.keys(first.platformWallet).sort()).toEqual(["address", "chain", "createdAt"]);
-
-    // Same wallet on every later call, and on /me.
-    const again = await (await call("/api/auth/sync", { method: "POST", token: TOKEN })).json();
+  test("sync returns every linked wallet and creates no platform wallets", async () => {
+    const wallets = [
+      { address: "AliceSo1ana111111111111111111111111111111111", chain: "solana", client: "phantom" },
+      { address: "0x1111111111111111111111111111111111111111", chain: "ethereum", client: "metamask" },
+    ];
+    const { call, db } = await makeApp({ profiles: { "did:privy:alice": { solanaWallets: [wallets[0]!.address], wallets } as never } });
+    const sync = await (await call("/api/auth/sync", { method: "POST", token: TOKEN })).json();
+    expect(sync.wallets).toEqual(wallets);
+    expect(sync).not.toHaveProperty("platformWallet");
+    expect(await db.select().from(platformWallets)).toEqual([]);
     const me = await (await call("/api/auth/me", { token: TOKEN })).json();
-    expect(again.platformWallet.address).toBe(first.platformWallet.address);
-    expect(me.platformWallet.address).toBe(first.platformWallet.address);
-
-    // One wallet per chain, the Ethereum one checksummed, stable across calls.
-    expect(first.platformWallets.map((w: { chain: string }) => w.chain).sort()).toEqual(["ethereum", "solana"]);
-    const eth = first.platformWallets.find((w: { chain: string }) => w.chain === "ethereum");
-    expect(eth.address).toMatch(/^0x[0-9a-fA-F]{40}$/);
-    expect(me.platformWallets.find((w: { chain: string }) => w.chain === "ethereum").address).toBe(eth.address);
-
-    // A second user gets different wallets; rows link to the right user.
-    const bob = await (await call("/api/auth/sync", { method: "POST", token: "valid:did:privy:bob" })).json();
-    expect(bob.platformWallet.address).not.toBe(first.platformWallet.address);
-    const rows = await db.select().from(platformWallets);
-    expect(rows.length).toBe(4);
-    expect(rows.find((r) => r.address === first.platformWallet.address)?.userId).toBe(first.user.id);
-    expect(rows.find((r) => r.address === eth.address)?.userId).toBe(first.user.id);
-
-    // No response ever carries key material.
-    expect(JSON.stringify([first, again, me, bob])).not.toMatch(/ciphertext|wrappedDek|secret|authTag/i);
+    expect(Object.keys(me).sort()).toEqual(["session", "user"]);
   });
 
   test("a failed profile lookup still records the DID without wiping known fields", async () => {
@@ -275,7 +282,7 @@ describe("Privy integration (real SDK, offline key)", () => {
     await expect(auth.verifyAccessToken(good.slice(0, -4) + "AAAA")).rejects.toThrow();
   });
 
-  test("toProfile lists external Solana wallets before embedded ones", () => {
+  test("toProfile lists linked Solana + Ethereum wallets, external before embedded", () => {
     const profile = toProfile({
       id: "did:privy:alice",
       created_at: 0,
@@ -289,6 +296,15 @@ describe("Privy integration (real SDK, offline key)", () => {
         { type: "email", address: "a@x.io" },
       ],
     } as never);
-    expect(profile).toEqual({ privyDid: "did:privy:alice", solanaWallets: ["Phantom", "Embedded"], email: "a@x.io" });
+    expect(profile).toEqual({
+      privyDid: "did:privy:alice",
+      solanaWallets: ["Phantom", "Embedded"],
+      wallets: [
+        { address: "0xabc", chain: "ethereum", client: null },
+        { address: "Phantom", chain: "solana", client: null },
+        { address: "Embedded", chain: "solana", client: null },
+      ],
+      email: "a@x.io",
+    });
   });
 });

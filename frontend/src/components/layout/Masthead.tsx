@@ -4,7 +4,7 @@ export default function Masthead() {
   return (
     <header className="masthead" id="masthead">
       <div className="shell">
-        <div className="mast" id="mast">
+        <div className="mast [--tabH:0px]" id="mast">
           <svg
             className="mast__edge"
             aria-hidden="true"
@@ -32,14 +32,14 @@ export default function Masthead() {
             <a
               className="mast__tab"
               href="#hero"
-              aria-label="Umbra, back to top"
+              aria-label="Tape, back to top"
             >
-              <svg className="glyph" aria-hidden="true" focusable="false">
-                <use href="#mark-sym" />
-              </svg>
-              <span className="wordmark">Umbra</span>
+              <span className="font-wordmark text-[24px] font-extrabold [font-synthesis:none] text-[#0a0a0b] tracking-[-0.02em] normal-case leading-none whitespace-nowrap mr-0">
+                tape.
+              </span>
             </a>
             <nav className="navlinks" aria-label="Primary">
+              <a href="#how">How it works</a>{" "}
               <a href="#faq">FAQ</a>{" "}
               <a className="nav-cta" href={APP_URL}>
                 Launch app

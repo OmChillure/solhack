@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { usdPrice } from '../../lib/format'
 import type { Series } from '../../types'
+import { linkish, num, tbl, thNum } from '../ui/styles'
 
 const M = { top: 14, right: 70, bottom: 28, left: 4 }
 
@@ -75,7 +76,7 @@ export function PriceChart({
     return { t0, t1, x, y, line, area, yTicks, xTicks, iw, ih, lo, hi }
   }, [pts, width, height])
 
-  if (!geo) return <div className="chart-empty">Not enough price history for this range.</div>
+  if (!geo) return <div className="p-10 text-center text-fg-2">Not enough price history for this range.</div>
 
   const nearest = (px: number) => {
     const t = geo.t0 + ((px - M.left) / geo.iw) * (geo.t1 - geo.t0)
@@ -108,17 +109,17 @@ export function PriceChart({
   const flip = tipLeft > width - 190
 
   return (
-    <figure className="chart">
+    <figure className="m-0">
       <div
         ref={wrapRef}
-        className="chart__plot"
+        className="relative rounded-[10px] outline-offset-4 touch-pan-y"
         tabIndex={0}
         role="img"
         aria-label={`${label}: from ${format(first)} to ${format(last)}; low ${format(geo.lo)}, high ${format(geo.hi)}. Use arrow keys to inspect points.`}
         onKeyDown={onKey}
         onBlur={() => setActive(null)}
       >
-        <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
+        <svg className="block w-full h-auto overflow-visible" width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
           <defs>
             <linearGradient id={gradId} x1="0" x2="0" y1="0" y2="1">
               <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.22" />
@@ -127,14 +128,14 @@ export function PriceChart({
           </defs>
           {geo.yTicks.map((v) => (
             <g key={v}>
-              <line x1={M.left} x2={M.left + geo.iw} y1={geo.y(v)} y2={geo.y(v)} className="chart__grid" />
-              <text x={width - 4} y={geo.y(v)} dy="0.32em" textAnchor="end" className="chart__tick">
+              <line x1={M.left} x2={M.left + geo.iw} y1={geo.y(v)} y2={geo.y(v)} className="stroke-hair stroke-1" />
+              <text x={width - 4} y={geo.y(v)} dy="0.32em" textAnchor="end" className="fill-fg-3 text-[11px] tabular-nums">
                 {format(v)}
               </text>
             </g>
           ))}
           {geo.xTicks.map((t) => (
-            <text key={t} x={geo.x(t)} y={height - 8} textAnchor="middle" className="chart__tick">
+            <text key={t} x={geo.x(t)} y={height - 8} textAnchor="middle" className="fill-fg-3 text-[11px] tabular-nums">
               {fmtTime(t, span)}
             </text>
           ))}
@@ -142,7 +143,7 @@ export function PriceChart({
           <path d={geo.line} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
           {ap && (
             <g pointerEvents="none">
-              <line x1={geo.x(ap[0])} x2={geo.x(ap[0])} y1={M.top} y2={M.top + geo.ih} className="chart__cross" />
+              <line x1={geo.x(ap[0])} x2={geo.x(ap[0])} y1={M.top} y2={M.top + geo.ih} className="stroke-hair-strong stroke-1" />
               <circle cx={geo.x(ap[0])} cy={geo.y(ap[1])} r="5" fill="var(--accent)" stroke="var(--surface)" strokeWidth="2" />
             </g>
           )}
@@ -159,25 +160,27 @@ export function PriceChart({
           />
         </svg>
         {ap && (
-          <div className="chart__tip" style={{ left: tipLeft, transform: `translateX(${flip ? 'calc(-100% - 12px)' : '12px'})` }}>
-            <div className="chart__tip-v">{format(ap[1])}</div>
-            <div className="chart__tip-t">{fmtFull(ap[0])}</div>
+          <div
+            className="absolute top-2 py-2 px-[10px] rounded-[8px] border border-hair-strong bg-surface-3 pointer-events-none whitespace-nowrap [box-shadow:0_12px_30px_var(--shadow)]"
+            style={{ left: tipLeft, transform: `translateX(${flip ? 'calc(-100% - 12px)' : '12px'})` }}>
+            <div className="font-semibold tabular-nums">{format(ap[1])}</div>
+            <div className="text-[11px] text-fg-2">{fmtFull(ap[0])}</div>
           </div>
         )}
       </div>
-      <figcaption className="chart__cap">
+      <figcaption className="flex justify-between mt-[6px] text-[12px] text-fg-3">
         <span>{label}</span>
-        <button type="button" className="linkish" onClick={() => setShowTable((v) => !v)} aria-expanded={showTable}>
+        <button type="button" className={linkish} onClick={() => setShowTable((v) => !v)} aria-expanded={showTable}>
           {showTable ? 'Hide data' : 'View data'}
         </button>
       </figcaption>
       {showTable && (
-        <div className="chart__table">
-          <table className="tbl tbl--compact">
+        <div className="max-h-[260px] overflow-auto mt-2 border border-hair rounded-[10px]">
+          <table className={tbl({ compact: true })}>
             <thead>
               <tr>
                 <th>Time</th>
-                <th className="num">Price</th>
+                <th className={thNum}>Price</th>
               </tr>
             </thead>
             <tbody>
@@ -187,7 +190,7 @@ export function PriceChart({
                 .map(([t, v]) => (
                   <tr key={t}>
                     <td>{fmtFull(t)}</td>
-                    <td className="num">{format(v)}</td>
+                    <td className={num}>{format(v)}</td>
                   </tr>
                 ))}
             </tbody>

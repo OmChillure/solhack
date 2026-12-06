@@ -1,8 +1,9 @@
+import { usePrivy } from '@privy-io/react-auth'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, qs } from '../lib/api'
 import type {
   AppUser,
-  PlatformWallet,
+  LinkedWallet,
   AssetType,
   Category,
   ChartResponse,
@@ -21,41 +22,38 @@ const PAGE = 250
 
 /* ── session ─────────────────────────────────────────────── */
 
-/** Runs once per sign-in: verifies tokens server-side and upserts the Supabase user. */
+/** Runs once per sign-in (and after linking a wallet): verifies tokens server-side and upserts the user. */
 export const useSessionSync = (enabled: boolean) =>
   useQuery({
     queryKey: ['session'],
     enabled,
     staleTime: Infinity,
     queryFn: () =>
-      api<{ user: AppUser; wallets: string[]; profileSynced: boolean; platformWallet: PlatformWallet | null; platformWallets: PlatformWallet[] }>('/api/auth/sync', {
+      api<{ user: AppUser; wallets: LinkedWallet[]; profileSynced: boolean }>('/api/auth/sync', {
         method: 'POST',
         identity: true,
       }),
   })
 
-/** The signed-in user's account and platform wallet (for the profile page). */
+/** The signed-in user's account record (for the profile page). */
 export const useMe = () =>
   useQuery({
     queryKey: ['me'],
-    queryFn: () =>
-      api<{ user: AppUser; session: { expiresAt: number }; platformWallet: PlatformWallet | null; platformWallets: PlatformWallet[] }>(
-        '/api/auth/me',
-      ),
+    queryFn: () => api<{ user: AppUser; session: { expiresAt: number } }>('/api/auth/me'),
   })
 
 /* ── RWA ─────────────────────────────────────────────────── */
 
 export type RwaOrder = 'market_cap_desc' | 'volume_desc'
 
-/** Tokenized RWAs, 250 per page, biggest first. `fetchNextPage` loads the long tail. */
+/** Tokenized RWAs, 250 per page, biggest first. `fetchNextPage` loads the long tail. Public: no sign-in. */
 export const useRwaMarkets = (assetType: AssetType | undefined, order: RwaOrder) =>
   useInfiniteQuery({
     queryKey: ['rwa', 'markets', assetType ?? 'all', order],
     initialPageParam: 1,
     queryFn: ({ pageParam }) =>
       api<RwaMarket[]>(
-        `/api/rwa/markets${qs({
+        `/api/public/rwa/markets${qs({
           asset_type: assetType,
           order,
           per_page: PAGE,
@@ -63,6 +61,7 @@ export const useRwaMarkets = (assetType: AssetType | undefined, order: RwaOrder)
           sparkline: true,
           price_change_percentage: '1h,24h,7d,30d',
         })}`,
+        { anon: true },
       ),
     getNextPageParam: (last, all) => (last.length === PAGE ? all.length + 1 : undefined),
   })
@@ -142,17 +141,21 @@ export const useCoinNews = (id: string | null) =>
     queryFn: () => api<NewsItem[]>(`/api/coins/${id}/news`),
   })
 
+/** Public: no sign-in. */
 export const useRwaCategories = () =>
   useQuery({
     queryKey: ['market', 'rwa-categories'],
     staleTime: 5 * 60_000,
-    queryFn: () => api<Category[]>('/api/market/rwa-categories'),
+    queryFn: () => api<Category[]>('/api/public/market/rwa-categories', { anon: true }),
   })
 
 /* ── watchlist ───────────────────────────────────────────── */
 
-export const useWatchlist = () =>
-  useQuery({ queryKey: ['watchlist'], queryFn: () => api<{ items: WatchItem[] }>('/api/watchlist') })
+/** Only fetched once a wallet is connected; signed out it is simply empty. */
+export function useWatchlist() {
+  const { authenticated } = usePrivy()
+  return useQuery({ queryKey: ['watchlist'], enabled: authenticated, queryFn: () => api<{ items: WatchItem[] }>('/api/watchlist') })
+}
 
 export function useToggleWatch() {
   const qc = useQueryClient()

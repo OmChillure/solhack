@@ -9,7 +9,7 @@ bun install
 cp .env.example .env         # fill in every value (see below)
 bun run db:migrate           # creates tables in Supabase
 bun run dev                  # http://localhost:8787  (watch mode)
-bun test                     # 24 tests: in-memory Postgres (PGlite), stubbed CoinGecko
+bun test                     # 26 tests: in-memory Postgres (PGlite), stubbed CoinGecko
 bun run typecheck
 ```
 
@@ -32,27 +32,28 @@ src/
   types.ts             AppDeps (injected) + Hono context variables
   routes/              health, auth, rwa, coins, market, watchlist
   db/                  schema.ts, client.ts, migrate.ts
-                       + queries per table: users.ts, wallets.ts, watchlist.ts
+                       + queries per table: users.ts, watchlist.ts
   services/            outside systems
     auth.ts            Privy: verify access token, read profile from identity token
     coingecko.ts       demo/pro client, TTL cache + in-flight de-dupe, error mapping
     coingecko-types.ts CoinGecko response types
-    wallet-vault.ts    create + encrypt platform wallets (Solana, Ethereum)
   lib/                 env.ts (zod-validated env), require-auth.ts, rate-limit.ts,
                        error-handler.ts, errors, cache, zod schemas, validator wrapper
 drizzle/               generated SQL migrations (bun run db:generate after schema edits)
-tests/                 app.test.ts, wallet-vault.test.ts + helpers (PGlite, fake auth, fake fetch)
+tests/                 app.test.ts + helpers (PGlite, fake auth, fake fetch)
 ```
 
 ## API
 
-Everything under `/api` needs `Authorization: Bearer <privy access token>`.
+Everything under `/api` needs `Authorization: Bearer <privy access token>`, except `/api/public/*`:
+the asset list and its sectors, served without sign-in and rate-limited per client IP.
 
 | Method & path | What it returns | CoinGecko plan |
 | --- | --- | --- |
 | `GET /health`, `GET /health/ready` | liveness; DB + CoinGecko check | none |
-| `POST /api/auth/sync` | upserts the user (Solana wallet from the `privy-id-token` header) and creates their platform wallet on first sign-in | none |
-| `GET /api/auth/me` | current user row + platform wallet address | none |
+| `GET /api/public/rwa/markets`, `GET /api/public/market/rwa-categories` | same as the signed-in versions below, no token needed | Demo |
+| `POST /api/auth/sync` | upserts the user and returns every wallet they linked in Privy (Solana + Ethereum), read from the `privy-id-token` header | none |
+| `GET /api/auth/me` | current user row + session expiry | none |
 | `GET /api/rwa/markets?asset_type&order&per_page&page&sparkline&price_change_percentage&ids&issuer` | tokenized RWA market table | Demo |
 | `GET /api/rwa/:id` | asset + every tokenized version and its chains | Demo |
 | `GET /api/coins/markets?category=xstocks-ecosystem…` | tokens in a category | Demo |
@@ -75,21 +76,19 @@ connects as `postgres`, can.
 **Privy.** In dashboard.privy.io:
 - Copy the App ID and App secret into `PRIVY_APP_ID` and `PRIVY_APP_SECRET`. The frontend also
   needs the App ID.
-- Under Login methods, enable **Wallet** and turn on **Solana**.
+- Under Login methods, enable **Wallet** and turn on **Solana** and **Ethereum**. Sign-in stays
+  Solana-only in the app; Ethereum is needed so users can link EVM wallets on their profile.
 - Add `http://localhost:5173` and your production URL as allowed origins.
 - Optional: turn on identity tokens (User management → Authentication → Advanced) so `/auth/sync`
   reads the wallet from the token instead of calling Privy's API.
 - Optional: paste the *Verification key* into `PRIVY_JWT_VERIFICATION_KEY` to verify tokens
   fully offline.
 
-**Platform wallets.** Every user gets a custodial Solana wallet on first sign-in
-(`services/wallet-vault.ts`, table `platform_wallets`, one row per user per chain: Solana and Ethereum). The secret key is
-envelope-encrypted: a random per-wallet key encrypts it with AES-256-GCM, and that key is
-encrypted with the master key `WALLET_ENCRYPTION_KEY` (32 random bytes, base64:
-`openssl rand -base64 32`). Both layers are bound to the user id and address, so a ciphertext
-moved to another row fails to decrypt. The master key never goes in the database. Back it up:
-if it is lost or changed, existing wallets cannot be decrypted. Only the public address is ever
-returned by the API.
+**Wallets: non-custodial.** Tape creates and holds no wallets. Users sign in with a Solana
+wallet and link more (Solana or Ethereum) on their profile; trades are signed in their own
+wallets. The `platform_wallets` table from the earlier custodial design is retired but kept,
+unused, so anything sent to those addresses during testing stays recoverable with the old
+`WALLET_ENCRYPTION_KEY`. Keep a copy of that key until the table is confirmed empty and dropped.
 
 **CoinGecko.** Put the key in `COINGECKO_API_KEY`. Set `COINGECKO_API_PLAN=pro` for any paid
 key, including the hackathon Analyst key, or `demo` for a free key.

@@ -5,9 +5,9 @@ import { validate } from "../lib/validate";
 import { TTL } from "../services/coingecko";
 import type { AppDeps, AppEnv } from "../types";
 
-export const rwaRoutes = ({ coingecko: cg }: AppDeps) =>
-  new Hono<AppEnv>()
-    .get(
+/** The asset list on its own: also served without sign-in under /api/public. */
+export const rwaMarketRoutes = ({ coingecko: cg }: AppDeps) =>
+  new Hono<AppEnv>().get(
       "/markets",
       validate(
         "query",
@@ -24,8 +24,11 @@ export const rwaRoutes = ({ coingecko: cg }: AppDeps) =>
         }),
       ),
       async (c) => c.json(await cg.get("/rwas/markets", c.req.valid("query"), TTL.market)),
-    )
+    );
 
+export const rwaRoutes = (deps: AppDeps) =>
+  new Hono<AppEnv>()
+    .route("/", rwaMarketRoutes(deps))
     .get(
       "/:id",
       validate("param", z.object({ id: cgId })),
@@ -35,7 +38,7 @@ export const rwaRoutes = ({ coingecko: cg }: AppDeps) =>
         const q = c.req.valid("query");
 
         return c.json(
-          await cg.get(
+          await deps.coingecko.get(
             `/rwas/${id}`,
             { tokens: q.tokens, tokenized_market_data: true, sparkline: q.sparkline, perps_market_data: q.perps },
             TTL.market,

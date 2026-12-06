@@ -1,0 +1,242 @@
+/* ─────────────────────────────────────────────────────────────
+   Hand-written additions on top of the generated aoutive.css:
+   the parts Framer's runtime used to drive (marquee, FAQ, the
+   cycling list, hover states) and Tape's wordmark. The landing
+   page is light only. Scroll motion lives in components/aoutive/motion.ts.
+   ───────────────────────────────────────────────────────────── */
+
+.aoutive {
+  background: #fcfcfc;
+}
+
+/* Wider content column. The template caps it at 1224px, which leaves wide white margins
+   on big screens: let it grow to the window minus 120px a side (at most 1480px), never
+   narrower than the original. Phones keep the template's own layout. */
+.aoutive {
+  --tape-wide: max(1224px, min(100vw - 240px, 1480px));
+}
+@media (min-width: 810px) {
+  .aoutive .framer-0htlY .framer-12zsj8x,
+  .aoutive .framer-0htlY .framer-14pnlxs,
+  .aoutive .framer-0htlY .framer-1fob43r,
+  .aoutive .framer-0htlY .framer-1wlbgwl,
+  .aoutive .framer-0htlY .framer-68pnzw,
+  .aoutive .framer-0htlY .framer-9owv1o,
+  .aoutive .framer-0htlY .framer-w0q0an,
+  .aoutive .framer-0htlY .framer-xsd79,
+  .aoutive .framer-XoCEN .framer-19xb2i6,
+  .aoutive .framer-XoCEN .framer-shwzx1,
+  .aoutive .framer-kAwhL .framer-pp01ju,
+  .aoutive .framer-mlRbw .framer-ewc3ui,
+  .aoutive .framer-u4fN9 .framer-6ffss5,
+  .aoutive .framer-u4fN9 .framer-mw1k7c,
+  .aoutive .framer-yL4cV .framer-1xvzq2z {
+    max-width: var(--tape-wide);
+  }
+  /* issuer strip: its inner row had its own 1152 / 1157px limits */
+  .aoutive .framer-0htlY .framer-1rnlm59 {
+    max-width: calc(var(--tape-wide) - 72px);
+  }
+  .aoutive .framer-0htlY .framer-jm16bc {
+    max-width: calc(var(--tape-wide) - 67px);
+  }
+}
+@media (min-width: 1440px) {
+  /* "How it works": text and drawing were packed in the middle; push them to the edges,
+     inset 30px like the other sections. */
+  .aoutive .framer-LePeS {
+    justify-content: space-between !important;
+    padding-left: 30px !important;
+    padding-right: 30px !important;
+  }
+}
+
+/* Wordmark inside the template (copied markup, so no utility classes). */
+.aoutive .aoutive-word {
+  font-family: 'Peace Sans', 'Inter Tight', system-ui, sans-serif;
+  font-weight: 800; /* only affects the fallback */
+  font-synthesis: none;
+  font-size: 26px;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-transform: none;
+  white-space: nowrap;
+  margin-right: 0;
+  color: #0a0a0b;
+}
+
+/* Issuer strip: a CSS loop in place of Framer's ticker. */
+/* Centred labels ("Tracking tokens…", "Use Cases", "Wallets"): their 686px paragraph
+   box sat at the left of a full-width row once the column got wider. */
+.aoutive [data-framer-name='Info Text'] > p,
+.aoutive [data-framer-name='Heading'] > p {
+  margin-inline: auto;
+}
+.aoutive .tape-ticker {
+  animation: tape-ticker 42s linear infinite;
+}
+.aoutive [data-framer-name='Brand Wrap']:hover .tape-ticker {
+  animation-play-state: paused;
+}
+.aoutive .tape-ticker__item {
+  flex: none;
+  font-family: 'Space Grotesk', 'Inter', sans-serif;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #1a1a1a;
+  opacity: 0.78;
+  white-space: nowrap;
+}
+@keyframes tape-ticker {
+  to {
+    transform: translateX(calc(-50% - 28px));
+  }
+}
+
+/* Cycling list ("Market data you can check"). */
+.aoutive [data-tape-step] {
+  cursor: pointer;
+}
+/* Opening a row: the description grows from zero height and fades in, the title slides up
+   and darkens, all together. Collapsed, the description's -16px margin cancels the text
+   block's gap, so a closed row is exactly as tall as with the description removed. */
+.aoutive [data-tape-step] .framer-13hjox6 {
+  transition: padding 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.aoutive [data-tape-step] .framer-1lp4d9d p {
+  transition: color 0.4s ease;
+}
+.aoutive [data-tape-step] .framer-1gzcrxt {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+    margin-top 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.4s ease 0.12s;
+}
+.aoutive [data-tape-step] .framer-1gzcrxt > p {
+  min-height: 0;
+  overflow: hidden;
+}
+.aoutive [data-tape-step]:not([data-on]) .framer-1gzcrxt {
+  grid-template-rows: 0fr;
+  margin-top: -16px;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+    margin-top 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.2s ease;
+}
+/* Keyboard focus: a quiet dark ring instead of the template's amber one. */
+.aoutive [data-tape-step]:focus-visible {
+  outline: 1.5px solid #111113;
+  outline-offset: -1.5px;
+  border-radius: 0;
+}
+.aoutive [data-tape-step] .framer-ge9wbk {
+  width: 100% !important;
+  transform: scaleX(0) !important;
+  transform-origin: left center !important;
+}
+.aoutive [data-tape-step][data-on] .framer-ge9wbk {
+  animation: tape-step var(--tape-step, 6s) linear forwards;
+}
+.aoutive [data-framer-name='Automation  Section']:hover [data-tape-step][data-on] .framer-ge9wbk {
+  animation-play-state: paused;
+}
+@keyframes tape-step {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* FAQ: one open at a time. */
+.aoutive [data-tape-faq] {
+  cursor: pointer;
+}
+.aoutive [data-tape-faq][aria-expanded='false'] .framer-5xd0xm {
+  display: none;
+}
+.aoutive [data-tape-faq][aria-expanded='true'] .framer-5xd0xm {
+  animation: tape-fade 0.35s ease both;
+}
+@keyframes tape-fade {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* FAQ +/− icon and the cycling list's drawings: their inline styles flip in AoutiveSections. */
+.aoutive .framer-LkzOw .framer-c60hpo,
+.aoutive .framer-LkzOw .framer-4uv8s8 {
+  transition: transform 0.3s ease, opacity 0.3s ease;
+}
+.aoutive [data-framer-name='Image Wrap'] > [data-framer-name^='Illus'] {
+  transition: opacity 0.5s ease, transform 0.5s ease;
+}
+
+/* ── Hover states, as on the live template (0.4s) ── */
+
+/* Text links: grey → ink, and a rule grows in from the left underneath. */
+.aoutive .framer-2xcBo p {
+  transition: color 0.4s ease;
+}
+.aoutive .framer-2xcBo:hover .framer-oq71pf {
+  --extracted-r6o4lv: rgb(26, 26, 26) !important;
+}
+.aoutive .framer-2xcBo .framer-8g6fkf {
+  width: 100% !important;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.aoutive .framer-2xcBo:hover .framer-8g6fkf {
+  transform: scaleX(1);
+}
+
+/* Buttons: the label rolls up and its copy rolls in from below; the dark button lightens;
+   the pricing buttons' arrow slides out to the right as a second one slides in. */
+.aoutive .framer-dFosb {
+  transition: background-color 0.4s linear;
+}
+.aoutive .framer-dFosb.framer-v-vy6pkw:hover {
+  background-color: var(--token-6ab149a3-8de3-4213-a81d-df97eb058a61, rgb(77, 77, 77)) !important;
+}
+.aoutive .framer-dFosb .framer-4pgm48,
+.aoutive .framer-dFosb .framer-mm91un {
+  transition: transform 0.4s linear;
+}
+.aoutive .framer-dFosb:hover .framer-4pgm48,
+.aoutive .framer-dFosb:hover .framer-mm91un {
+  transform: translateY(-26px) !important;
+}
+.aoutive .framer-dFosb .framer-gq65qu,
+.aoutive .framer-dFosb .framer-199d1py {
+  transition: transform 0.4s linear;
+}
+.aoutive .framer-dFosb:hover .framer-gq65qu {
+  transform: translateX(20px);
+}
+.aoutive .framer-dFosb:hover .framer-199d1py {
+  transform: translateX(24px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aoutive .tape-ticker {
+    animation: none;
+  }
+  .aoutive [data-tape-step][data-on] .framer-ge9wbk {
+    animation: none;
+    transform: scaleX(1) !important;
+  }
+  .aoutive [data-tape-step] .framer-13hjox6,
+  .aoutive [data-tape-step] .framer-1gzcrxt {
+    transition: none;
+  }
+}

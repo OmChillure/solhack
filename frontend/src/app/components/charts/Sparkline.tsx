@@ -5,7 +5,7 @@
  */
 export function Sparkline({ values, width = 112, height = 32 }: { values?: number[]; width?: number; height?: number }) {
   const pts = (values ?? []).filter((v) => Number.isFinite(v))
-  if (pts.length < 2) return <span className="spark spark--empty" aria-hidden="true" />
+  if (pts.length < 2) return <span className="block w-28 h-px bg-hair" aria-hidden="true" />
 
   // Downsample to ≤ 56 points: plenty for 112px and keeps the DOM light.
   const step = Math.max(1, Math.floor(pts.length / 56))
@@ -21,7 +21,7 @@ export function Sparkline({ values, width = 112, height = 32 }: { values?: numbe
   const up = s[s.length - 1]! >= s[0]!
 
   return (
-    <svg className="spark" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
+    <svg className="block" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
       <path d={d} fill="none" stroke="var(--viz-muted)" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
       <circle cx={lx} cy={ly} r="2.5" fill={up ? 'var(--good)' : 'var(--bad)'} stroke="var(--surface)" strokeWidth="1.5" />
     </svg>

@@ -27,16 +27,19 @@ export function qs(params: Params) {
 }
 
 /**
- * Authenticated fetch against the backend. Attaches the Privy access token
- * (refreshed by the SDK when it nears expiry) and, when asked, the identity token.
+ * Fetch against the backend. Attaches the Privy access token (refreshed by the
+ * SDK when it nears expiry) and, when asked, the identity token. `anon` calls
+ * go to the public endpoints and send no token at all.
  */
-export async function api<T>(path: string, init: RequestInit & { identity?: boolean; json?: unknown } = {}): Promise<T> {
-  const { identity, json, ...rest } = init
-  const token = await getAccessToken()
-  if (!token) throw new ApiError(401, 'UNAUTHORIZED', 'You are signed out')
-
+export async function api<T>(path: string, init: RequestInit & { identity?: boolean; json?: unknown; anon?: boolean } = {}): Promise<T> {
+  const { identity, json, anon, ...rest } = init
   const headers = new Headers(rest.headers)
-  headers.set('authorization', `Bearer ${token}`)
+
+  if (!anon) {
+    const token = await getAccessToken()
+    if (!token) throw new ApiError(401, 'UNAUTHORIZED', 'Connect a wallet to see this')
+    headers.set('authorization', `Bearer ${token}`)
+  }
   if (identity) {
     const idToken = await getIdentityToken()
     if (idToken) headers.set('privy-id-token', idToken)

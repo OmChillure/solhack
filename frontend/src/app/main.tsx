@@ -1,6 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import './styles/app.css'
+import './tailwind.css'
 import { env } from './env'
 import { AppProviders } from './providers/AppProviders'
 import { AppRoot } from './pages/AppRoot'

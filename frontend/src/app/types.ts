@@ -157,11 +157,12 @@ export interface WatchItem {
   createdAt: string
 }
 
-/** Custodial wallet Umbra creates for each user, one per chain. Only the public address is sent. */
-export interface PlatformWallet {
+/** A wallet the user linked in Privy. An Ethereum address also works on BNB Chain, Base and other EVM chains. */
+export interface LinkedWallet {
   address: string
   chain: 'solana' | 'ethereum'
-  createdAt: string
+  /** e.g. "phantom", "metamask"; null when Privy doesn't say. */
+  client: string | null
 }
 
 export interface AppUser {

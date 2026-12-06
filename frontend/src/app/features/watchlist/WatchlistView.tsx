@@ -5,6 +5,26 @@ import { ErrorNote } from '../../components/ui/ErrorNote'
 import { StarButton } from '../../components/ui/StarButton'
 import { useCoinsByIds, useRwaByIds, useWatchlist } from '../../hooks/queries'
 import { usdCompact, usdPrice } from '../../lib/format'
+import {
+  asset,
+  assetName,
+  assetSub,
+  badge,
+  colSpark,
+  colStar,
+  cx,
+  muted,
+  num,
+  panelFlush,
+  skel,
+  small,
+  srOnly,
+  strong,
+  tbl,
+  tblWrap,
+  thNum,
+  toolbar,
+} from '../../components/ui/styles'
 
 /** Starred assets (stored per wallet in Supabase), with live prices. */
 export function WatchlistView({ onOpenRwa, onOpenCoin }: { onOpenRwa: (id: string) => void; onOpenCoin: (id: string) => void }) {
@@ -47,41 +67,41 @@ export function WatchlistView({ onOpenRwa, onOpenCoin }: { onOpenRwa: (id: strin
   const loading = wl.isPending || (rwaIds.length > 0 && rwas.isPending) || (coinIds.length > 0 && coins.isPending)
 
   return (
-    <section className="panel panel--flush" aria-label="Watchlist">
-      <div className="toolbar">
+    <section className={panelFlush} aria-label="Watchlist">
+      <div className={toolbar}>
         <div>
-          <h2 className="toolbar__title">Watchlist</h2>
-          <p className="muted small">Saved to your wallet’s account. Star any asset to add it.</p>
+          <h2 className="text-[15px] font-semibold">Watchlist</h2>
+          <p className={cx(muted, small)}>Saved to your wallet’s account. Star any asset to add it.</p>
         </div>
       </div>
       {rwas.isError && <ErrorNote error={rwas.error} what="Saved assets" />}
       {coins.isError && <ErrorNote error={coins.error} what="Saved tokens" />}
       {!loading && rows.length === 0 ? (
-        <div className="empty-state">
+        <div className="py-12 px-5 text-center grid gap-[6px]">
           <p>Nothing here yet.</p>
-          <p className="muted">Use the ☆ next to any asset or token to track it here.</p>
+          <p className={muted}>Use the ☆ next to any asset or token to track it here.</p>
         </div>
       ) : (
-        <div className="tbl-wrap">
-          <table className="tbl tbl--click">
+        <div className={tblWrap}>
+          <table className={tbl({ click: true })}>
             <thead>
               <tr>
-                <th className="col-star">
-                  <span className="sr-only">Watch</span>
+                <th className={colStar}>
+                  <span className={srOnly}>Watch</span>
                 </th>
                 <th>Asset</th>
-                <th className="num">Price</th>
-                <th className="num">24h</th>
-                <th className="num">7d</th>
-                <th className="num">Market cap</th>
-                <th className="col-spark">Last 7 days</th>
+                <th className={thNum}>Price</th>
+                <th className={thNum}>24h</th>
+                <th className={thNum}>7d</th>
+                <th className={thNum}>Market cap</th>
+                <th className={colSpark}>Last 7 days</th>
               </tr>
             </thead>
             <tbody>
               {loading && (
                 <tr>
                   <td colSpan={7}>
-                    <span className="skel" />
+                    <span className={skel} />
                   </td>
                 </tr>
               )}
@@ -89,29 +109,29 @@ export function WatchlistView({ onOpenRwa, onOpenCoin }: { onOpenRwa: (id: strin
                 const open = () => (r.kind === 'rwa' ? onOpenRwa(r.id) : onOpenCoin(r.id))
                 return (
                   <tr key={r.key} tabIndex={0} onClick={open} onKeyDown={(e) => e.key === 'Enter' && open()}>
-                    <td className="col-star">
+                    <td className={colStar}>
                       <StarButton kind={r.kind} assetId={r.id} label={r.name} />
                     </td>
                     <td>
-                      <div className="asset">
+                      <div className={asset}>
                         <AssetIcon src={r.image} name={r.name} />
                         <div>
-                          <div className="asset__name">{r.name}</div>
-                          <div className="asset__sub">
-                            {r.symbol.toUpperCase()} <span className="badge">{r.kind === 'rwa' ? 'Asset' : 'Token'}</span>
+                          <div className={assetName}>{r.name}</div>
+                          <div className={assetSub}>
+                            {r.symbol.toUpperCase()} <span className={badge()}>{r.kind === 'rwa' ? 'Asset' : 'Token'}</span>
                           </div>
                         </div>
                       </div>
                     </td>
-                    <td className="num strong">{usdPrice(r.price)}</td>
-                    <td className="num">
+                    <td className={cx(num, strong)}>{usdPrice(r.price)}</td>
+                    <td className={num}>
                       <Change value={r.ch24} />
                     </td>
-                    <td className="num">
+                    <td className={num}>
                       <Change value={r.ch7} />
                     </td>
-                    <td className="num">{usdCompact(r.mcap)}</td>
-                    <td className="col-spark">
+                    <td className={num}>{usdCompact(r.mcap)}</td>
+                    <td className={colSpark}>
                       <Sparkline values={r.spark} />
                     </td>
                   </tr>

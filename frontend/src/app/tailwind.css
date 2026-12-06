@@ -1,0 +1,183 @@
+/* ─────────────────────────────────────────────────────────────
+   Dashboard (/app/): Tailwind entry. Components carry their own
+   utility classes; this file only holds what classes can't:
+   the light/dark colour roles, fonts, keyframes and a few
+   element defaults. No preflight: the dashboard keeps the
+   browser defaults it was designed on.
+   ───────────────────────────────────────────────────────────── */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+@source './';
+@source '../components/ThemeToggle.tsx';
+
+/* Colour roles: bg-surface, text-fg-2, border-hair… resolve to the active theme's values. */
+@theme inline {
+  --color-ink: var(--ink);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-hair: var(--hair);
+  --color-hair-strong: var(--hair-strong);
+  --color-fg: var(--text);
+  --color-fg-2: var(--text-2);
+  --color-fg-3: var(--text-3);
+  --color-accent: var(--accent);
+  --color-accent-hi: var(--accent-hi);
+  --color-accent-text: var(--accent-text);
+  --color-good: var(--good);
+  --color-good-text: var(--good-text);
+  --color-bad: var(--bad);
+  --color-bad-text: var(--bad-text);
+  --color-on-text: var(--on-text);
+  --color-on-accent: var(--on-accent);
+  --color-bar-bg: var(--bar-bg);
+  --color-sol-text: var(--sol-text);
+  --color-eth-text: var(--eth-text);
+  --color-danger-text: var(--danger-text);
+  --color-series-1: var(--series-1);
+  --color-tape-ink: var(--tape-ink);
+}
+@theme {
+  /* 4px steps in px, not rem: the dashboard's root font size is 14px. */
+  --spacing: 4px;
+  --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
+  --font-wordmark: 'Peace Sans', 'Inter Tight', system-ui, sans-serif;
+  /* max-narrow: ≤1000px, max-tablet: ≤720px, max-phone: ≤560px */
+  --breakpoint-narrow: 1001px;
+  --breakpoint-tablet: 721px;
+  --breakpoint-phone: 561px;
+  --animate-shimmer: shimmer 1.4s linear infinite;
+  --animate-fade: fade 0.2s ease;
+  @keyframes shimmer {
+    to {
+      background-position: -200% 0;
+    }
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+:root {
+  color-scheme: dark;
+  --ink: #000;
+  --surface: #0c0c0f;
+  --surface-2: #141418;
+  --surface-3: #1c1c22;
+  --hair: rgba(255, 255, 255, 0.09);
+  --hair-strong: rgba(255, 255, 255, 0.16);
+  --text: #f4f4f5;
+  --text-2: #a1a1aa;
+  --text-3: #71717a;
+  --accent: #c9a227;
+  --accent-hi: #dcb434;
+  /* data-viz roles (validated: dataviz validator, dark mode, surface #0c0c0f) */
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --viz-muted: #8b8b93;
+  --good: #0aac23;
+  --good-text: #3ccf55;
+  --bad: #dc3c3d;
+  --bad-text: #f0696a;
+  --accent-text: var(--accent-hi);
+  --on-text: #000;
+  --on-accent: #000;
+  --bar-bg: rgba(0, 0, 0, 0.78);
+  --shadow: rgba(0, 0, 0, 0.5);
+  --sol-text: #c6b4ff;
+  --eth-text: #b8bfdc;
+  --danger-text: #f0a0a0;
+  --tape-ink: #f6f4f0;
+  --sans: 'Inter Tight', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+  --mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+  --ink: #ffffff;
+  --surface: #fafafa;
+  --surface-2: #f3f3f5;
+  --surface-3: #eaeaee;
+  --hair: rgba(0, 0, 0, 0.09);
+  --hair-strong: rgba(0, 0, 0, 0.16);
+  --text: #0a0a0b;
+  --text-2: #52525b;
+  --text-3: #6b6b74;
+  --accent: #c9a227;
+  --accent-hi: #b8921a;
+  --accent-text: #8a6a00;
+  --series-1: #1f6fd1;
+  --series-2: #d4581a;
+  --series-3: #00876d;
+  --good: #0a9a20;
+  --good-text: #0a7d1e;
+  --bad: #d23536;
+  --bad-text: #c02a2b;
+  --on-text: #fff;
+  --bar-bg: rgba(255, 255, 255, 0.82);
+  --shadow: rgba(16, 16, 24, 0.12);
+  --sol-text: #6b3fd4;
+  --eth-text: #4a5275;
+  --danger-text: #c02a2b;
+  --tape-ink: #0a0a0b;
+}
+
+/* The wordmark's font. The file goes in public/fonts/ (PeaceSans.woff2, .otf or .ttf);
+   until it's there the wordmark falls back to a heavy Inter Tight. */
+@font-face {
+  font-family: 'Peace Sans';
+  src:
+    url('/fonts/PeaceSans.woff2') format('woff2'),
+    url('/fonts/PeaceSans.otf') format('opentype'),
+    url('/fonts/PeaceSans.ttf') format('truetype');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+  html,
+  body {
+    min-height: 100%;
+    margin: 0;
+    background: var(--ink);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    overflow-x: clip; /* the top bar's full-width layer must never add a sideways scrollbar */
+  }
+  h1,
+  h2,
+  h3,
+  h4,
+  p {
+    margin: 0;
+  }
+  a {
+    color: inherit;
+  }
+  button {
+    font: inherit;
+    color: inherit;
+  }
+  code {
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}

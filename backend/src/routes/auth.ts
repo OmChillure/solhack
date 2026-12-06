@@ -1,6 +1,5 @@
 import { Hono } from "hono";
 import { usersRepo } from "../db/users";
-import { publicWallet, walletsRepo } from "../db/wallets";
 import type { AppDeps, AppEnv } from "../types";
 
 const publicUser = (u: { id: string; privyDid: string; walletAddress: string | null; email: string | null; createdAt: Date; lastSeenAt: Date }) => ({
@@ -12,22 +11,12 @@ const publicUser = (u: { id: string; privyDid: string; walletAddress: string | n
   lastSeenAt: u.lastSeenAt,
 });
 
-export const authRoutes = ({ db, auth, vault }: AppDeps) => {
+/**
+ * Tape is non-custodial: users trade from wallets they connect and link in Privy.
+ * The server only records who they are; it creates and holds no wallets.
+ */
+export const authRoutes = ({ db, auth }: AppDeps) => {
   const repo = usersRepo(db);
-  const wallets = walletsRepo(db, vault);
-
-  /** Never blocks sign-in: a wallet failure is logged and reported as empty. */
-  const ensureWallets = async (userId: string) => {
-    try {
-      const list = (await wallets.ensureForUser(userId)).map(publicWallet);
-
-      return { platformWallet: list.find((w) => w.chain === "solana") ?? null, platformWallets: list };
-    } catch (err) {
-      console.error("[auth] platform wallets unavailable:", err instanceof Error ? err.message : err);
-
-      return { platformWallet: null, platformWallets: [] };
-    }
-  };
 
   return new Hono<AppEnv>()
     .post("/sync", async (c) => {
@@ -52,13 +41,13 @@ export const authRoutes = ({ db, auth, vault }: AppDeps) => {
         email: profile?.email ?? null,
       });
 
-      return c.json({ user: publicUser(user), wallets: profile?.solanaWallets ?? [], profileSynced, ...(await ensureWallets(user.id)) });
+      return c.json({ user: publicUser(user), wallets: profile?.wallets ?? [], profileSynced });
     })
 
     .get("/me", async (c) => {
       const { privyDid, expiresAt } = c.get("auth");
       const user = (await repo.findByDid(privyDid)) ?? (await repo.upsert({ privyDid }));
 
-      return c.json({ user: publicUser(user), session: { expiresAt }, ...(await ensureWallets(user.id)) });
+      return c.json({ user: publicUser(user), session: { expiresAt } });
     });
 };

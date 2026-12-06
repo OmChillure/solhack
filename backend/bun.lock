@@ -6,8 +6,6 @@
       "name": "solhack-backend",
       "dependencies": {
         "@hono/zod-validator": "^0.9.1",
-        "@noble/curves": "1.9.7",
-        "@noble/hashes": "1.8.0",
         "@privy-io/node": "^0.42.0",
         "drizzle-orm": "^0.45.4",
         "hono": "^4.13.23",

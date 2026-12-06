@@ -2,6 +2,7 @@ import { ErrorNote } from '../../components/ui/ErrorNote'
 import { useCoinNews, useCoinProfile } from '../../hooks/queries'
 import { timeAgo } from '../../lib/format'
 import type { TokenProfile } from '../../types'
+import { chip, cx, linkish, muted, skelBlock, small } from '../../components/ui/styles'
 
 type Level = 'ok' | 'info' | 'warn' | 'bad'
 
@@ -52,6 +53,14 @@ function overall(checks: Check[]): keyof typeof LEVEL_LABEL {
 }
 
 const ICON: Record<Level, string> = { ok: '✓', info: 'i', warn: '!', bad: '✕' }
+const CHECK_ICON: Record<Level, string> = { ok: 'text-good-text', info: 'text-fg-2', warn: 'text-accent-text', bad: 'text-bad-text' }
+const RISK = {
+  low: 'text-good-text border-[color-mix(in_srgb,var(--good)_50%,transparent)]',
+  medium: 'text-accent-text border-[rgba(201,162,39,0.45)]',
+  high: 'text-bad-text border-[color-mix(in_srgb,var(--bad)_55%,transparent)]',
+} as const
+const box = 'grid gap-3 content-start py-4 px-[18px] border border-hair rounded-[6px] bg-surface'
+const boxHead = 'flex items-center justify-between gap-3 [&_h3]:text-[15px] [&_h3]:font-semibold'
 
 export function TokenInsights({ tokenId }: { tokenId: string }) {
   const profile = useCoinProfile(tokenId)
@@ -63,22 +72,28 @@ export function TokenInsights({ tokenId }: { tokenId: string }) {
 
   return (
     <>
-      <div className="insights">
-        <section className="box">
-          <div className="box__head">
+      <div className="grid grid-cols-2 gap-3 max-tablet:grid-cols-1">
+        <section className={box}>
+          <div className={boxHead}>
             <h3>Risk</h3>
-            {profile.data && <span className={`risk risk--${level}`}>{LEVEL_LABEL[level]}</span>}
+            {profile.data && <span className={cx('py-[2px] px-2 rounded-[4px] border text-[12px] font-medium', RISK[level])}>{LEVEL_LABEL[level]}</span>}
           </div>
 
           {profile.isError ? (
             <ErrorNote error={profile.error} what="Risk checks" onRetry={() => profile.refetch()} />
           ) : profile.isPending ? (
-            <div className="skel-block skel-block--sm" />
+            <div className={skelBlock('sm')} />
           ) : (
-            <ul className="checks">
+            <ul className="grid gap-2 list-none text-[13px]">
               {checks.map((c) => (
-                <li key={c.text} className={`check check--${c.level}`}>
-                  <span className="check__icon" aria-hidden="true">
+                <li key={c.text} className={cx('flex items-baseline gap-2 leading-[1.45]', c.level === 'info' && 'text-fg-2')}>
+                  <span
+                    className={cx(
+                      'flex-none w-4 h-4 inline-grid place-items-center rounded-[4px] text-[10px] font-bold [transform:translateY(2px)] bg-surface-3',
+                      CHECK_ICON[c.level],
+                    )}
+                    aria-hidden="true"
+                  >
                     {ICON[c.level]}
                   </span>
                   {c.text}
@@ -88,50 +103,50 @@ export function TokenInsights({ tokenId }: { tokenId: string }) {
           )}
         </section>
 
-        <section className="box">
-          <div className="box__head">
+        <section className={box}>
+          <div className={boxHead}>
             <h3>Categories</h3>
             {profile.data?.homepage && (
-              <a className="linkish" href={profile.data.homepage} target="_blank" rel="noreferrer">
+              <a className={linkish} href={profile.data.homepage} target="_blank" rel="noreferrer">
                 Issuer website ↗
               </a>
             )}
           </div>
 
           {profile.isPending ? (
-            <div className="skel-block skel-block--sm" />
+            <div className={skelBlock('sm')} />
           ) : categories.length ? (
-            <div className="chips">
+            <div className="flex flex-wrap gap-1">
               {categories.map((c) => (
-                <span key={c} className="chip">
+                <span key={c} className={chip()}>
                   {c}
                 </span>
               ))}
             </div>
           ) : (
-            <p className="muted small">No categories listed.</p>
+            <p className={cx(muted, small)}>No categories listed.</p>
           )}
         </section>
       </div>
 
-      <section className="box">
-        <div className="box__head">
+      <section className={box}>
+        <div className={boxHead}>
           <h3>News</h3>
         </div>
 
         {news.isError ? (
           <ErrorNote error={news.error} what="News" onRetry={() => news.refetch()} />
         ) : news.isPending ? (
-          <div className="skel-block skel-block--sm" />
+          <div className={skelBlock('sm')} />
         ) : news.data.length ? (
-          <ul className="news">
+          <ul className="grid list-none [&>li+li]:border-t [&>li+li]:border-hair">
             {news.data.slice(0, 8).map((n) => (
               <li key={n.url}>
-                <a className="news__item" href={n.url} target="_blank" rel="noreferrer">
-                  {n.image && <img className="news__img" src={n.image} alt="" loading="lazy" />}
+                <a className="group flex items-center gap-3 py-[10px] no-underline" href={n.url} target="_blank" rel="noreferrer">
+                  {n.image && <img className="flex-none w-[72px] h-12 object-cover rounded-[4px] bg-surface-3" src={n.image} alt="" loading="lazy" />}
                   <span>
-                    <span className="news__title">{n.title}</span>
-                    <span className="news__meta">
+                    <span className="block text-[14px] leading-[1.4] text-fg group-hover:text-accent-text">{n.title}</span>
+                    <span className="block mt-[2px] text-[12px] text-fg-3">
                       {n.source_name ?? n.author ?? 'News'} · {timeAgo(n.posted_at)}
                     </span>
                   </span>
@@ -140,7 +155,7 @@ export function TokenInsights({ tokenId }: { tokenId: string }) {
             ))}
           </ul>
         ) : (
-          <p className="muted small">No recent news for this token.</p>
+          <p className={cx(muted, small)}>No recent news for this token.</p>
         )}
       </section>
     </>

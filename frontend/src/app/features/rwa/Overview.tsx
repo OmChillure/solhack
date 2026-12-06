@@ -4,6 +4,7 @@ import { ErrorNote } from '../../components/ui/ErrorNote'
 import { useRwaCategories } from '../../hooks/queries'
 import { usdCompact } from '../../lib/format'
 import type { Category } from '../../types'
+import { tiles } from '../../components/ui/styles'
 
 const find = (cats: Category[] | undefined, id: string) => cats?.find((c) => c.id === id)
 
@@ -19,7 +20,7 @@ export function Overview() {
   if (cats.isError) return <ErrorNote error={cats.error} what="Market overview" onRetry={() => cats.refetch()} />
 
   return (
-    <section className="tiles" aria-label="Market overview">
+    <section className={tiles} aria-label="Market overview">
       <StatTile
         label="RWA sector market cap"
         loading={cats.isPending}

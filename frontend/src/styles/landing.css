@@ -1,0 +1,29 @@
+@layer theme, template, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import './template/umbra.css' layer(template);
+@import './template/base.css' layer(template);
+@import './template/aoutive.css' layer(template);
+@import './template/aoutive-tape.css' layer(template);
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+
+
+@source '../App.tsx';
+@source '../components/sections';
+@source '../components/layout';
+@source '../../index.html';
+
+@theme {
+  --spacing: 4px;
+  --font-wordmark: 'Peace Sans', 'Inter Tight', system-ui, sans-serif;
+}
+
+@font-face {
+  font-family: 'Peace Sans';
+  src:
+    url('/fonts/PeaceSans.woff2') format('woff2'),
+    url('/fonts/PeaceSans.otf') format('opentype'),
+    url('/fonts/PeaceSans.ttf') format('truetype');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}

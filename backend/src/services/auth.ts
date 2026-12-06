@@ -7,10 +7,22 @@ export interface AuthClaims {
   expiresAt: number;
 }
 
+export type WalletChain = "solana" | "ethereum";
+
+/** A wallet the user linked in Privy. Ethereum addresses also cover BNB Chain, Base and other EVM chains. */
+export interface LinkedWallet {
+  address: string;
+  chain: WalletChain;
+  /** e.g. "phantom", "metamask"; null when Privy doesn't say. */
+  client: string | null;
+}
+
 export interface PrivyProfile {
   privyDid: string;
   /** External wallets first. */
   solanaWallets: string[];
+  /** Every linked Solana and Ethereum wallet, external before embedded. */
+  wallets: LinkedWallet[];
   email: string | null;
 }
 
@@ -20,19 +32,28 @@ export interface AuthService {
   getProfile(privyDid: string, identityToken?: string): Promise<PrivyProfile>;
 }
 
+type PrivyWallet = Extract<PrivyUser["linked_accounts"][number], { type: "wallet" }>;
+
 export function toProfile(user: PrivyUser): PrivyProfile {
-  const solana = user.linked_accounts.filter(
-    (a): a is Extract<typeof a, { type: "wallet"; chain_type: "solana" }> =>
-      a.type === "wallet" && "chain_type" in a && a.chain_type === "solana",
+  const wallets = user.linked_accounts.filter(
+    (a): a is PrivyWallet =>
+      a.type === "wallet" && "chain_type" in a && (a.chain_type === "solana" || a.chain_type === "ethereum"),
   );
 
-  // External wallets (Phantom, Solflare, …) before Privy embedded ones.
-  solana.sort((a, b) => Number(a.connector_type === "embedded") - Number(b.connector_type === "embedded"));
+  // External wallets (Phantom, MetaMask, …) before Privy embedded ones.
+  wallets.sort((a, b) => Number(a.connector_type === "embedded") - Number(b.connector_type === "embedded"));
   const email = user.linked_accounts.find((a) => a.type === "email");
+
+  const linked: LinkedWallet[] = wallets.map((w) => ({
+    address: w.address,
+    chain: w.chain_type as WalletChain,
+    client: ("wallet_client_type" in w && typeof w.wallet_client_type === "string" ? w.wallet_client_type : null) ?? null,
+  }));
 
   return {
     privyDid: user.id,
-    solanaWallets: solana.map((w) => w.address),
+    solanaWallets: linked.filter((w) => w.chain === "solana").map((w) => w.address),
+    wallets: linked,
     email: email && "address" in email ? email.address : null,
   };
 }

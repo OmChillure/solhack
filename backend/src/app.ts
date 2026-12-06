@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
+import { createMiddleware } from "hono/factory";
 import { logger } from "hono/logger";
 import { requestId } from "hono/request-id";
 import { secureHeaders } from "hono/secure-headers";
@@ -10,7 +11,7 @@ import { authRoutes } from "./routes/auth";
 import { coinRoutes } from "./routes/coins";
 import { healthRoutes } from "./routes/health";
 import { marketRoutes } from "./routes/market";
-import { rwaRoutes } from "./routes/rwa";
+import { rwaMarketRoutes, rwaRoutes } from "./routes/rwa";
 import { watchlistRoutes } from "./routes/watchlist";
 import type { AppDeps, AppEnv } from "./types";
 
@@ -36,21 +37,32 @@ export function createApp(deps: AppDeps) {
 
   app.route("/health", healthRoutes(deps));
 
+  // Required attribution for anything built on the CoinGecko API.
+  const attribution = createMiddleware<AppEnv>(async (c, next) => {
+    await next();
+    c.header("X-Data-Source", "CoinGecko API");
+  });
+
+  /** No sign-in: the asset list and its sector overview, rate-limited per client IP. */
+  const publicApi = new Hono<AppEnv>()
+    .use("*", rateLimit({ limit: deps.config.RATE_LIMIT_PER_MINUTE }))
+    .use("*", attribution)
+    .route("/rwa", rwaMarketRoutes(deps))
+    .route("/market", marketRoutes(deps));
+
+  /** Everything else needs a Privy access token. */
   const api = new Hono<AppEnv>()
     .use("*", requireAuth(deps.auth, { debug: deps.config.NODE_ENV !== "production", appId: deps.config.PRIVY_APP_ID }))
     .use("*", rateLimit({ limit: deps.config.RATE_LIMIT_PER_MINUTE }))
-    .use("*", async (c, next) => {
-      await next();
-
-      // Required attribution for anything built on the CoinGecko API.
-      c.header("X-Data-Source", "CoinGecko API");
-    })
+    .use("*", attribution)
     .route("/auth", authRoutes(deps))
     .route("/rwa", rwaRoutes(deps))
     .route("/coins", coinRoutes(deps))
     .route("/market", marketRoutes(deps))
     .route("/watchlist", watchlistRoutes(deps));
 
+  // Registered first so /api/public/* never reaches requireAuth.
+  app.route("/api/public", publicApi);
   app.route("/api", api);
 
   return app;

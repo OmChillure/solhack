@@ -12,6 +12,9 @@ export default function Drawer() {
       aria-hidden="true"
     >
       <nav aria-label="Menu">
+        <a href="#how">How it works</a>
+        <a href="#use-cases">Use cases</a>
+        <a href="#wallets">Wallets</a>
         <a href="#faq">FAQ</a>
       </nav>
       <div className="drawer__foot">

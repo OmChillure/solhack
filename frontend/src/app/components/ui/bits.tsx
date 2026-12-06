@@ -1,11 +1,14 @@
 import { useState, type ReactNode } from 'react'
+import { cx, miniBtn, seg, segBtn, skel, skelLg } from './styles'
 
 export function StatTile({ label, value, sub, loading }: { label: string; value: ReactNode; sub?: ReactNode; loading?: boolean }) {
   return (
-    <div className="tile">
-      <div className="tile__label">{label}</div>
-      <div className="tile__value">{loading ? <span className="skel skel--lg" /> : value}</div>
-      {sub !== undefined && <div className="tile__sub">{loading ? <span className="skel" /> : sub}</div>}
+    <div className="py-4 px-[18px] rounded-[10px] border border-hair bg-surface min-w-0">
+      <div className="text-[12px] text-fg-2">{label}</div>
+      <div data-tile-value className="mt-[6px] text-[22px] font-semibold tracking-[-0.01em] tabular-nums whitespace-nowrap overflow-hidden text-ellipsis">
+        {loading ? <span className={skelLg} /> : value}
+      </div>
+      {sub !== undefined && <div className="mt-1 text-[12px] text-fg-2">{loading ? <span className={skel} /> : sub}</div>}
     </div>
   )
 }
@@ -14,10 +17,10 @@ export function SkeletonRows({ rows = 8, cols = 6 }: { rows?: number; cols?: num
   return (
     <>
       {Array.from({ length: rows }, (_, r) => (
-        <tr key={r} className="skel-row" aria-hidden="true">
+        <tr key={r} aria-hidden="true">
           {Array.from({ length: cols }, (_, c) => (
             <td key={c}>
-              <span className="skel" />
+              <span className={skel} />
             </td>
           ))}
         </tr>
@@ -30,23 +33,24 @@ export function SkeletonRows({ rows = 8, cols = 6 }: { rows?: number; cols?: num
 const RINGED_LOGO = /bstocks/i
 
 /** Every logo rendered as the same clean circle, whatever shape the source image is. */
+const icon = 'flex-none rounded-[50%] overflow-hidden bg-surface-3'
 export function AssetIcon({ src, name, size = 24 }: { src?: string | null; name: string; size?: number }) {
   const [broken, setBroken] = useState(false)
   if (!src || broken)
     return (
-      <span className="icon icon--fallback" style={{ width: size, height: size, fontSize: Math.round(size * 0.45) }} aria-hidden="true">
+      <span className={cx(icon, 'inline-grid place-items-center w-6 h-6 font-semibold text-fg-2')} style={{ width: size, height: size, fontSize: Math.round(size * 0.45) }} aria-hidden="true">
         {name.slice(0, 1).toUpperCase()}
       </span>
     )
   return (
-    <span className="icon" style={{ width: size, height: size }} aria-hidden="true">
+    <span className={cx(icon, 'inline-block')} style={{ width: size, height: size }} aria-hidden="true">
       <img
         src={src}
         alt=""
         width={size}
         height={size}
         loading="lazy"
-        className={RINGED_LOGO.test(src) ? 'icon__img icon__img--crop' : 'icon__img'}
+        className={cx('block w-full h-full object-cover', RINGED_LOGO.test(src) && '[transform:scale(1.16)]')}
         onError={() => setBroken(true)}
       />
     </span>
@@ -58,7 +62,7 @@ export function CopyButton({ text, label = 'Copy' }: { text: string; label?: str
   return (
     <button
       type="button"
-      className="mini-btn"
+      className={miniBtn}
       onClick={async (e) => {
         e.stopPropagation()
         await navigator.clipboard.writeText(text)
@@ -84,27 +88,19 @@ export function Segmented<T extends string>({
   label: string
 }) {
   return (
-    <div className="seg" role="radiogroup" aria-label={label}>
+    <div className={seg} role="radiogroup" aria-label={label}>
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
           role="radio"
           aria-checked={value === o.value}
-          className={value === o.value ? 'is-on' : ''}
+          className={segBtn(value === o.value)}
           onClick={() => onChange(o.value)}
         >
           {o.label}
         </button>
       ))}
     </div>
-  )
-}
-
-export function Attribution() {
-  return (
-    <a className="attribution" href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">
-      Data by CoinGecko API
-    </a>
   )
 }

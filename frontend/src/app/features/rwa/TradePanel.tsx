@@ -3,6 +3,7 @@ import { AssetIcon } from '../../components/ui/bits'
 import { ErrorNote } from '../../components/ui/ErrorNote'
 import { useTokenPrices } from '../../hooks/queries'
 import type { RwaDetail } from '../../types'
+import { asset, assetName, assetSub, badge, CARET, cx, field, muted, note, num, select, skelBlock, small, tbl, tblWrap, thNum } from '../../components/ui/styles'
 
 const CURRENCIES = [
   { code: 'usd', label: 'USD' },
@@ -78,13 +79,13 @@ export function TradePanel({ detail }: { detail: RwaDetail }) {
   const cur = currency.toUpperCase()
 
   return (
-    <section className="trade" aria-label={`Trade ${detail.name}`}>
-      <div className="trade__bar">
-        <label className="trade__pay">
-          <span className="muted small">You pay</span>
-          <span className="trade__field">
-            <input className="input trade__amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ''))} aria-label="Amount" />
-            <select className="input trade__cur" value={currency} onChange={(e) => setCurrency(e.target.value)} aria-label="Currency">
+    <section className="grid gap-4" aria-label={`Trade ${detail.name}`}>
+      <div className="flex items-end justify-between gap-4 flex-wrap">
+        <label className="grid gap-[6px]">
+          <span className={cx(muted, small)}>You pay</span>
+          <span className="flex gap-[6px]">
+            <input className={cx(field, 'min-w-0 w-[140px] tabular-nums')} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ''))} aria-label="Amount" />
+            <select className={cx(select, 'w-24')} style={CARET} value={currency} onChange={(e) => setCurrency(e.target.value)} aria-label="Currency">
               {CURRENCIES.map((c) => (
                 <option key={c.code} value={c.code}>
                   {c.label}
@@ -93,7 +94,7 @@ export function TradePanel({ detail }: { detail: RwaDetail }) {
             </select>
           </span>
         </label>
-        <p className="muted small">
+        <p className={cx(muted, small)}>
           {rows.length > 0 && `${rows.length} tokenized versions, most traded first.`}
         </p>
       </div>
@@ -101,18 +102,18 @@ export function TradePanel({ detail }: { detail: RwaDetail }) {
       {prices.isError ? (
         <ErrorNote error={prices.error} what="Token prices" onRetry={() => prices.refetch()} />
       ) : prices.isPending && ids.length ? (
-        <div className="skel-block" />
+        <div className={skelBlock()} />
       ) : !rows.length ? (
-        <div className="note">No tradeable tokenized version of {detail.name} is listed yet.</div>
+        <div data-note className={note()}>No tradeable tokenized version of {detail.name} is listed yet.</div>
       ) : (
-        <div className="tbl-wrap trade__list">
-          <table className="tbl">
+        <div className={cx(tblWrap, 'border border-hair rounded-[10px]')}>
+          <table className={tbl()}>
             <thead>
               <tr>
                 <th>Issuer</th>
-                <th className="num">{validPay ? `${qty(pay)} ${cur}` : `1 ${cur}`} =</th>
-                <th className="num">Price</th>
-                <th className="num">Volume 24h</th>
+                <th className={thNum}>{validPay ? `${qty(pay)} ${cur}` : `1 ${cur}`} =</th>
+                <th className={thNum}>Price</th>
+                <th className={thNum}>Volume 24h</th>
               </tr>
             </thead>
             <tbody>
@@ -121,24 +122,24 @@ export function TradePanel({ detail }: { detail: RwaDetail }) {
                 const sym = token.symbol.toUpperCase()
 
                 return (
-                  <tr key={token.id} className={best ? 'is-best' : ''}>
+                  <tr key={token.id} className={best ? 'bg-[rgba(201,162,39,0.06)]' : undefined}>
                     <td>
-                      <div className="asset">
+                      <div className={asset}>
                         <AssetIcon src={market!.image} name={token.name} size={28} />
                         <div>
-                          <div className="asset__name">{token.issuer_details?.name ?? token.name}</div>
-                          <div className="asset__sub">
+                          <div className={assetName}>{token.issuer_details?.name ?? token.name}</div>
+                          <div className={assetSub}>
                             {sym}
-                            {best && <span className="badge badge--best">Most for your money</span>}
+                            {best && <span className={badge('best')}>Most for your money</span>}
                           </div>
                         </div>
                       </div>
                     </td>
-                    <td className="num trade__qty">
-                      {qty((validPay ? pay : 1) / price)} <span className="muted">{sym}</span>
+                    <td className={cx(num, 'font-semibold whitespace-nowrap')}>
+                      {qty((validPay ? pay : 1) / price)} <span className={muted}>{sym}</span>
                     </td>
-                    <td className="num">{money(price, currency)}</td>
-                    <td className="num muted">{money(market!.total_volume, currency)}</td>
+                    <td className={num}>{money(price, currency)}</td>
+                    <td className={cx(num, muted)}>{money(market!.total_volume, currency)}</td>
                   </tr>
                 )
               })}
