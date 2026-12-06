@@ -2,10 +2,10 @@ import { useLogin, usePrivy } from '@privy-io/react-auth'
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
 
 interface ConnectState {
-  /** Privy has loaded and knows whether a wallet is connected. */
+  /** Privy has loaded and knows whether the user is signed in. */
   ready: boolean
   authenticated: boolean
-  /** Opens Privy's wallet modal. After sign-in, API calls carry the Privy JWT. */
+  /** Opens Privy's sign-in modal (wallet, Google or X). After sign-in, API calls carry the Privy JWT. */
   connect: () => void
   /** Privy's error code from the last failed attempt; null when closed by the user. */
   error: string | null
@@ -13,7 +13,7 @@ interface ConnectState {
 
 const Ctx = createContext<ConnectState | null>(null)
 
-/** One `useLogin` for the whole app, so every "Connect wallet" button shares its callbacks and error. */
+/** One `useLogin` for the whole app, so every "Sign in" button shares its callbacks and error. */
 export function ConnectProvider({ children }: { children: ReactNode }) {
   const { ready, authenticated } = usePrivy()
   const [error, setError] = useState<string | null>(null)

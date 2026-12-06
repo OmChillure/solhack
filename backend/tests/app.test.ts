@@ -199,18 +199,42 @@ describe("users + watchlist (Supabase/Postgres)", () => {
     expect(me.user.id).toBe(body.user.id);
   });
 
-  test("sync returns every linked wallet and creates no platform wallets", async () => {
-    const wallets = [
-      { address: "AliceSo1ana111111111111111111111111111111111", chain: "solana", client: "phantom" },
-      { address: "0x1111111111111111111111111111111111111111", chain: "ethereum", client: "metamask" },
-    ];
-    const { call, db } = await makeApp({ profiles: { "did:privy:alice": { solanaWallets: [wallets[0]!.address], wallets } as never } });
-    const sync = await (await call("/api/auth/sync", { method: "POST", token: TOKEN })).json();
-    expect(sync.wallets).toEqual(wallets);
-    expect(sync).not.toHaveProperty("platformWallet");
-    expect(await db.select().from(platformWallets)).toEqual([]);
+  test("first sign-in creates one encrypted Solana wallet; only its address is exposed", async () => {
+    const { call, db } = await makeApp({ profiles: { "did:privy:alice": { email: "a@x.io" } } });
+    const first = await (await call("/api/auth/sync", { method: "POST", token: TOKEN })).json();
+    expect(first.platformWallet).toMatchObject({ chain: "solana" });
+    expect(first.platformWallet.address).toMatch(/^[1-9A-HJ-NP-Za-km-z]{32,44}$/);
+    expect(Object.keys(first.platformWallet).sort()).toEqual(["address", "chain", "createdAt"]);
+    expect(first).not.toHaveProperty("wallets");
+
+    // Same wallet on every later call, and on /me; never a second row.
+    const again = await (await call("/api/auth/sync", { method: "POST", token: TOKEN })).json();
     const me = await (await call("/api/auth/me", { token: TOKEN })).json();
-    expect(Object.keys(me).sort()).toEqual(["session", "user"]);
+    expect(again.platformWallet.address).toBe(first.platformWallet.address);
+    expect(me.platformWallet.address).toBe(first.platformWallet.address);
+
+    // A second user (who never synced, e.g. Google/X sign-in hitting /me first) gets their own.
+    const bob = await (await call("/api/auth/me", { token: "valid:did:privy:bob" })).json();
+    expect(bob.platformWallet.address).not.toBe(first.platformWallet.address);
+
+    const rows = await db.select().from(platformWallets);
+    expect(rows).toHaveLength(2);
+    expect(rows.find((r) => r.address === first.platformWallet.address)?.userId).toBe(first.user.id);
+    // The row holds ciphertext, never the raw key, and the response never carries it.
+    const raw = JSON.stringify(first) + JSON.stringify(me);
+    for (const r of rows) {
+      expect(r.ciphertext.length).toBeGreaterThan(0);
+      expect(raw.includes(r.ciphertext)).toBe(false);
+      expect(raw.includes(r.wrappedDek)).toBe(false);
+    }
+  });
+
+  test("concurrent first sign-ins still leave exactly one wallet", async () => {
+    const { call, db } = await makeApp({ profiles: { "did:privy:alice": {} } });
+    const res = await Promise.all([1, 2, 3, 4].map(() => call("/api/auth/sync", { method: "POST", token: TOKEN }).then((r) => r.json())));
+    const addresses = new Set(res.map((r) => r.platformWallet.address));
+    expect(addresses.size).toBe(1);
+    expect(await db.select().from(platformWallets)).toHaveLength(1);
   });
 
   test("a failed profile lookup still records the DID without wiping known fields", async () => {

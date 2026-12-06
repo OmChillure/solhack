@@ -75,8 +75,8 @@ export function WatchlistView({ onOpenRwa, onOpenCoin }: { onOpenRwa: (id: strin
           <h2 className="text-[15px] font-semibold">Watchlist</h2>
           <p className={cx(muted, small)}>
             {authenticated
-              ? 'Saved to your wallet’s account. Star any asset to add it.'
-              : 'Saved in this browser. Connect a wallet to keep it on every device.'}
+              ? 'Saved to your account. Star any asset to add it.'
+              : 'Saved in this browser. Sign in to keep it on every device.'}
           </p>
         </div>
       </div>

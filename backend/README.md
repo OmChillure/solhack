@@ -51,9 +51,9 @@ the asset list and its sectors, served without sign-in and rate-limited per clie
 | Method & path | What it returns | CoinGecko plan |
 | --- | --- | --- |
 | `GET /health`, `GET /health/ready` | liveness; DB + CoinGecko check | none |
-| `GET /api/public/rwa/markets`, `GET /api/public/market/rwa-categories` | same as the signed-in versions below, no token needed | Demo |
-| `POST /api/auth/sync` | upserts the user and returns every wallet they linked in Privy (Solana + Ethereum), read from the `privy-id-token` header | none |
-| `GET /api/auth/me` | current user row + session expiry | none |
+| `GET /api/public/rwa/markets`, `GET /api/public/coins/markets`, `GET /api/public/market/rwa-categories` | same as the signed-in versions below, no token needed | Demo |
+| `POST /api/auth/sync` | upserts the user (profile from the `privy-id-token` header) and returns their platform Solana wallet, creating it on first sign-in | none |
+| `GET /api/auth/me` | current user row + session expiry + platform wallet (created if missing) | none |
 | `GET /api/rwa/markets?asset_type&order&per_page&page&sparkline&price_change_percentage&ids&issuer` | tokenized RWA market table | Demo |
 | `GET /api/rwa/:id` | asset + every tokenized version and its chains | Demo |
 | `GET /api/coins/markets?category=xstocks-ecosystem…` | tokens in a category | Demo |
@@ -76,19 +76,23 @@ connects as `postgres`, can.
 **Privy.** In dashboard.privy.io:
 - Copy the App ID and App secret into `PRIVY_APP_ID` and `PRIVY_APP_SECRET`. The frontend also
   needs the App ID.
-- Under Login methods, enable **Wallet** and turn on **Solana** and **Ethereum**. Sign-in stays
-  Solana-only in the app; Ethereum is needed so users can link EVM wallets on their profile.
+- Under Login methods, enable **Wallet** (Solana), **Google** and **Twitter / X**. Any of the
+  three signs a user in; none of them is the wallet Tape trades from (see below).
 - Add `http://localhost:5173` and your production URL as allowed origins.
 - Optional: turn on identity tokens (User management → Authentication → Advanced) so `/auth/sync`
   reads the wallet from the token instead of calling Privy's API.
 - Optional: paste the *Verification key* into `PRIVY_JWT_VERIFICATION_KEY` to verify tokens
   fully offline.
 
-**Wallets: non-custodial.** Tape creates and holds no wallets. Users sign in with a Solana
-wallet and link more (Solana or Ethereum) on their profile; trades are signed in their own
-wallets. The `platform_wallets` table from the earlier custodial design is retired but kept,
-unused, so anything sent to those addresses during testing stays recoverable with the old
-`WALLET_ENCRYPTION_KEY`. Keep a copy of that key until the table is confirmed empty and dropped.
+**Wallets: custodial, one Solana wallet per user.** On a user's first `/auth/sync` (or `/auth/me`)
+the server generates an ed25519 keypair and stores it in `platform_wallets`, envelope-encrypted:
+the secret key under a random per-wallet key (AES-256-GCM), that key under
+`WALLET_ENCRYPTION_KEY`, both bound to the user id and address. The database holds ciphertext
+only; the API only ever returns `{ address, chain, createdAt }`; no route decrypts a key yet.
+A unique `(user_id, chain)` index keeps it to one wallet even when sign-ins race.
+`WALLET_ENCRYPTION_KEY` (`openssl rand -base64 32`) is required at startup. Back it up outside
+the database and never rotate it in place: losing or changing it makes every wallet's key
+unrecoverable. Ethereum rows from an earlier version are left in the table, unused.
 
 **CoinGecko.** Put the key in `COINGECKO_API_KEY`. Set `COINGECKO_API_PLAN=pro` for any paid
 key, including the hackathon Analyst key, or `demo` for a free key.

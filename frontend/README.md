@@ -23,7 +23,7 @@ In development, Vite proxies `/api/*` and `/health` to the backend (`API_PROXY_T
 main.tsx                     mounts Providers → AppRoot (or SetupPage if VITE_PRIVY_APP_ID is missing)
 env.ts                       VITE_* config
 providers/
-  AppProviders.tsx           PrivyProvider (Solana-only wallets) + react-query
+  AppProviders.tsx           PrivyProvider (sign in: Solana wallet, Google, X) + react-query
   queryClient.ts
 lib/
   api.ts                     fetch wrapper: adds the Privy access token (+ identity token on sync)

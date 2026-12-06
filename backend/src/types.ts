@@ -2,6 +2,7 @@ import type { Env } from "./lib/env";
 import type { Database } from "./db/client";
 import type { AuthClaims, AuthService } from "./services/auth";
 import type { CoinGeckoClient } from "./services/coingecko";
+import type { WalletVault } from "./services/wallet-vault";
 
 /** Injected so tests can swap in fakes. */
 export interface AppDeps {
@@ -9,6 +10,7 @@ export interface AppDeps {
   db: Database;
   auth: AuthService;
   coingecko: CoinGeckoClient;
+  vault: WalletVault;
 }
 
 export interface AppEnv {

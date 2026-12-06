@@ -73,17 +73,18 @@ export function Topbar({
         {!authenticated && <ThemeToggle />}
         {!authenticated && (
           <button type="button" className={cx(btn('solid', 'sm'), 'max-phone:ml-auto')} onClick={connect} disabled={!ready}>
-            Connect wallet
+            Sign in
           </button>
         )}
-        {authenticated && wallet && <WalletMenu wallet={wallet} onOpenProfile={onOpenProfile} profileOpen={profileOpen} />}
+        {/* The Tape wallet's address appears once the server has returned it; until then the chip reads "Account". */}
+        {authenticated && <WalletMenu wallet={wallet} onOpenProfile={onOpenProfile} profileOpen={profileOpen} />}
       </div>
     </header>
   )
 }
 
-/** The signed-in wallet as a button; its menu holds Profile, copy, explorer, the theme switch and Sign out. */
-function WalletMenu({ wallet, onOpenProfile, profileOpen }: { wallet: string; onOpenProfile: () => void; profileOpen: boolean }) {
+/** The user's Tape wallet as a button; its menu holds Profile, copy, explorer, the theme switch and Sign out. */
+function WalletMenu({ wallet, onOpenProfile, profileOpen }: { wallet: string | null; onOpenProfile: () => void; profileOpen: boolean }) {
   const { logout } = usePrivy()
   const { theme, toggle } = useTheme()
   const [open, setOpen] = useState(false)
@@ -128,7 +129,7 @@ function WalletMenu({ wallet, onOpenProfile, profileOpen }: { wallet: string; on
         onClick={() => setOpen((o) => !o)}
       >
         <i className="w-[7px] h-[7px] rounded-[50%] bg-good" aria-hidden="true" />
-        {shortAddr(wallet)}
+        {wallet ? shortAddr(wallet) : 'Account'}
         <span className="text-[10px] opacity-70" aria-hidden="true">
           ▾
         </span>
@@ -138,11 +139,15 @@ function WalletMenu({ wallet, onOpenProfile, profileOpen }: { wallet: string; on
         <div
           className="absolute top-[calc(100%+8px)] right-0 z-50 min-w-[240px] p-[6px] border border-hair-strong rounded-[6px] bg-surface [box-shadow:0_12px_32px_var(--shadow)] max-tablet:min-w-[min(260px,calc(100vw-32px))]"
           role="menu"
-          aria-label="Wallet"
+          aria-label="Account"
         >
           <div className="grid gap-[2px] pt-2 px-[10px] pb-[10px] border-b border-hair mb-[6px]">
-            <span className="text-fg-2 text-[12px]">Signed in · Solana</span>
-            <code className="font-mono text-[12px] text-fg" title={wallet}>{shortAddr(wallet)}</code>
+            <span className="text-fg-2 text-[12px]">Tape wallet · Solana</span>
+            {wallet ? (
+              <code className="font-mono text-[12px] text-fg" title={wallet}>{shortAddr(wallet)}</code>
+            ) : (
+              <span className="text-[12px] text-fg-2">Setting up…</span>
+            )}
           </div>
           <button
             type="button"
@@ -155,28 +160,32 @@ function WalletMenu({ wallet, onOpenProfile, profileOpen }: { wallet: string; on
           >
             Profile
           </button>
-          <button
-            type="button"
-            role="menuitem"
-            className={cx(menuItem, 'text-fg')}
-            onClick={async () => {
-              await navigator.clipboard.writeText(wallet)
-              setCopied(true)
-              setTimeout(() => setCopied(false), 1200)
-            }}
-          >
-            {copied ? 'Copied ✓' : 'Copy address'}
-          </button>
-          <a
-            role="menuitem"
-            className={cx(menuItem, 'text-fg')}
-            href={`https://solscan.io/account/${wallet}`}
-            target="_blank"
-            rel="noreferrer"
-            onClick={close}
-          >
-            View on Solscan ↗
-          </a>
+          {wallet && (
+            <>
+              <button
+                type="button"
+                role="menuitem"
+                className={cx(menuItem, 'text-fg')}
+                onClick={async () => {
+                  await navigator.clipboard.writeText(wallet)
+                  setCopied(true)
+                  setTimeout(() => setCopied(false), 1200)
+                }}
+              >
+                {copied ? 'Copied ✓' : 'Copy address'}
+              </button>
+              <a
+                role="menuitem"
+                className={cx(menuItem, 'text-fg')}
+                href={`https://solscan.io/account/${wallet}`}
+                target="_blank"
+                rel="noreferrer"
+                onClick={close}
+              >
+                View on Solscan ↗
+              </a>
+            </>
+          )}
           <button type="button" role="menuitem" className={cx(menuItem, 'gap-2 text-fg')} onClick={toggle}>
             {theme === 'dark' ? (
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">

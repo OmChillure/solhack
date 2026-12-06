@@ -3,7 +3,7 @@ import { DashboardPage } from './DashboardPage'
 
 /**
  * No login wall: the asset list is public. Everything else is wrapped in
- * <ConnectGate>, and the top bar carries the "Connect wallet" button.
+ * <ConnectGate>, and the top bar carries the "Sign in" button.
  */
 export function AppRoot() {
   return (

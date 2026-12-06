@@ -40,9 +40,9 @@ export const watchlist = pgTable(
 ).enableRLS();
 
 /**
- * RETIRED: Tape no longer creates custodial wallets (users trade from their own).
- * Kept, unused, so any wallet that was funded during testing stays recoverable
- * with the old WALLET_ENCRYPTION_KEY. Drop it with a migration once confirmed empty.
+ * Each user's custodial Solana wallet, created at first sign-in. Holds ciphertext only
+ * (see services/wallet-vault.ts); the master key never lives here. Rows with chain =
+ * 'ethereum' are from an earlier version: no longer created or served, kept recoverable.
  */
 export const platformWallets = pgTable(
   "platform_wallets",

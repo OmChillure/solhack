@@ -157,12 +157,11 @@ export interface WatchItem {
   createdAt: string
 }
 
-/** A wallet the user linked in Privy. An Ethereum address also works on BNB Chain, Base and other EVM chains. */
-export interface LinkedWallet {
+/** The user's custodial Solana wallet, created by the server at sign-up. Only the address ever reaches the browser. */
+export interface PlatformWallet {
   address: string
-  chain: 'solana' | 'ethereum'
-  /** e.g. "phantom", "metamask"; null when Privy doesn't say. */
-  client: string | null
+  chain: 'solana'
+  createdAt: string
 }
 
 export interface AppUser {

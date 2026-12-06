@@ -37,7 +37,7 @@ export async function api<T>(path: string, init: RequestInit & { identity?: bool
 
   if (!anon) {
     const token = await getAccessToken()
-    if (!token) throw new ApiError(401, 'UNAUTHORIZED', 'Connect a wallet to see this')
+    if (!token) throw new ApiError(401, 'UNAUTHORIZED', 'Sign in to see this')
     headers.set('authorization', `Bearer ${token}`)
   }
   if (identity) {

@@ -29,6 +29,12 @@ const EnvSchema = z.object({
   COINGECKO_API_PLAN: z.enum(["demo", "pro"]).default("pro"),
 
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(120),
+
+  /** Encrypts every platform wallet's secret key. `openssl rand -base64 32` */
+  WALLET_ENCRYPTION_KEY: z
+    .string()
+    .trim()
+    .refine((v) => Buffer.from(v, "base64").length === 32, "WALLET_ENCRYPTION_KEY must be 32 random bytes, base64 (openssl rand -base64 32)"),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

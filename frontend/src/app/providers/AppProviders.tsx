@@ -16,15 +16,17 @@ export function AppProviders({ privyAppId, children }: { privyAppId: string; chi
       appId={privyAppId}
       clientId={env.privyClientId}
       config={{
-        loginMethods: ['wallet'],
+        // Sign in with a Solana wallet, Google or X. Trading uses the Tape wallet the server creates at sign-up.
+        loginMethods: ['google', 'twitter', 'wallet'],
         appearance: {
           theme,
           accentColor: '#C9A227',
           walletChainType: 'solana-only',
-          showWalletLoginFirst: true,
+          // Google and X as buttons on the first screen; wallets behind "Continue with a wallet".
+          showWalletLoginFirst: false,
           walletList: ['phantom', 'solflare', 'backpack', 'detected_solana_wallets', 'wallet_connect_qr_solana'],
-          landingHeader: 'Connect a Solana wallet',
-          loginMessage: 'Sign one message to prove you own the wallet. No transaction, no fees.',
+          landingHeader: 'Sign in to Tape',
+          loginMessage: 'Use Google, X or a Solana wallet. A Tape wallet is created for you on first sign-in.',
         },
         externalWallets: { solana: { connectors: solanaConnectors } },
         embeddedWallets: { solana: { createOnLogin: 'off' }, ethereum: { createOnLogin: 'off' } },

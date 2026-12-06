@@ -1,4 +1,3 @@
-import { usePrivy } from '@privy-io/react-auth'
 import { useCallback, useEffect, useMemo } from 'react'
 import { ConnectError, ConnectGate } from '../components/ConnectGate'
 import { Topbar, type Section } from '../components/Topbar'
@@ -14,7 +13,7 @@ import { WatchlistView } from '../features/watchlist/WatchlistView'
 import { useMergeLocalWatchlist, useSessionSync, useWatchlist } from '../hooks/queries'
 import { useConnect } from '../hooks/useConnect'
 import { useUrlState } from '../hooks/useUrlState'
-import { cx } from '../components/ui/styles'
+import { cx, panel } from '../components/ui/styles'
 
 /** Explore's tabs. `locked`: needs a connected wallet. Funds is the default. */
 const VIEWS = [
@@ -29,7 +28,6 @@ type View = Tab | Page
 const PAGES: readonly Page[] = ['profile', 'portfolio', 'tools']
 
 export function DashboardPage() {
-  const { user } = usePrivy()
   const { authenticated, connect } = useConnect()
   const watchlist = useWatchlist()
   const session = useSessionSync(authenticated)
@@ -57,8 +55,8 @@ export function DashboardPage() {
     window.scrollTo({ top: 0 })
   }, [open])
 
-  const privyWallet = !authenticated ? undefined : user?.linkedAccounts.find((a) => a.type === 'wallet' && 'chainType' in a && a.chainType === 'solana')
-  const wallet = !authenticated ? null : session.data?.wallets.find((w) => w.chain === 'solana')?.address ?? (privyWallet && 'address' in privyWallet ? privyWallet.address : null)
+  // The Tape wallet the server created at sign-up (not the wallet, Google or X account used to sign in).
+  const wallet = !authenticated ? null : (session.data?.platformWallet?.address ?? null)
 
   const goTo = useCallback(
     (v: Tab) => {
@@ -93,7 +91,7 @@ export function DashboardPage() {
         sub: 'Holders, mint and freeze authority, honeypot flags and liquidity for every token.',
         cta: authenticated
           ? { label: 'Open your watchlist', onClick: () => goTo('watchlist') }
-          : { label: 'Connect a wallet', onClick: connect },
+          : { label: 'Sign in', onClick: connect },
         words: ['Holders', 'Mint authority', 'Liquidity', 'Honeypot', 'Freeze authority'],
         bg: '#0b1220',
         dot: '#5b8def',
@@ -146,7 +144,7 @@ export function DashboardPage() {
                       viewBox="0 0 24 24"
                       width="12"
                       height="12"
-                      aria-label="(connect a wallet)"
+                      aria-label="(sign in)"
                       role="img"
                     >
                       <rect x="5" y="10.5" width="14" height="10" rx="2.5" />
@@ -206,7 +204,7 @@ export function DashboardPage() {
 /** Placeholder for top-nav sections that are not built yet. */
 function ComingSoon({ title, sub }: { title: string; sub: string }) {
   return (
-    <section className="grid gap-2 py-16 text-center animate-fade">
+    <section className={cx(panel, 'grid justify-items-center gap-2 py-16 text-center animate-fade')}>
       <h1 className="text-[22px] tracking-[-0.02em]">{title}</h1>
       <p className="m-0 text-fg-2">{sub}</p>
       <span className="justify-self-center mt-2 py-px px-[9px] rounded-full bg-[rgba(201,162,39,0.14)] text-accent-text text-[12px] font-medium">Soon</span>
