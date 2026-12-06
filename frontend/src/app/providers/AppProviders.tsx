@@ -16,7 +16,7 @@ export function AppProviders({ privyAppId, children }: { privyAppId: string; chi
       appId={privyAppId}
       clientId={env.privyClientId}
       config={{
-        // Sign in with a Solana wallet, Google or X. Trading uses the Tape wallet the server creates at sign-up.
+        // Sign in with Google, X or a Solana wallet. Every user also gets a Privy embedded Solana wallet: their Tape wallet.
         loginMethods: ['google', 'twitter', 'wallet'],
         appearance: {
           theme,
@@ -26,10 +26,10 @@ export function AppProviders({ privyAppId, children }: { privyAppId: string; chi
           showWalletLoginFirst: false,
           walletList: ['phantom', 'solflare', 'backpack', 'detected_solana_wallets', 'wallet_connect_qr_solana'],
           landingHeader: 'Sign in to Tape',
-          loginMessage: 'Use Google, X or a Solana wallet. A Tape wallet is created for you on first sign-in.',
+          loginMessage: 'Use Google, X or a Solana wallet. Your Tape wallet is created on first sign-in.',
         },
         externalWallets: { solana: { connectors: solanaConnectors } },
-        embeddedWallets: { solana: { createOnLogin: 'off' }, ethereum: { createOnLogin: 'off' } },
+        embeddedWallets: { solana: { createOnLogin: 'all-users' }, ethereum: { createOnLogin: 'off' } },
         ...(env.walletConnectProjectId ? { walletConnectCloudProjectId: env.walletConnectProjectId } : {}),
       }}
     >

@@ -12,6 +12,7 @@ import { ProfileView } from '../features/profile/ProfileView'
 import { WatchlistView } from '../features/watchlist/WatchlistView'
 import { useMergeLocalWatchlist, useSessionSync, useWatchlist } from '../hooks/queries'
 import { useConnect } from '../hooks/useConnect'
+import { useTapeWallet } from '../hooks/useTapeWallet'
 import { useUrlState } from '../hooks/useUrlState'
 import { cx, panel } from '../components/ui/styles'
 
@@ -55,8 +56,15 @@ export function DashboardPage() {
     window.scrollTo({ top: 0 })
   }, [open])
 
-  // The Tape wallet the server created at sign-up (not the wallet, Google or X account used to sign in).
-  const wallet = !authenticated ? null : (session.data?.platformWallet?.address ?? null)
+  // The user's Tape wallet (Privy embedded), not the wallet, Google or X account used to sign in.
+  const tapeWallet = useTapeWallet()
+  const wallet = authenticated ? (tapeWallet?.address ?? null) : null
+  // Privy may create the wallet after the first sync: sync again so the server records its address.
+  const refetchSession = session.refetch
+  const recorded = session.data?.user.walletAddress
+  useEffect(() => {
+    if (wallet && session.isSuccess && recorded !== wallet) refetchSession()
+  }, [wallet, recorded, session.isSuccess, refetchSession])
 
   const goTo = useCallback(
     (v: Tab) => {

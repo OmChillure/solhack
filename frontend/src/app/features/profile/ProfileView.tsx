@@ -1,10 +1,13 @@
 import { usePrivy } from '@privy-io/react-auth'
+import { useCreateWallet, useExportWallet } from '@privy-io/react-auth/solana'
+import { useState } from 'react'
 import { CopyButton } from '../../components/ui/bits'
 import { BackButton } from '../../components/ui/BackButton'
 import { ErrorNote } from '../../components/ui/ErrorNote'
 import { useMe } from '../../hooks/queries'
+import { useTapeWallet } from '../../hooks/useTapeWallet'
 import { timeAgo } from '../../lib/format'
-import { badge, cx, miniBtn, muted, panel, skel, small } from '../../components/ui/styles'
+import { badge, btn, cx, miniBtn, muted, note, panel, small } from '../../components/ui/styles'
 
 const CLIENT_NAMES: Record<string, string> = {
   phantom: 'Phantom',
@@ -15,20 +18,43 @@ const CLIENT_NAMES: Record<string, string> = {
 const clientName = (c?: string | null) =>
   !c ? 'Wallet' : (CLIENT_NAMES[c] ?? c.replace(/[_-]+/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase()))
 
-const date = (iso: string) => new Date(iso).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
+const date = (d: string | Date) => new Date(d).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`
 
-/** Profile: the user's Tape wallet (created at sign-up, key held encrypted by Tape) and how they sign in. */
+/** Privy's errors from creating or exporting a wallet, in words. Closing the modal is not an error. */
+const walletError = (e: unknown): string | null => {
+  const msg = e instanceof Error ? e.message : String(e)
+  if (/exited|closed|cancel/i.test(msg)) return null
+  return msg || 'Something went wrong. Try again.'
+}
+
+/** Profile: the user's Tape wallet (a Privy embedded wallet; Tape never sees its key) and how they sign in. */
 export function ProfileView({ onBack }: { onBack: () => void }) {
   const me = useMe()
-  const { user } = usePrivy()
+  const { user, ready } = usePrivy()
+  const wallet = useTapeWallet()
+  const { exportWallet } = useExportWallet()
+  const { createWallet } = useCreateWallet()
+  const [busy, setBusy] = useState<'export' | 'create' | null>(null)
+  const [error, setError] = useState<string | null>(null)
 
-  const wallet = me.data?.platformWallet ?? null
   const u = me.data?.user
 
-  // How this account signs in: read-only, from Privy.
+  const run = async (kind: 'export' | 'create', fn: () => Promise<unknown>) => {
+    setBusy(kind)
+    setError(null)
+    try {
+      await fn()
+    } catch (e) {
+      setError(walletError(e))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  // How this account signs in: read-only, from Privy. The embedded Tape wallet is not a sign-in method.
   const logins = (user?.linkedAccounts ?? []).flatMap((a) => {
-    if (a.type === 'wallet' && a.chainType === 'solana') return [{ key: `w:${a.address}`, kind: clientName(a.walletClientType), detail: short(a.address) }]
+    if (a.type === 'wallet' && a.chainType === 'solana' && a.address !== wallet?.address) return [{ key: `w:${a.address}`, kind: clientName(a.walletClientType), detail: short(a.address) }]
     if (a.type === 'google_oauth') return [{ key: `g:${a.email}`, kind: 'Google', detail: a.email }]
     if (a.type === 'twitter_oauth') return [{ key: `x:${a.username}`, kind: 'X', detail: a.username ? `@${a.username}` : '' }]
     return []
@@ -53,8 +79,14 @@ export function ProfileView({ onBack }: { onBack: () => void }) {
           <span className={badge('solana')}>Solana</span>
         </div>
 
-        {me.isPending ? (
-          <span className={cx(skel, 'h-[52px]! rounded-[10px]!')} aria-busy="true" />
+        {error && (
+          <div data-note className={note('error')} role="alert">
+            {error}
+          </div>
+        )}
+
+        {!ready ? (
+          <div className="block h-[52px] rounded-[10px] bg-surface-2 animate-shimmer motion-reduce:animate-none" aria-busy="true" />
         ) : wallet ? (
           <>
             <div className="flex flex-wrap items-center gap-2 py-[14px] px-4 rounded-[10px] border border-hair bg-surface-2 max-tablet:p-3">
@@ -68,19 +100,35 @@ export function ProfileView({ onBack }: { onBack: () => void }) {
               </a>
             </div>
             <p className={cx('m-0', muted, small)}>
-              Created for you when you signed up · {date(wallet.createdAt)}. Tape keeps this wallet’s key encrypted on its
-              servers; it is never shown or sent to your browser.
+              Created for you when you signed up{wallet.createdAt ? ` · ${date(wallet.createdAt)}` : ''}. Its key is secured by
+              Privy; Tape never sees it.
             </p>
+            <div className="grid gap-2 pt-4 border-t border-hair">
+              <h3 className="text-[14px] font-semibold">Export private key</h3>
+              <p className={cx('m-0 max-w-[64ch]', muted, small)}>
+                Use it to open this wallet in Phantom, Solflare or Backpack. Anyone with the key controls the funds, and no one can
+                undo a transfer: never share it, and never paste it into a website. Privy shows it in a secure window that Tape
+                can’t read.
+              </p>
+              <button
+                type="button"
+                className={cx(btn('ghost', 'sm'), 'justify-self-start')}
+                onClick={() => run('export', () => exportWallet({ address: wallet.address }))}
+                disabled={busy !== null}
+              >
+                {busy === 'export' ? 'Opening…' : 'Export private key'}
+              </button>
+            </div>
           </>
         ) : (
-          !me.isError && (
+          <div className="grid gap-3 justify-items-start">
             <p className={cx('m-0', muted)}>
-              Your wallet isn’t ready yet.{' '}
-              <button type="button" className="bg-transparent border-0 p-0 text-accent-text cursor-pointer underline" onClick={() => me.refetch()}>
-                Try again
-              </button>
+              You don’t have a Tape wallet yet. It’s a Solana wallet secured by Privy, which you can export any time.
             </p>
-          )
+            <button type="button" className={btn('solid', 'sm')} onClick={() => run('create', () => createWallet())} disabled={busy !== null}>
+              {busy === 'create' ? 'Creating…' : 'Create my Tape wallet'}
+            </button>
+          </div>
         )}
       </section>
 

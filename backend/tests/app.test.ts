@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { exportSPKI, generateKeyPair, SignJWT } from "jose";
 import { createPrivyAuth, toProfile } from "../src/services/auth";
-import { platformWallets } from "../src/db/schema";
 import { makeApp, planError } from "./helpers";
 
 const TOKEN = "valid:did:privy:alice";
@@ -187,8 +186,8 @@ describe("CoinGecko proxy", () => {
 });
 
 describe("users + watchlist (Supabase/Postgres)", () => {
-  test("sync upserts the user with their Solana wallet; me returns it", async () => {
-    const { call } = await makeApp({ profiles: { "did:privy:alice": { solanaWallets: ["AliceSo1ana111111111111111111111111111111111"], email: "a@x.io" } } });
+  test("sync upserts the user with their Tape wallet; me returns it", async () => {
+    const { call } = await makeApp({ profiles: { "did:privy:alice": { tapeWallet: "AliceSo1ana111111111111111111111111111111111", email: "a@x.io" } } });
     const sync = await call("/api/auth/sync", { method: "POST", token: TOKEN, headers: { "privy-id-token": "id" } });
     expect(sync.status).toBe(200);
     const body = await sync.json();
@@ -199,46 +198,31 @@ describe("users + watchlist (Supabase/Postgres)", () => {
     expect(me.user.id).toBe(body.user.id);
   });
 
-  test("first sign-in creates one encrypted Solana wallet; only its address is exposed", async () => {
-    const { call, db } = await makeApp({ profiles: { "did:privy:alice": { email: "a@x.io" } } });
-    const first = await (await call("/api/auth/sync", { method: "POST", token: TOKEN })).json();
-    expect(first.platformWallet).toMatchObject({ chain: "solana" });
-    expect(first.platformWallet.address).toMatch(/^[1-9A-HJ-NP-Za-km-z]{32,44}$/);
-    expect(Object.keys(first.platformWallet).sort()).toEqual(["address", "chain", "createdAt"]);
-    expect(first).not.toHaveProperty("wallets");
+  test("sync records the Privy embedded wallet as the Tape wallet", async () => {
+    const { call } = await makeApp({
+      profiles: { "did:privy:alice": { solanaWallets: ["Phantom1111111111111111111111111111111111111"], tapeWallet: "Tape11111111111111111111111111111111111111111" } },
+    });
+    const sync = await (await call("/api/auth/sync", { method: "POST", token: TOKEN })).json();
+    expect(sync.user.walletAddress).toBe("Tape11111111111111111111111111111111111111111");
+    expect(sync).not.toHaveProperty("platformWallet");
 
-    // Same wallet on every later call, and on /me; never a second row.
-    const again = await (await call("/api/auth/sync", { method: "POST", token: TOKEN })).json();
     const me = await (await call("/api/auth/me", { token: TOKEN })).json();
-    expect(again.platformWallet.address).toBe(first.platformWallet.address);
-    expect(me.platformWallet.address).toBe(first.platformWallet.address);
-
-    // A second user (who never synced, e.g. Google/X sign-in hitting /me first) gets their own.
-    const bob = await (await call("/api/auth/me", { token: "valid:did:privy:bob" })).json();
-    expect(bob.platformWallet.address).not.toBe(first.platformWallet.address);
-
-    const rows = await db.select().from(platformWallets);
-    expect(rows).toHaveLength(2);
-    expect(rows.find((r) => r.address === first.platformWallet.address)?.userId).toBe(first.user.id);
-    // The row holds ciphertext, never the raw key, and the response never carries it.
-    const raw = JSON.stringify(first) + JSON.stringify(me);
-    for (const r of rows) {
-      expect(r.ciphertext.length).toBeGreaterThan(0);
-      expect(raw.includes(r.ciphertext)).toBe(false);
-      expect(raw.includes(r.wrappedDek)).toBe(false);
-    }
+    expect(Object.keys(me).sort()).toEqual(["session", "user"]);
   });
 
-  test("concurrent first sign-ins still leave exactly one wallet", async () => {
-    const { call, db } = await makeApp({ profiles: { "did:privy:alice": {} } });
-    const res = await Promise.all([1, 2, 3, 4].map(() => call("/api/auth/sync", { method: "POST", token: TOKEN }).then((r) => r.json())));
-    const addresses = new Set(res.map((r) => r.platformWallet.address));
-    expect(addresses.size).toBe(1);
-    expect(await db.select().from(platformWallets)).toHaveLength(1);
+  test("a sync before the embedded wallet exists keeps the address once it appears", async () => {
+    const profiles: Record<string, { tapeWallet: string | null }> = { "did:privy:alice": { tapeWallet: null } };
+    const { call } = await makeApp({ profiles });
+    const first = await (await call("/api/auth/sync", { method: "POST", token: TOKEN })).json();
+    expect(first.user.walletAddress).toBeNull();
+
+    profiles["did:privy:alice"]!.tapeWallet = "Tape11111111111111111111111111111111111111111";
+    const second = await (await call("/api/auth/sync", { method: "POST", token: TOKEN })).json();
+    expect(second.user.walletAddress).toBe("Tape11111111111111111111111111111111111111111");
   });
 
   test("a failed profile lookup still records the DID without wiping known fields", async () => {
-    const { call } = await makeApp({ profiles: { "did:privy:alice": { solanaWallets: ["W1111111111111111111111111111111"] } } });
+    const { call } = await makeApp({ profiles: { "did:privy:alice": { tapeWallet: "W1111111111111111111111111111111" } } });
     await call("/api/auth/sync", { method: "POST", token: TOKEN });
     const bob = await (await call("/api/auth/sync", { method: "POST", token: "valid:did:privy:bob" })).json();
     expect(bob.profileSynced).toBe(false);
@@ -306,7 +290,7 @@ describe("Privy integration (real SDK, offline key)", () => {
     await expect(auth.verifyAccessToken(good.slice(0, -4) + "AAAA")).rejects.toThrow();
   });
 
-  test("toProfile lists linked Solana + Ethereum wallets, external before embedded", () => {
+  test("toProfile lists linked wallets, external first, and picks the embedded Solana wallet as the Tape wallet", () => {
     const profile = toProfile({
       id: "did:privy:alice",
       created_at: 0,
@@ -323,6 +307,7 @@ describe("Privy integration (real SDK, offline key)", () => {
     expect(profile).toEqual({
       privyDid: "did:privy:alice",
       solanaWallets: ["Phantom", "Embedded"],
+      tapeWallet: "Embedded",
       wallets: [
         { address: "0xabc", chain: "ethereum", client: null },
         { address: "Phantom", chain: "solana", client: null },

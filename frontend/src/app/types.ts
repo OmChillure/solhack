@@ -157,13 +157,6 @@ export interface WatchItem {
   createdAt: string
 }
 
-/** The user's custodial Solana wallet, created by the server at sign-up. Only the address ever reaches the browser. */
-export interface PlatformWallet {
-  address: string
-  chain: 'solana'
-  createdAt: string
-}
-
 export interface AppUser {
   id: string
   privyDid: string

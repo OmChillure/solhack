@@ -4,7 +4,6 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { api, qs } from '../lib/api'
 import type {
   AppUser,
-  PlatformWallet,
   AssetType,
   Category,
   ChartResponse,
@@ -30,7 +29,7 @@ export const useSessionSync = (enabled: boolean) =>
     enabled,
     staleTime: Infinity,
     queryFn: () =>
-      api<{ user: AppUser; platformWallet: PlatformWallet | null; profileSynced: boolean }>('/api/auth/sync', {
+      api<{ user: AppUser; profileSynced: boolean }>('/api/auth/sync', {
         method: 'POST',
         identity: true,
       }),
@@ -40,7 +39,7 @@ export const useSessionSync = (enabled: boolean) =>
 export const useMe = () =>
   useQuery({
     queryKey: ['me'],
-    queryFn: () => api<{ user: AppUser; session: { expiresAt: number }; platformWallet: PlatformWallet | null }>('/api/auth/me'),
+    queryFn: () => api<{ user: AppUser; session: { expiresAt: number } }>('/api/auth/me'),
   })
 
 /* ── RWA ─────────────────────────────────────────────────── */

@@ -1,6 +1,5 @@
 import { Hono } from "hono";
 import { usersRepo } from "../db/users";
-import { publicWallet, walletsRepo } from "../db/wallets";
 import type { AppDeps, AppEnv } from "../types";
 
 const publicUser = (u: { id: string; privyDid: string; walletAddress: string | null; email: string | null; createdAt: Date; lastSeenAt: Date }) => ({
@@ -13,23 +12,12 @@ const publicUser = (u: { id: string; privyDid: string; walletAddress: string | n
 });
 
 /**
- * Users sign in with Privy (a wallet, Google or X). On first sign-in the server creates
- * their platform Solana wallet and keeps its key encrypted; only the address is returned.
+ * Users sign in with Privy (a Solana wallet, Google or X). Each user's Tape wallet is a Privy
+ * embedded Solana wallet: Privy secures its key, the user can export it, and this server only
+ * records its address. The server holds no private keys.
  */
-export const authRoutes = ({ db, auth, vault }: AppDeps) => {
+export const authRoutes = ({ db, auth }: AppDeps) => {
   const repo = usersRepo(db);
-  const wallets = walletsRepo(db, vault);
-
-  /** Never blocks sign-in: a wallet failure is logged and reported as null, and the next call retries. */
-  const platformWallet = async (userId: string) => {
-    try {
-      return publicWallet(await wallets.ensureSolana(userId));
-    } catch (err) {
-      console.error("[auth] platform wallet unavailable:", err instanceof Error ? err.message : err);
-
-      return null;
-    }
-  };
 
   return new Hono<AppEnv>()
     .post("/sync", async (c) => {
@@ -50,17 +38,17 @@ export const authRoutes = ({ db, auth, vault }: AppDeps) => {
 
       const user = await repo.upsert({
         privyDid,
-        walletAddress: profile?.solanaWallets[0] ?? null,
+        walletAddress: profile?.tapeWallet ?? null,
         email: profile?.email ?? null,
       });
 
-      return c.json({ user: publicUser(user), platformWallet: await platformWallet(user.id), profileSynced });
+      return c.json({ user: publicUser(user), profileSynced });
     })
 
     .get("/me", async (c) => {
       const { privyDid, expiresAt } = c.get("auth");
       const user = (await repo.findByDid(privyDid)) ?? (await repo.upsert({ privyDid }));
 
-      return c.json({ user: publicUser(user), session: { expiresAt }, platformWallet: await platformWallet(user.id) });
+      return c.json({ user: publicUser(user), session: { expiresAt } });
     });
 };

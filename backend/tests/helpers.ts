@@ -6,7 +6,6 @@ import type { Database } from "../src/db/client";
 import * as schema from "../src/db/schema";
 import type { AuthService, PrivyProfile } from "../src/services/auth";
 import { CoinGeckoClient } from "../src/services/coingecko";
-import { createWalletVault } from "../src/services/wallet-vault";
 
 /** Real Postgres (WASM) with the real migrations applied. */
 export async function testDb() {
@@ -26,7 +25,7 @@ export function fakeAuth(profiles: Record<string, Partial<PrivyProfile>> = {}): 
     async getProfile(did) {
       const p = profiles[did];
       if (!p) throw new Error("no profile");
-      return { privyDid: did, solanaWallets: [], wallets: [], email: null, ...p };
+      return { privyDid: did, solanaWallets: [], wallets: [], tapeWallet: null, email: null, ...p };
     },
   };
 }
@@ -62,7 +61,6 @@ export async function makeApp(opts: { routes?: Record<string, Route>; profiles?:
     db,
     auth: fakeAuth(opts.profiles),
     coingecko,
-    vault: createWalletVault(Buffer.alloc(32, 7).toString("base64")),
   });
   const call = (path: string, init: RequestInit & { token?: string } = {}) => {
     const headers = new Headers(init.headers);

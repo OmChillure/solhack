@@ -76,7 +76,7 @@ export function Topbar({
             Sign in
           </button>
         )}
-        {/* The Tape wallet's address appears once the server has returned it; until then the chip reads "Account". */}
+        {/* Until Privy has created the Tape wallet, the chip reads "Account". */}
         {authenticated && <WalletMenu wallet={wallet} onOpenProfile={onOpenProfile} profileOpen={profileOpen} />}
       </div>
     </header>

@@ -22,6 +22,13 @@
       "when": 1796381521360,
       "tag": "0002_wallets_per_chain",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796553448909,
+      "tag": "0003_drop_platform_wallets",
+      "breakpoints": true
     }
   ]
 }

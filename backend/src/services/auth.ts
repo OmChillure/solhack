@@ -23,6 +23,8 @@ export interface PrivyProfile {
   solanaWallets: string[];
   /** Every linked Solana and Ethereum wallet, external before embedded. */
   wallets: LinkedWallet[];
+  /** The user's Tape wallet: their Privy embedded Solana wallet, created at sign-up. Null until it exists. */
+  tapeWallet: string | null;
   email: string | null;
 }
 
@@ -50,10 +52,17 @@ export function toProfile(user: PrivyUser): PrivyProfile {
     client: ("wallet_client_type" in w && typeof w.wallet_client_type === "string" ? w.wallet_client_type : null) ?? null,
   }));
 
+  const embedded = wallets.find(
+    (w) =>
+      w.chain_type === "solana" &&
+      (w.connector_type === "embedded" || ("wallet_client_type" in w && (w.wallet_client_type === "privy" || w.wallet_client_type === "privy-v2"))),
+  );
+
   return {
     privyDid: user.id,
     solanaWallets: linked.filter((w) => w.chain === "solana").map((w) => w.address),
     wallets: linked,
+    tapeWallet: embedded?.address ?? null,
     email: email && "address" in email ? email.address : null,
   };
 }

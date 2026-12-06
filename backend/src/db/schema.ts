@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { index, integer, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { index, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 /**
  * RLS is enabled on every table with *no* policies: Supabase's public Data API
@@ -39,33 +39,7 @@ export const watchlist = pgTable(
   (t) => [uniqueIndex("watchlist_user_asset_key").on(t.userId, t.kind, t.assetId)],
 ).enableRLS();
 
-/**
- * Each user's custodial Solana wallet, created at first sign-in. Holds ciphertext only
- * (see services/wallet-vault.ts); the master key never lives here. Rows with chain =
- * 'ethereum' are from an earlier version: no longer created or served, kept recoverable.
- */
-export const platformWallets = pgTable(
-  "platform_wallets",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
-    chain: text("chain").notNull().default("solana"),
-    address: text("address").notNull(),
-    keyVersion: integer("key_version").notNull(),
-    ciphertext: text("ciphertext").notNull(),
-    iv: text("iv").notNull(),
-    authTag: text("auth_tag").notNull(),
-    wrappedDek: text("wrapped_dek").notNull(),
-    dekIv: text("dek_iv").notNull(),
-    dekAuthTag: text("dek_auth_tag").notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [uniqueIndex("platform_wallets_user_chain_key").on(t.userId, t.chain), uniqueIndex("platform_wallets_address_key").on(t.address)],
-).enableRLS();
 
 export type User = typeof users.$inferSelect;
-export type PlatformWallet = typeof platformWallets.$inferSelect;
 export type WatchItem = typeof watchlist.$inferSelect;
 export type WatchKind = (typeof watchKind.enumValues)[number];

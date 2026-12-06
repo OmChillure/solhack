@@ -3,7 +3,6 @@ import { loadEnv } from "./lib/env";
 import { createDb } from "./db/client";
 import { createPrivyAuth } from "./services/auth";
 import { CoinGeckoClient } from "./services/coingecko";
-import { createWalletVault } from "./services/wallet-vault";
 
 const env = loadEnv();
 const { db, close } = createDb(env.DATABASE_URL);
@@ -17,7 +16,6 @@ const app = createApp({
     verificationKey: env.PRIVY_JWT_VERIFICATION_KEY,
   }),
   coingecko: new CoinGeckoClient({ apiKey: env.COINGECKO_API_KEY, plan: env.COINGECKO_API_PLAN }),
-  vault: createWalletVault(env.WALLET_ENCRYPTION_KEY),
 });
 
 const server = Bun.serve({ port: env.PORT, fetch: app.fetch });
