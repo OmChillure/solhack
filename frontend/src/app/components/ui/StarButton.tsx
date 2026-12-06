@@ -1,11 +1,9 @@
 import { useToggleWatch, useWatchlist } from '../../hooks/queries'
-import { useConnect } from '../../hooks/useConnect'
 import type { WatchKind } from '../../types'
 import { cx } from './styles'
 
-/** Watchlist toggle backed by Supabase (optimistic). */
+/** Watchlist toggle (optimistic): the account's list when signed in, this browser's otherwise. */
 export function StarButton({ kind, assetId, label }: { kind: WatchKind; assetId: string; label: string }) {
-  const { authenticated, connect } = useConnect()
   const { data } = useWatchlist()
   const toggle = useToggleWatch()
   const on = !!data?.items.some((i) => i.kind === kind && i.assetId === assetId)
@@ -15,10 +13,9 @@ export function StarButton({ kind, assetId, label }: { kind: WatchKind; assetId:
       className="group grid place-items-center w-7 h-7 border-0 rounded-[6px] bg-transparent cursor-pointer"
       aria-pressed={on}
       aria-label={on ? `Remove ${label} from watchlist` : `Add ${label} to watchlist`}
-      title={!authenticated ? 'Connect a wallet to use your watchlist' : on ? 'Remove from watchlist' : 'Add to watchlist'}
+      title={on ? 'Remove from watchlist' : 'Add to watchlist'}
       onClick={(e) => {
         e.stopPropagation()
-        if (!authenticated) return connect()
         toggle.mutate({ kind, assetId, label, on: !on })
       }}
     >

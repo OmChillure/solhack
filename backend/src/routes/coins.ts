@@ -49,7 +49,8 @@ async function perChain<T>(coin: CoinInfo, load: (network: string, address: stri
 
 const stripHtml = (s: string) => s.replace(/<[^>]+>/g, "").trim();
 
-export const coinRoutes = ({ coingecko: cg }: AppDeps) =>
+/** Token prices on their own: also served without sign-in under /api/public (the watchlist uses it signed out). */
+export const coinMarketRoutes = ({ coingecko: cg }: AppDeps) =>
   new Hono<AppEnv>()
     .get(
       "/markets",
@@ -67,7 +68,12 @@ export const coinRoutes = ({ coingecko: cg }: AppDeps) =>
         }),
       ),
       async (c) => c.json(await cg.get("/coins/markets", c.req.valid("query"), TTL.market)),
-    )
+    );
+
+export const coinRoutes = (deps: AppDeps) => {
+  const { coingecko: cg } = deps;
+  return new Hono<AppEnv>()
+    .route("/", coinMarketRoutes(deps))
     .get(
       "/:id",
       validate("param", z.object({ id: cgId })),
@@ -163,3 +169,4 @@ export const coinRoutes = ({ coingecko: cg }: AppDeps) =>
     .get("/:id/news", validate("param", z.object({ id: cgId })), async (c) =>
       c.json(await cg.get("/news", { coin_id: c.req.valid("param").id, per_page: 10 }, TTL.slow)),
     );
+};

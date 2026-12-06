@@ -2,6 +2,7 @@ import { usePrivy } from '@privy-io/react-auth'
 import { useEffect, useRef, useState } from 'react'
 import { useConnect } from '../hooks/useConnect'
 import { ThemeToggle } from '../../components/ThemeToggle'
+import { useTheme } from '../../lib/theme'
 import { shortAddr } from '../lib/format'
 import { queryClient } from '../providers/queryClient'
 import { btn, cx } from './ui/styles'
@@ -9,12 +10,25 @@ import { btn, cx } from './ui/styles'
 const menuItem =
   'flex items-center w-full h-[34px] py-0 px-[10px] border-0 rounded-[6px] bg-transparent [font:inherit] text-[14px] text-left no-underline cursor-pointer hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none'
 
+export type Section = 'explore' | 'portfolio' | 'tools'
+
+const SECTIONS: { id: Section; label: string }[] = [
+  { id: 'explore', label: 'Explore' },
+  { id: 'portfolio', label: 'Portfolio' },
+  { id: 'tools', label: 'Tools' },
+]
+
 export function Topbar({
   wallet,
+  section,
+  onNavigate,
   onOpenProfile,
   profileOpen = false,
 }: {
   wallet: string | null
+  /** The highlighted top-level section; none while the profile is open. */
+  section: Section | null
+  onNavigate: (s: Section) => void
   onOpenProfile: () => void
   profileOpen?: boolean
 }) {
@@ -31,12 +45,32 @@ export function Topbar({
       <a className="flex items-center gap-[10px] font-semibold text-[16px] no-underline max-tablet:text-[0px] max-tablet:gap-0" href="/">
         <span className="font-wordmark font-extrabold [font-synthesis:none] text-tape-ink tracking-[-0.02em] normal-case leading-none whitespace-nowrap text-[24px]">tape.</span>
       </a>
+      <nav className="flex items-center gap-1 max-phone:order-2 max-phone:basis-full max-phone:-ml-[10px]" aria-label="Main">
+        {SECTIONS.map((s) => {
+          const on = section === s.id
+          return (
+            <button
+              key={s.id}
+              type="button"
+              className={cx(
+                'h-8 py-0 px-[10px] border-0 rounded-[6px] bg-transparent [font:inherit] text-[15px] cursor-pointer whitespace-nowrap hover:text-fg hover:bg-surface-2',
+                on ? 'text-fg font-medium' : 'text-fg-2',
+              )}
+              aria-current={on ? 'page' : undefined}
+              onClick={() => onNavigate(s.id)}
+            >
+              {s.label}
+            </button>
+          )
+        })}
+      </nav>
       <div className="flex items-center gap-3 ml-auto max-phone:contents">
         {/* Hackathon rule + CoinGecko API terms: every screen showing their data carries this. */}
         <a className="text-[14px] text-fg-2 no-underline whitespace-nowrap hover:text-fg max-phone:order-3 max-phone:basis-full max-phone:text-[13.5px]" href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">
           Data by CoinGecko API
         </a>
-        <ThemeToggle />
+        {/* Signed in, the theme switch lives in the wallet menu. */}
+        {!authenticated && <ThemeToggle />}
         {!authenticated && (
           <button type="button" className={cx(btn('solid', 'sm'), 'max-phone:ml-auto')} onClick={connect} disabled={!ready}>
             Connect wallet
@@ -48,9 +82,10 @@ export function Topbar({
   )
 }
 
-/** The signed-in wallet as a button; its menu holds Profile, copy, explorer and Sign out. */
+/** The signed-in wallet as a button; its menu holds Profile, copy, explorer, the theme switch and Sign out. */
 function WalletMenu({ wallet, onOpenProfile, profileOpen }: { wallet: string; onOpenProfile: () => void; profileOpen: boolean }) {
   const { logout } = usePrivy()
+  const { theme, toggle } = useTheme()
   const [open, setOpen] = useState(false)
   const [copied, setCopied] = useState(false)
   const root = useRef<HTMLDivElement>(null)
@@ -142,6 +177,19 @@ function WalletMenu({ wallet, onOpenProfile, profileOpen }: { wallet: string; on
           >
             View on Solscan ↗
           </a>
+          <button type="button" role="menuitem" className={cx(menuItem, 'gap-2 text-fg')} onClick={toggle}>
+            {theme === 'dark' ? (
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+              </svg>
+            ) : (
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+              </svg>
+            )}
+            {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+          </button>
           <div className="h-px my-[6px] bg-hair" role="separator" />
           <button
             type="button"

@@ -1,4 +1,5 @@
 import { usePrivy } from '@privy-io/react-auth'
+import { useEffect } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, qs } from '../lib/api'
 import type {
@@ -71,7 +72,7 @@ export const useRwaByIds = (ids: string[]) =>
     queryKey: ['rwa', 'byIds', ids],
     enabled: ids.length > 0,
     queryFn: () =>
-      api<RwaMarket[]>(`/api/rwa/markets${qs({ ids: ids.join(','), sparkline: true, price_change_percentage: '7d' })}`),
+      api<RwaMarket[]>(`/api/public/rwa/markets${qs({ ids: ids.join(','), sparkline: true, price_change_percentage: '7d' })}`, { anon: true }),
   })
 
 export const useRwaDetail = (id: string | null) =>
@@ -93,7 +94,7 @@ export const useCoinsByIds = (ids: string[]) =>
     queryKey: ['coins', 'byIds', ids],
     enabled: ids.length > 0,
     queryFn: () =>
-      api<CoinMarket[]>(`/api/coins/markets${qs({ ids: ids.join(','), sparkline: true, price_change_percentage: '7d' })}`),
+      api<CoinMarket[]>(`/api/public/coins/markets${qs({ ids: ids.join(','), sparkline: true, price_change_percentage: '7d' })}`, { anon: true }),
   })
 
 /** Live prices for a set of tokens in any CoinGecko vs_currency (usd, inr, eur, btc…). */
@@ -151,30 +152,81 @@ export const useRwaCategories = () =>
 
 /* ── watchlist ───────────────────────────────────────────── */
 
-/** Only fetched once a wallet is connected; signed out it is simply empty. */
+/** Signed out, the watchlist lives in this browser; connecting a wallet moves it to the account. */
+const LOCAL_WATCH = 'tape-watchlist'
+const readLocalWatch = (): WatchItem[] => {
+  try {
+    const v = JSON.parse(localStorage.getItem(LOCAL_WATCH) ?? '[]')
+    return Array.isArray(v) ? v : []
+  } catch {
+    return []
+  }
+}
+const writeLocalWatch = (items: WatchItem[]) => {
+  try {
+    if (items.length) localStorage.setItem(LOCAL_WATCH, JSON.stringify(items))
+    else localStorage.removeItem(LOCAL_WATCH)
+  } catch {
+    /* storage full or blocked: the star still flips for this visit */
+  }
+}
+const watchKey = (authenticated: boolean) => ['watchlist', authenticated ? 'account' : 'local'] as const
+
+/** The account's watchlist when a wallet is connected, otherwise this browser's. */
 export function useWatchlist() {
   const { authenticated } = usePrivy()
-  return useQuery({ queryKey: ['watchlist'], enabled: authenticated, queryFn: () => api<{ items: WatchItem[] }>('/api/watchlist') })
+  return useQuery({
+    queryKey: watchKey(authenticated),
+    queryFn: async () => (authenticated ? api<{ items: WatchItem[] }>('/api/watchlist') : { items: readLocalWatch() }),
+    staleTime: authenticated ? undefined : Infinity,
+  })
 }
 
 export function useToggleWatch() {
+  const { authenticated } = usePrivy()
   const qc = useQueryClient()
+  const key = watchKey(authenticated)
   return useMutation({
-    mutationFn: async (v: { kind: WatchKind; assetId: string; label?: string; on: boolean }) =>
-      v.on
+    mutationFn: async (v: { kind: WatchKind; assetId: string; label?: string; on: boolean }) => {
+      if (!authenticated) return writeLocalWatch(qc.getQueryData<{ items: WatchItem[] }>(key)?.items ?? [])
+      return v.on
         ? api('/api/watchlist', { method: 'PUT', json: { kind: v.kind, assetId: v.assetId, label: v.label } })
-        : api(`/api/watchlist/${v.kind}/${encodeURIComponent(v.assetId)}`, { method: 'DELETE' }),
+        : api(`/api/watchlist/${v.kind}/${encodeURIComponent(v.assetId)}`, { method: 'DELETE' })
+    },
     // Optimistic: flip the star immediately, roll back on failure.
     onMutate: async (v) => {
-      await qc.cancelQueries({ queryKey: ['watchlist'] })
-      const prev = qc.getQueryData<{ items: WatchItem[] }>(['watchlist'])
+      await qc.cancelQueries({ queryKey: key })
+      const prev = qc.getQueryData<{ items: WatchItem[] }>(key)
       const items = (prev?.items ?? []).filter((i) => !(i.kind === v.kind && i.assetId === v.assetId))
       if (v.on)
         items.unshift({ id: `tmp-${v.assetId}`, kind: v.kind, assetId: v.assetId, label: v.label ?? null, createdAt: new Date().toISOString() })
-      qc.setQueryData(['watchlist'], { items })
+      qc.setQueryData(key, { items })
       return { prev }
     },
-    onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(['watchlist'], ctx.prev),
-    onSettled: () => qc.invalidateQueries({ queryKey: ['watchlist'] }),
+    onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(key, ctx.prev),
+    onSettled: () => authenticated && qc.invalidateQueries({ queryKey: key }),
   })
+}
+
+/** On sign-in, copy anything starred while signed out into the account, then clear the browser's copy. */
+export function useMergeLocalWatchlist(authenticated: boolean) {
+  const qc = useQueryClient()
+  useEffect(() => {
+    if (!authenticated) return
+    const local = readLocalWatch()
+    if (!local.length) return
+    let cancelled = false
+    Promise.allSettled(
+      local.map((i) => api('/api/watchlist', { method: 'PUT', json: { kind: i.kind, assetId: i.assetId, label: i.label ?? undefined } })),
+    ).then((results) => {
+      if (cancelled) return
+      // keep only what failed, so a later sign-in can try again
+      writeLocalWatch(local.filter((_, n) => results[n]!.status === 'rejected'))
+      qc.invalidateQueries({ queryKey: watchKey(true) })
+      qc.setQueryData(watchKey(false), { items: readLocalWatch() })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [authenticated, qc])
 }

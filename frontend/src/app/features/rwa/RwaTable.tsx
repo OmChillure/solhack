@@ -5,7 +5,6 @@ import { Change } from '../../components/ui/Change'
 import { ErrorNote } from '../../components/ui/ErrorNote'
 import { StarButton } from '../../components/ui/StarButton'
 import { useRwaMarkets, type RwaOrder } from '../../hooks/queries'
-import { useConnect } from '../../hooks/useConnect'
 import { TYPE_LABEL } from '../../lib/constants'
 import { usdCompact, usdPrice } from '../../lib/format'
 import type { AssetType, RwaMarket } from '../../types'
@@ -21,7 +20,6 @@ import {
   cx,
   emptyCell,
   input,
-  inputLocked,
   muted,
   num,
   panelFlush,
@@ -53,9 +51,7 @@ export function RwaTable({ onOpen }: { onOpen: (id: string) => void }) {
   const [order, setOrder] = useState<RwaOrder>('market_cap_desc')
   const [filter, setFilter] = useState('')
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'rank', dir: 1 })
-  // The list and its filters are public; search needs a connected wallet.
-  const { authenticated, connect } = useConnect()
-  const search = authenticated ? filter : ''
+  const search = filter
 
   const q = useRwaMarkets(type === 'all' ? undefined : type, order)
   const all = useMemo(() => q.data?.pages.flat() ?? [], [q.data])
@@ -111,20 +107,14 @@ export function RwaTable({ onOpen }: { onOpen: (id: string) => void }) {
             { value: 'volume_desc', label: 'By volume' },
           ]}
         />
-        {authenticated ? (
-          <input
-            className={cx(input, 'ml-auto max-tablet:ml-0 max-tablet:w-full')}
-            type="search"
-            placeholder="Search assets…"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            aria-label="Search assets by name or ticker"
-          />
-        ) : (
-          <button type="button" className={cx(inputLocked, 'ml-auto max-tablet:ml-0 max-tablet:w-full')} onClick={connect}>
-            Connect a wallet to search
-          </button>
-        )}
+        <input
+          className={cx(input, 'ml-auto max-tablet:ml-0 max-tablet:w-full')}
+          type="search"
+          placeholder="Search assets…"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          aria-label="Search assets by name or ticker"
+        />
       </div>
 
       {q.isError ? (

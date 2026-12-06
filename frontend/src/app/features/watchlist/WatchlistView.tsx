@@ -4,6 +4,7 @@ import { Change } from '../../components/ui/Change'
 import { ErrorNote } from '../../components/ui/ErrorNote'
 import { StarButton } from '../../components/ui/StarButton'
 import { useCoinsByIds, useRwaByIds, useWatchlist } from '../../hooks/queries'
+import { useConnect } from '../../hooks/useConnect'
 import { usdCompact, usdPrice } from '../../lib/format'
 import {
   asset,
@@ -26,8 +27,9 @@ import {
   toolbar,
 } from '../../components/ui/styles'
 
-/** Starred assets (stored per wallet in Supabase), with live prices. */
+/** Starred assets with live prices: stored per wallet in Supabase, or in this browser when signed out. */
 export function WatchlistView({ onOpenRwa, onOpenCoin }: { onOpenRwa: (id: string) => void; onOpenCoin: (id: string) => void }) {
+  const { authenticated } = useConnect()
   const wl = useWatchlist()
   const rwaIds = (wl.data?.items ?? []).filter((i) => i.kind === 'rwa').map((i) => i.assetId).sort()
   const coinIds = (wl.data?.items ?? []).filter((i) => i.kind === 'coin').map((i) => i.assetId).sort()
@@ -71,7 +73,11 @@ export function WatchlistView({ onOpenRwa, onOpenCoin }: { onOpenRwa: (id: strin
       <div className={toolbar}>
         <div>
           <h2 className="text-[15px] font-semibold">Watchlist</h2>
-          <p className={cx(muted, small)}>Saved to your wallet’s account. Star any asset to add it.</p>
+          <p className={cx(muted, small)}>
+            {authenticated
+              ? 'Saved to your wallet’s account. Star any asset to add it.'
+              : 'Saved in this browser. Connect a wallet to keep it on every device.'}
+          </p>
         </div>
       </div>
       {rwas.isError && <ErrorNote error={rwas.error} what="Saved assets" />}

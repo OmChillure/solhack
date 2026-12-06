@@ -42,8 +42,6 @@ const inputBase =
 /** A text box with no minimum width; `input` is the standard 220px-minimum one. */
 export const field = cx(inputBase, 'py-0 px-3')
 export const input = cx(field, 'min-w-[220px]')
-/** The search box's stand-in for signed-out visitors. */
-export const inputLocked = cx(input, 'text-left text-fg-2 cursor-pointer hover:border-hair-strong')
 /** Native <select> with our own caret (see CARET). */
 export const select = cx(
   inputBase,

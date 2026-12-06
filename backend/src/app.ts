@@ -8,7 +8,7 @@ import { requireAuth } from "./lib/require-auth";
 import { notFound, onError } from "./lib/error-handler";
 import { rateLimit } from "./lib/rate-limit";
 import { authRoutes } from "./routes/auth";
-import { coinRoutes } from "./routes/coins";
+import { coinMarketRoutes, coinRoutes } from "./routes/coins";
 import { healthRoutes } from "./routes/health";
 import { marketRoutes } from "./routes/market";
 import { rwaMarketRoutes, rwaRoutes } from "./routes/rwa";
@@ -43,11 +43,12 @@ export function createApp(deps: AppDeps) {
     c.header("X-Data-Source", "CoinGecko API");
   });
 
-  /** No sign-in: the asset list and its sector overview, rate-limited per client IP. */
+  /** No sign-in: the asset list, token prices and the sector overview, rate-limited per client IP. */
   const publicApi = new Hono<AppEnv>()
     .use("*", rateLimit({ limit: deps.config.RATE_LIMIT_PER_MINUTE }))
     .use("*", attribution)
     .route("/rwa", rwaMarketRoutes(deps))
+    .route("/coins", coinMarketRoutes(deps))
     .route("/market", marketRoutes(deps));
 
   /** Everything else needs a Privy access token. */

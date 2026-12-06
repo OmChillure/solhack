@@ -19,14 +19,11 @@
       href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Geist:wght@400;500;600&family=Inter+Tight:wght@300;400;500;600;700&family=Manrope:wght@500;600&display=swap"
     />
 
-    <!-- Must run before first paint: skip the intro veil on repeat visits / reduced motion. -->
+    <!-- Must run before first paint: skip the intro on repeat visits. -->
     <script>
       try {
-        var r = document.documentElement,
-          m = matchMedia("(prefers-reduced-motion: reduce)").matches;
-        sessionStorage.getItem("umbra-veil") && !m && r.classList.add("veiled");
-        (sessionStorage.getItem("umbra-intro") || sessionStorage.getItem("umbra-veil")) &&
-          r.classList.add("no-intro");
+        sessionStorage.removeItem("umbra-veil");
+        sessionStorage.getItem("umbra-intro") && document.documentElement.classList.add("no-intro");
       } catch (e) {}
     </script>
     <noscript><style>.intro{display:none}</style></noscript>
