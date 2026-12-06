@@ -2,20 +2,34 @@
 @import 'tailwindcss/theme.css' layer(theme);
 @import './template/umbra.css' layer(template);
 @import './template/base.css' layer(template);
-@import './template/aoutive.css' layer(template);
-@import './template/aoutive-tape.css' layer(template);
 @import 'tailwindcss/utilities.css' layer(utilities) source(none);
 
 
 @source '../App.tsx';
 @source '../components/sections';
 @source '../components/layout';
+@source '../components/landing';
 @source '../../index.html';
 
 @theme {
   --spacing: 4px;
   --font-wordmark: 'Peace Sans', 'Inter Tight', system-ui, sans-serif;
+  /* Sections below the hero */
+  --font-display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  --font-text: 'Inter', system-ui, sans-serif;
+  --color-ink: #1a1a1a;
+  --color-ink-2: #4d4d4d;
+  --color-ink-3: #737373;
+  --color-ink-4: #999999;
+  --color-hair: #efefef;
+  --color-hair-2: #e6e6e6;
+  --color-paper: #fcfcfc;
 }
+
+/* The landing sections have three layouts: desktop from 1440px, tablet from 810px, phone below.
+   Declared in this order so phone rules win over tablet ones. */
+@custom-variant tablet (@media (max-width: 1439.98px));
+@custom-variant phone (@media (max-width: 809.98px));
 
 @font-face {
   font-family: 'Peace Sans';
@@ -26,4 +40,40 @@
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
+}
+
+@layer template {
+  /* The content column: the window minus 120px a side, between 1224px and 1480px. Tablets and
+     phones size it with padding instead (see Frame). ClosingCta lines up with it too. */
+  .landing {
+    --tape-wide: max(1224px, min(100vw - 240px, 1480px));
+    background: var(--color-paper);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+/* Issuer strip: the list is doubled, so sliding it by half (plus half the gap) loops seamlessly. */
+@keyframes landing-ticker {
+  to {
+    transform: translateX(calc(-50% - 28px));
+  }
+}
+
+/* Market data: the active row's progress bar; when it ends the next row opens. */
+@keyframes landing-step {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes landing-fade {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
 }

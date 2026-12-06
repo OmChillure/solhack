@@ -15,7 +15,7 @@ export default function ClosingCta() {
 
   return (
     // Sits between the page's vertical border lines: the content column on desktop
-    // (--tape-wide, set in aoutive-tape.css), 28px in on tablets, 20px in on phones.
+    // (--tape-wide, set on .landing in styles/landing.css), 28px in on tablets, 20px in on phones.
     <section
       ref={section}
       className="relative h-[392px] w-[var(--tape-wide)] mx-auto border-x border-[#e2e2e2] max-[1439px]:w-auto max-[1439px]:mx-7 max-[809px]:mx-5 max-[809px]:h-[360px]"
