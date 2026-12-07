@@ -1,5 +1,4 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { Segmented } from '../../components/ui/bits'
 import { Change } from '../../components/ui/Change'
 import { ErrorNote } from '../../components/ui/ErrorNote'
 import { badge, cx, muted, panel, skelBlock } from '../../components/ui/styles'
@@ -8,23 +7,15 @@ import { useFunds, type FundCard, type FundRules } from './api'
 import { fundType, ISSUER_LABEL, pctOf, shortDate, TYPE_LABEL, type FundType } from './format'
 import { AllocationBar, LogoStack, MoveLine } from './parts'
 
-type Sort = 'featured' | 'change30d' | 'change90d' | 'change180d' | 'change365d' | 'cost'
-
 /** Tape funds: copies of real funds (and two smart-money baskets) in Solana stock tokens, rebuilt every evening. */
 export function FundsView({ onOpen }: { onOpen: (slug: string) => void }) {
   const funds = useFunds()
-  const [sort, setSort] = useState<Sort>('featured')
   const [type, setType] = useState<FundType>('copy')
 
   // Curated baskets are coming soon: only copy funds show for now.
   const copies = useMemo(() => funds.data?.funds.filter((f) => fundType(f.kind) === 'copy') ?? [], [funds.data])
   const listed = useMemo(() => copies.filter((f) => f.listed), [copies])
   const hidden = useMemo(() => copies.filter((f) => !f.listed), [copies])
-  const shown = useMemo(() => {
-    if (sort === 'featured') return listed
-    if (sort === 'cost') return [...listed].sort((a, b) => (a.cost1k ?? Infinity) - (b.cost1k ?? Infinity))
-    return [...listed].sort((a, b) => (b[sort] ?? -Infinity) - (a[sort] ?? -Infinity))
-  }, [listed, sort])
 
   return (
     <section className="grid grid-cols-[minmax(0,1fr)] gap-5 min-w-0 animate-fade" aria-label="Funds">
@@ -47,21 +38,6 @@ export function FundsView({ onOpen }: { onOpen: (slug: string) => void }) {
                 { value: 'curated', label: 'Curated by Tape', tag: 'Soon' },
               ]}
             />
-            {type === 'copy' && (
-            <Segmented<Sort>
-              label="Sort funds"
-              value={sort}
-              onChange={setSort}
-              options={[
-                { value: 'featured', label: 'Featured' },
-                { value: 'change30d', label: '1M' },
-                { value: 'change90d', label: '3M' },
-                { value: 'change180d', label: '6M' },
-                { value: 'change365d', label: '1Y' },
-                { value: 'cost', label: 'Cheapest to buy' },
-              ]}
-            />
-            )}
           </div>
         )}
       </header>
@@ -80,7 +56,7 @@ export function FundsView({ onOpen }: { onOpen: (slug: string) => void }) {
         <Building lastRun={funds.data.lastRun} />
       ) : (
         <div className="grid grid-cols-3 gap-4 max-narrow:grid-cols-2 max-phone:grid-cols-1 [&>*]:min-w-0">
-          {shown.map((f) => (
+          {listed.map((f) => (
             <FundTile key={f.slug} fund={f} onOpen={onOpen} />
           ))}
         </div>
