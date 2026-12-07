@@ -6,7 +6,9 @@ import { RwaDetail } from '../features/rwa/RwaDetail'
 import { RwaTable } from '../features/rwa/RwaTable'
 import { CoinDetail } from '../features/tokens/CoinDetail'
 import { Announcements, type Announcement } from '../features/home/Announcements'
-import { FundsView } from '../features/home/FundsView'
+import { FundDetail } from '../features/funds/FundDetail'
+import { FundsView } from '../features/funds/FundsView'
+import { BridgeTool } from '../features/tools/BridgeTool'
 import { Highlights } from '../features/home/Highlights'
 import { ProfileView } from '../features/profile/ProfileView'
 import { WatchlistView } from '../features/watchlist/WatchlistView'
@@ -43,12 +45,12 @@ export function DashboardPage() {
     (s: Section) => setParams({ view: s === 'explore' ? 'funds' : s, open: null }, true),
     [setParams],
   )
-  // open = "rwa:tesla" | "coin:tesla-xstock"
+  // open = "rwa:tesla" | "coin:tesla-xstock" | "fund:ark-innovation"
   const open = params.get('open')
   const [openKind, ...rest] = open?.split(':') ?? []
   const openId = rest.join(':')
 
-  const openAsset = useCallback((kind: 'rwa' | 'coin', id: string) => setParams({ open: `${kind}:${id}` }, true), [setParams])
+  const openAsset = useCallback((kind: 'rwa' | 'coin' | 'fund', id: string) => setParams({ open: `${kind}:${id}` }, true), [setParams])
   const close = useCallback(() => setParams({ open: null }), [setParams])
   const assetOpen = !!open && !!openId
 
@@ -86,10 +88,10 @@ export function DashboardPage() {
       },
       {
         id: 'funds',
-        title: 'Tape Funds are coming',
-        sub: 'Ready-made baskets of tokenized stocks, ETFs and gold, in one buy.',
+        title: 'Invest like the smart money',
+        sub: 'Tape Funds copy real funds (the S&P 500, ARK, BlackRock, sector ETFs) in tokenized stocks on Solana, rebuilt every day.',
         cta: { label: 'See funds', onClick: () => goTo('funds') },
-        words: ['Treasuries', 'Index', 'Gold', 'Growth', 'Dividends', 'Tech'],
+        words: ['S&P 500 Top 50', 'ARK Innovation', 'Semiconductors', 'Tech Leaders', 'Momentum', 'ARK Fintech'],
         bg: '#15120a',
         dot: '#c9a227',
       },
@@ -140,9 +142,6 @@ export function DashboardPage() {
                   onClick={() => setParams({ view: v.id })}
                 >
                   {v.label}
-                  {v.id === 'funds' && (
-                    <span className="py-px px-[7px] rounded-full bg-[rgba(201,162,39,0.14)] text-accent-text text-[11px] font-medium">Soon</span>
-                  )}
                   {count != null && (
                     <span className="py-px px-[7px] rounded-full bg-surface-3 text-fg-2 text-[11px] font-medium tabular-nums">{count}</span>
                   )}
@@ -173,10 +172,15 @@ export function DashboardPage() {
 
         {assetOpen ? (
           <div className="grid gap-[18px] animate-fade">
-            <ConnectGate what="this asset's prices, issuers and risk">
-              {openKind === 'rwa' && <RwaDetail key={openId} id={openId} onBack={close} />}
-              {openKind === 'coin' && <CoinDetail key={openId} id={openId} onBack={close} />}
-            </ConnectGate>
+            {/* Funds are public, like the asset list; asset pages need a wallet. */}
+            {openKind === 'fund' ? (
+              <FundDetail key={openId} slug={openId} onBack={close} />
+            ) : (
+              <ConnectGate what="this asset's prices, issuers and risk">
+                {openKind === 'rwa' && <RwaDetail key={openId} id={openId} onBack={close} />}
+                {openKind === 'coin' && <CoinDetail key={openId} id={openId} onBack={close} />}
+              </ConnectGate>
+            )}
           </div>
         ) : (
           <>
@@ -186,7 +190,7 @@ export function DashboardPage() {
                 <RwaTable onOpen={(id) => openAsset('rwa', id)} />
               </>
             )}
-            {view === 'funds' && <FundsView />}
+            {view === 'funds' && <FundsView onOpen={(slug) => openAsset('fund', slug)} />}
             {view === 'profile' && (
               <ConnectGate what="your profile and wallets">
                 <ProfileView onBack={() => setParams({ view: null })} />
@@ -197,7 +201,11 @@ export function DashboardPage() {
                 <ComingSoon title="Portfolio" sub="Your holdings across wallets and chains, in one place." />
               </ConnectGate>
             )}
-            {view === 'tools' && <ComingSoon title="Tools" sub="Calculators and checks for tokenized assets." />}
+            {view === 'tools' && (
+              <ConnectGate what="cross-chain transfers">
+                <BridgeTool />
+              </ConnectGate>
+            )}
             {view === 'watchlist' && (
               <WatchlistView onOpenRwa={(id) => openAsset('rwa', id)} onOpenCoin={(id) => openAsset('coin', id)} />
             )}
