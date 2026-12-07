@@ -8,7 +8,7 @@ import { useFunds, type FundCard, type FundRules } from './api'
 import { fundType, ISSUER_LABEL, pctOf, shortDate, TYPE_LABEL, type FundType } from './format'
 import { AllocationBar, LogoStack, MoveLine } from './parts'
 
-type Sort = 'featured' | 'change30d' | 'change90d' | 'change180d' | 'cost'
+type Sort = 'featured' | 'change30d' | 'change90d' | 'change180d' | 'change365d' | 'cost'
 
 /** Tape funds: copies of real funds (and two smart-money baskets) in Solana stock tokens, rebuilt every evening. */
 export function FundsView({ onOpen }: { onOpen: (slug: string) => void }) {
@@ -57,6 +57,7 @@ export function FundsView({ onOpen }: { onOpen: (slug: string) => void }) {
                 { value: 'change30d', label: '1M' },
                 { value: 'change90d', label: '3M' },
                 { value: 'change180d', label: '6M' },
+                { value: 'change365d', label: '1Y' },
                 { value: 'cost', label: 'Cheapest to buy' },
               ]}
             />
@@ -114,10 +115,11 @@ function FundTile({ fund: f, onOpen }: { fund: FundCard; onOpen: (slug: string) 
         <p className={cx(muted, 'm-0 text-[13px] leading-snug')}>{f.tagline}</p>
       </div>
 
-      <dl className="m-0 grid grid-cols-3 gap-3">
+      <dl className="m-0 grid grid-cols-4 gap-3">
         <Stat label="1 month" value={<Change value={f.change30d} />} />
         <Stat label="3 months" value={<Change value={f.change90d} />} />
         <Stat label="6 months" value={<Change value={f.change180d} />} />
+        <Stat label="1 year" value={<Change value={f.change365d} />} />
       </dl>
 
       <AllocationBar items={f.top} total={f.holdingsCount} show={5} />

@@ -77,6 +77,7 @@ export function FundDetail({ slug, onBack }: { slug: string; onBack: () => void 
                 ['1 month', f.change30d],
                 ['3 months', f.change90d],
                 ['6 months', f.change180d],
+                ['1 year', f.change365d],
               ] as const
             ).map(([label, v]) => (
               <div key={label} className="grid gap-[2px]">
@@ -144,6 +145,7 @@ export function FundDetail({ slug, onBack }: { slug: string; onBack: () => void 
                 <th className={thNum}>1M</th>
                 <th className={thNum}>3M</th>
                 <th className={thNum}>6M</th>
+                <th className={thNum}>1Y</th>
                 <th>Issuer</th>
                 <th className={thNum} title="Cost of a $1,000 buy through Jupiter, price impact and fees included">$1k cost</th>
                 <th>
@@ -188,6 +190,9 @@ export function FundDetail({ slug, onBack }: { slug: string; onBack: () => void 
                   </td>
                   <td className={num}>
                     <Change value={h.change180d} />
+                  </td>
+                  <td className={num}>
+                    <Change value={h.change365d} />
                   </td>
                   <td className="whitespace-nowrap">
                     <span className={badge()}>{ISSUER_LABEL[h.issuer]}</span>

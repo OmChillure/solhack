@@ -49,11 +49,12 @@ export interface FundCard {
   listed: boolean
   reason: string | null
   holdingsCount: number
-  /** Today's basket over 24 hours (live), and over 1, 3 and 6 months from the stocks' price history, in percent. */
+  /** Today's basket over 24 hours (live), and over 1, 3, 6 and 12 months from the stocks' price history, in percent. */
   change24h: number | null
   change30d: number | null
   change90d: number | null
   change180d: number | null
+  change365d: number | null
   /** Weighted cost of a $1,000 Jupiter buy of each token, in percent. */
   cost1k: number | null
   /** Share of the source's weight that trades on Solana, 0–1 (null for buys). */
@@ -95,6 +96,7 @@ export interface FundHolding extends FundTop {
   change30d: number | null
   change90d: number | null
   change180d: number | null
+  change365d: number | null
 }
 
 export interface FundDetail extends FundCard {
