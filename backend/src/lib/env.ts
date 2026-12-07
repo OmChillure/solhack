@@ -28,7 +28,17 @@ const EnvSchema = z.object({
   COINGECKO_API_KEY: z.string().min(1, "COINGECKO_API_KEY is required"),
   COINGECKO_API_PLAN: z.enum(["demo", "pro"]).default("pro"),
 
+  // Optional: Jupiter (swaps inside Solana) works without a key at 0.5 requests a second; a free key gives 1.
+  JUPITER_API_KEY: optionalString,
+
+  // Optional: LI.FI (cross-chain swaps) works without a key, just under a lower rate limit.
+  LIFI_API_KEY: optionalString,
+  LIFI_INTEGRATOR: z.string().trim().min(1).default("tape"),
+
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(120),
+
+  /** "off" stops the daily funds job in this process (run `bun run funds:ingest` by hand instead). */
+  FUNDS_SCHEDULE: z.enum(["on", "off"]).default("on"),
 });
 
 export type Env = z.infer<typeof EnvSchema>;
