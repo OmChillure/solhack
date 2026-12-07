@@ -27,13 +27,6 @@ export interface RwaMarket {
   tokenized_market_data: TokenizedMarketData | null
 }
 
-export interface RwaListItem {
-  id: string
-  symbol: string
-  name: string
-  asset_type: AssetType
-}
-
 export interface RwaToken {
   id: string
   symbol: string
@@ -134,15 +127,6 @@ export interface CoinDetail {
     high_24h: { usd?: number }
     low_24h: { usd?: number }
   }
-}
-
-export interface Category {
-  id: string
-  name: string
-  market_cap: number | null
-  market_cap_change_24h: number | null
-  volume_24h: number | null
-  top_3_coins: string[]
 }
 
 /* ── App data (Supabase) ─────────────────────────────────── */
