@@ -73,7 +73,6 @@ export const coinMarketRoutes = ({ coingecko: cg }: AppDeps) =>
 export const coinRoutes = (deps: AppDeps) => {
   const { coingecko: cg } = deps;
   return new Hono<AppEnv>()
-    .route("/", coinMarketRoutes(deps))
     .get(
       "/:id",
       validate("param", z.object({ id: cgId })),

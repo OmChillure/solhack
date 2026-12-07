@@ -27,9 +27,7 @@ export const rwaMarketRoutes = ({ coingecko: cg }: AppDeps) =>
     );
 
 export const rwaRoutes = (deps: AppDeps) =>
-  new Hono<AppEnv>()
-    .route("/", rwaMarketRoutes(deps))
-    .get(
+  new Hono<AppEnv>().get(
       "/:id",
       validate("param", z.object({ id: cgId })),
       validate("query", z.object({ sparkline: bool.default(true), tokens: bool.default(true), perps: bool.default(false) })),

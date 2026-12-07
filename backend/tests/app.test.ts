@@ -28,18 +28,18 @@ describe("public + auth boundary", () => {
     expect((await res.json()).error.message).toMatch(/rejected: bad token/);
   });
 
-  test("/api/public serves the asset list and sectors without a token", async () => {
+  test("/api/public serves the asset list and token prices without a token", async () => {
     const { call } = await makeApp({
       routes: {
         "/rwas/markets": () => Response.json([{ id: "tesla" }]),
-        "/coins/categories": () => Response.json([{ id: "tokenized-stock", name: "Tokenized Stock" }]),
+        "/coins/markets": () => Response.json([{ id: "tesla" }]),
       },
     });
     const list = await call("/api/public/rwa/markets?per_page=50");
     expect(list.status).toBe(200);
     expect(await list.json()).toEqual([{ id: "tesla" }]);
     expect(list.headers.get("x-data-source")).toBe("CoinGecko API");
-    expect((await call("/api/public/market/rwa-categories")).status).toBe(200);
+    expect((await call("/api/public/coins/markets?ids=tesla")).status).toBe(200);
   });
 
   test("/api/public exposes nothing else; details, search and watchlist still need a token", async () => {
@@ -75,7 +75,7 @@ describe("CoinGecko proxy", () => {
 
   test("forwards query, uses pro base URL + key header, sets attribution header", async () => {
     const { call, calls } = await makeApp({ routes: { "/rwas/markets": () => Response.json(markets) } });
-    const res = await call("/api/rwa/markets?asset_type=stock&per_page=50&sparkline=true", { token: TOKEN });
+    const res = await call("/api/public/rwa/markets?asset_type=stock&per_page=50&sparkline=true", { token: TOKEN });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual(markets);
     expect(res.headers.get("x-data-source")).toBe("CoinGecko API");
@@ -87,21 +87,21 @@ describe("CoinGecko proxy", () => {
 
   test("demo plan uses the demo host + header", async () => {
     const { call, calls } = await makeApp({ plan: "demo", routes: { "/rwas/markets": () => Response.json([]) } });
-    await call("/api/rwa/markets", { token: TOKEN });
+    await call("/api/public/rwa/markets", { token: TOKEN });
     expect(calls[0]!.url.origin).toBe("https://api.coingecko.com");
     expect(calls[0]!.headers.get("x-cg-demo-api-key")).toBe("cg-test-key");
   });
 
   test("identical requests are served from cache", async () => {
     const { call, calls } = await makeApp({ routes: { "/rwas/markets": () => Response.json(markets) } });
-    await Promise.all([call("/api/rwa/markets?page=1", { token: TOKEN }), call("/api/rwa/markets?page=1", { token: TOKEN })]);
-    await call("/api/rwa/markets?page=1", { token: TOKEN });
+    await Promise.all([call("/api/public/rwa/markets?page=1", { token: TOKEN }), call("/api/public/rwa/markets?page=1", { token: TOKEN })]);
+    await call("/api/public/rwa/markets?page=1", { token: TOKEN });
     expect(calls.length).toBe(1);
   });
 
   test("invalid query → 400 before any upstream call", async () => {
     const { call, calls } = await makeApp();
-    const res = await call("/api/rwa/markets?asset_type=bond", { token: TOKEN });
+    const res = await call("/api/public/rwa/markets?asset_type=bond", { token: TOKEN });
     expect(res.status).toBe(400);
     expect((await res.json()).error.code).toBe("BAD_REQUEST");
     expect(calls.length).toBe(0);
@@ -115,20 +115,9 @@ describe("CoinGecko proxy", () => {
   });
 
   test("upstream 429 → 429 RATE_LIMITED", async () => {
-    const { call } = await makeApp({ routes: { "/coins/categories": () => new Response("{}", { status: 429 }) } });
-    const res = await call("/api/market/rwa-categories", { token: TOKEN });
+    const { call } = await makeApp({ routes: { "/rwas/markets": () => new Response("{}", { status: 429 }) } });
+    const res = await call("/api/public/rwa/markets");
     expect(res.status).toBe(429);
-  });
-
-  test("rwa-categories filters to tokenized/RWA sectors", async () => {
-    const cats = [
-      { id: "xstocks-ecosystem", name: "xStocks Ecosystem" },
-      { id: "meme-token", name: "Meme" },
-      { id: "some-new-thing", name: "Tokenized Real Estate" },
-    ];
-    const { call } = await makeApp({ routes: { "/coins/categories": () => Response.json(cats) } });
-    const body = await (await call("/api/market/rwa-categories", { token: TOKEN })).json();
-    expect(body.map((c: { id: string }) => c.id)).toEqual(["xstocks-ecosystem", "some-new-thing"]);
   });
 
   test("ohlcv charts the chain with the most recent volume, oldest candle first", async () => {
@@ -262,14 +251,14 @@ describe("users + watchlist (Supabase/Postgres)", () => {
 
 describe("rate limiting", () => {
   test("per-user limit returns 429 with Retry-After", async () => {
-    const { call } = await makeApp({ rateLimit: 2, routes: { "/coins/categories": () => Response.json([]) } });
-    expect((await call("/api/market/rwa-categories", { token: TOKEN })).status).toBe(200);
-    expect((await call("/api/market/rwa-categories", { token: TOKEN })).status).toBe(200);
-    const third = await call("/api/market/rwa-categories", { token: TOKEN });
+    const { call } = await makeApp({ rateLimit: 2, routes: { "/coins/tesla": () => Response.json({}) } });
+    expect((await call("/api/coins/tesla", { token: TOKEN })).status).toBe(200);
+    expect((await call("/api/coins/tesla", { token: TOKEN })).status).toBe(200);
+    const third = await call("/api/coins/tesla", { token: TOKEN });
     expect(third.status).toBe(429);
     expect(third.headers.get("retry-after")).toBeTruthy();
     // another user has their own bucket
-    expect((await call("/api/market/rwa-categories", { token: "valid:did:privy:bob" })).status).toBe(200);
+    expect((await call("/api/coins/tesla", { token: "valid:did:privy:bob" })).status).toBe(200);
   });
 });
 
@@ -314,6 +303,147 @@ describe("Privy integration (real SDK, offline key)", () => {
         { address: "Embedded", chain: "solana", client: null },
       ],
       email: "a@x.io",
+    });
+  });
+});
+
+describe("swaps on Solana (Jupiter)", () => {
+  const USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+  const XSTOCK = "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB";
+  const WALLET = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
+  const order = `/api/swap/order?inputMint=${USDC}&outputMint=${XSTOCK}&amount=1000000&taker=${WALLET}`;
+  const tokens = () =>
+    Response.json([
+      { id: USDC, symbol: "USDC", decimals: 6, usdPrice: 1 },
+      { id: XSTOCK, symbol: "TSLAx", decimals: 8, usdPrice: 250, icon: "https://x/t.png" },
+    ]);
+
+  test("needs sign-in", async () => {
+    const { call } = await makeApp();
+    expect((await call(order)).status).toBe(401);
+  });
+
+  test("order: Jupiter's quote and unsigned transaction, with both tokens' facts", async () => {
+    const { call, calls } = await makeApp({
+      routes: {
+        "/tokens/v2/search": tokens,
+        "/swap/v2/order": () =>
+          Response.json({
+            inAmount: "1000000",
+            outAmount: "400000",
+            otherAmountThreshold: "398000",
+            feeBps: 5,
+            transaction: "AQID",
+            requestId: "req-1",
+            router: "jupiterz",
+            gasless: false,
+            inUsdValue: 1,
+            outUsdValue: 1,
+            signatureFeeLamports: 5000,
+            prioritizationFeeLamports: 1000,
+            rentFeeLamports: 0,
+          }),
+      },
+    });
+    const res = await call(order, { token: TOKEN });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      requestId: "req-1",
+      route: "Market maker",
+      outAmount: "400000",
+      minOutAmount: "398000",
+      feeBps: 5,
+      networkFeeLamports: 6000,
+      outputToken: { mint: XSTOCK, symbol: "TSLAx", decimals: 8, priceUSD: 250 },
+      transaction: "AQID",
+    });
+    const hit = calls.find((c) => c.url.pathname === "/swap/v2/order")!;
+    expect(hit.url.origin).toBe("https://api.jup.ag");
+    expect(hit.url.searchParams.get("taker")).toBe(WALLET);
+    expect(hit.headers.has("x-api-key")).toBe(false);
+  });
+
+  test("bad amount → 400 before calling Jupiter", async () => {
+    const { call, calls } = await makeApp();
+    const res = await call(order.replace("amount=1000000", "amount=1.5"), { token: TOKEN });
+    expect(res.status).toBe(400);
+    expect(calls.length).toBe(0);
+  });
+
+  test("no route → 404", async () => {
+    const { call } = await makeApp({
+      routes: { "/tokens/v2/search": tokens, "/swap/v2/order": () => Response.json({ outAmount: "0", transaction: null, requestId: "r", error: "No routes found" }) },
+    });
+    const res = await call(order, { token: TOKEN });
+    expect(res.status).toBe(404);
+    expect((await res.json()).error.message).toMatch(/No routes found/);
+  });
+
+  test("execute: hands the signed transaction to Jupiter; a failed swap is an error", async () => {
+    let result: Record<string, unknown> = { status: "Success", signature: "sig1" };
+    const { call } = await makeApp({
+      routes: {
+        "/swap/v2/execute": () => Response.json(result),
+      },
+    });
+    const post = () => call("/api/swap/execute", { method: "POST", token: TOKEN, headers: { "content-type": "application/json" }, body: JSON.stringify({ signedTransaction: "AQID", requestId: "req-1" }) });
+    const ok = await post();
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ signature: "sig1" });
+    result = { status: "Failed", code: -1, error: "Slippage exceeded" };
+    const bad = await post();
+    expect(bad.status).toBe(502);
+    expect((await bad.json()).error.message).toBe("Slippage exceeded");
+  });
+});
+
+describe("cross-chain swaps (LI.FI)", () => {
+  const USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+  const BASE_USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
+  const WALLET = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
+  const EVM = "0x1111111111111111111111111111111111111111";
+  const quote = `/api/bridge/quote?toChain=BAS&fromToken=${USDC}&toToken=${BASE_USDC}&fromAmount=10000000&fromAddress=${WALLET}&toAddress=${EVM}`;
+
+  test("quote: from Solana to the chosen chain, with the transaction to sign", async () => {
+    const { call, calls } = await makeApp({
+      routes: {
+        "/v1/quote": () =>
+          Response.json({
+            id: "q1",
+            tool: "mayan",
+            toolDetails: { name: "Mayan" },
+            action: { fromToken: { address: USDC, symbol: "USDC", decimals: 6, priceUSD: "1" }, toToken: { address: BASE_USDC, symbol: "USDC", decimals: 6, priceUSD: "1" }, slippage: 0.005 },
+            estimate: { fromAmount: "10000000", toAmount: "9950000", toAmountMin: "9900000", executionDuration: 30, feeCosts: [{ amountUSD: "0.03" }], gasCosts: [{ amountUSD: "0.01" }] },
+            transactionRequest: { data: "AQID" },
+          }),
+      },
+    });
+    const res = await call(quote, { token: TOKEN });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ route: "Mayan", toAmount: "9950000", durationSec: 30, feesUSD: 0.03, transaction: "AQID" });
+    const hit = calls.find((c) => c.url.pathname === "/v1/quote")!;
+    expect(hit.url.origin).toBe("https://li.quest");
+    expect(Object.fromEntries(hit.url.searchParams)).toMatchObject({ fromChain: "SOL", toChain: "BAS", toAddress: EVM });
+  });
+
+  test("rejects a Solana address as the destination", async () => {
+    const { call, calls } = await makeApp();
+    const res = await call(quote.replace(`toAddress=${EVM}`, `toAddress=${WALLET}`), { token: TOKEN });
+    expect(res.status).toBe(400);
+    expect(calls.length).toBe(0);
+  });
+
+  test("status: pending until LI.FI has indexed it, then the receiving transaction", async () => {
+    const SIG = "5".repeat(88);
+    let body: Response | null = null;
+    const { call } = await makeApp({ routes: { "/v1/status": () => body ?? Response.json({ message: "Not found" }, { status: 404 }) } });
+    expect(await (await call(`/api/bridge/status?txHash=${SIG}&toChain=BAS`, { token: TOKEN })).json()).toMatchObject({ status: "NOT_FOUND" });
+    body = Response.json({ status: "DONE", receiving: { txLink: "https://basescan.org/tx/0xabc" }, lifiExplorerLink: "https://scan.li.fi/tx/x" });
+    expect(await (await call(`/api/bridge/status?txHash=${SIG}&toChain=BAS`, { token: TOKEN })).json()).toEqual({
+      status: "DONE",
+      message: null,
+      receivingTx: "https://basescan.org/tx/0xabc",
+      explorer: "https://scan.li.fi/tx/x",
     });
   });
 });

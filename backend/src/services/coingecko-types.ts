@@ -1,14 +1,3 @@
-export interface Category {
-  id: string;
-  name: string;
-  market_cap: number | null;
-  market_cap_change_24h: number | null;
-  volume_24h: number | null;
-  top_3_coins: string[];
-  top_3_coins_id?: string[];
-  updated_at: string;
-}
-
 /** [unix seconds, open, high, low, close, volume USD] */
 export type OhlcvRow = [number, number, number, number, number, number];
 
