@@ -3,3 +3,6 @@ node_modules
 .env.*
 !.env.example
 *.log
+
+# FUSE keeps deleted-but-open files under this name until the process closes them
+.fuse_hidden*

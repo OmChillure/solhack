@@ -30,13 +30,17 @@ src/
   index.ts             Bun.serve entry: load env → build deps → createApp
   app.ts               middleware chain + route mounting
   types.ts             AppDeps (injected) + Hono context variables
-  routes/              health, auth, rwa, coins, market, watchlist
+  routes/              health, auth, rwa, coins, watchlist, swap, bridge, funds
   db/                  schema.ts, client.ts, migrate.ts
-                       + queries per table: users.ts, watchlist.ts
+                       + queries per table: users.ts, watchlist.ts, funds.ts
   services/            outside systems
     auth.ts            Privy: verify access token, read profile from identity token
     coingecko.ts       demo/pro client, TTL cache + in-flight de-dupe, error mapping
     coingecko-types.ts CoinGecko response types
+    jupiter.ts         Jupiter Swap API: orders, execute, token facts (swaps inside Solana)
+    lifi.ts            LI.FI: cross-chain quotes and transfer status
+    funds/             the daily copy-fund baskets (see Funds below)
+  jobs/                funds-ingest.ts: run the funds job once by hand
   lib/                 env.ts (zod-validated env), require-auth.ts, rate-limit.ts,
                        error-handler.ts, errors, cache, zod schemas, validator wrapper
 drizzle/               generated SQL migrations (bun run db:generate after schema edits)
@@ -46,23 +50,26 @@ tests/                 app.test.ts + helpers (PGlite, fake auth, fake fetch)
 ## API
 
 Everything under `/api` needs `Authorization: Bearer <privy access token>`, except `/api/public/*`:
-the asset list and its sectors, served without sign-in and rate-limited per client IP.
+the asset list, token prices and funds, served without sign-in and rate-limited per client IP.
 
 | Method & path | What it returns | CoinGecko plan |
 | --- | --- | --- |
 | `GET /health`, `GET /health/ready` | liveness; DB + CoinGecko check | none |
-| `GET /api/public/rwa/markets`, `GET /api/public/coins/markets`, `GET /api/public/market/rwa-categories` | same as the signed-in versions below, no token needed | Demo |
+| `GET /api/public/rwa/markets?asset_type&order&per_page&page&sparkline&price_change_percentage&ids&issuer` | tokenized RWA market table | Demo |
+| `GET /api/public/coins/markets?ids&category&vs_currency&sparkline&price_change_percentage` | token prices | Demo |
+| `GET /api/public/funds`, `GET /api/public/funds/:slug` | Tape's copy funds: baskets, live prices, what changed | Demo |
 | `POST /api/auth/sync` | upserts the user (profile from the `privy-id-token` header), recording their Privy embedded Solana wallet as `walletAddress` | none |
 | `GET /api/auth/me` | current user row + session expiry | none |
-| `GET /api/rwa/markets?asset_type&order&per_page&page&sparkline&price_change_percentage&ids&issuer` | tokenized RWA market table | Demo |
 | `GET /api/rwa/:id` | asset + every tokenized version and its chains | Demo |
-| `GET /api/coins/markets?category=xstocks-ecosystem…` | tokens in a category | Demo |
 | `GET /api/coins/:id`, `/api/coins/:id/chart?days=` | one token, its price history | Demo |
 | `GET /api/coins/:id/ohlcv?tf=5m\|15m\|1h\|4h\|1d` | candles + volume from the token's most liquid DEX pool (the chain with the most recent volume) | Analyst+ |
 | `GET /api/coins/:id/profile` | categories, CoinGecko notices, on-chain risk facts (trust score, holders, top-10 share, mint/freeze authority, honeypot) | Analyst+ |
 | `GET /api/coins/:id/news` | latest news about the token | Analyst+ |
-| `GET /api/market/rwa-categories` | RWA / tokenized sectors only | Demo |
 | `GET/PUT /api/watchlist`, `DELETE /api/watchlist/:kind/:assetId` | starred assets | none |
+| `GET /api/swap/order?inputMint&outputMint&amount&taker` | Jupiter quote + unsigned transaction for a swap inside Solana | none |
+| `POST /api/swap/execute` `{signedTransaction, requestId}` | lands the user-signed swap through Jupiter | none |
+| `GET /api/bridge/quote?toChain&fromToken&toToken&fromAmount&fromAddress&toAddress&slippage` | LI.FI quote + unsigned Solana transaction for a transfer to another chain | none |
+| `GET /api/bridge/status?txHash&toChain` | where a cross-chain transfer is | none |
 
 When the key's plan is too low, the API returns `403 { error: { code: "PLAN_REQUIRED" } }`.
 
@@ -94,3 +101,40 @@ enable embedded wallets for Solana. Server-side rebalancing will use Privy sessi
 
 **CoinGecko.** Put the key in `COINGECKO_API_KEY`. Set `COINGECKO_API_PLAN=pro` for any paid
 key, including the hackathon Analyst key, or `demo` for a free key.
+
+**Jupiter (swaps inside Solana).** Every stock-token buy and sell goes through Jupiter's Swap API
+(Jupiter's router, DFlow and OKX, plus market makers quoting on request through JupiterZ). The
+market makers are what make Ondo and Securitize tokens tradable at fair prices.
+`GET /api/swap/order` returns the quote with an unsigned transaction; the user's Tape wallet signs it
+in the browser and `POST /api/swap/execute` hands it to Jupiter, which adds the market maker's
+signature when there is one and lands it. This server never signs. `JUPITER_API_KEY` is optional
+but recommended: without it Jupiter allows 0.5 requests a second, a free key from
+developers.jup.ag/portal raises that to 1.
+
+**LI.FI (cross-chain, Tools page).** `GET /api/bridge/quote` asks LI.FI to move a token from the
+user's Tape wallet on Solana to Ethereum, Base, Arbitrum, Optimism, Polygon or BNB Chain; the wallet
+signs and sends the Solana transaction, and `GET /api/bridge/status` follows the transfer to the
+other side. `LIFI_API_KEY` is optional (a lower rate limit without it). `LIFI_INTEGRATOR` (default
+`tape`) names the app in LI.FI's dashboard.
+
+**Funds (copy funds).** `src/services/funds/` builds Tape's funds once a day (about 8:15 PM
+New York time, after US issuers publish), served without sign-in at `/api/public/funds`. Most copy
+one real fund (the S&P 500's top 50, ARKK, ARKF, ARKQ, DYNF, XLK, SOXX, MTUM); a fund is listed only
+when at least 70% of its weight trades on Solana, so its returns stay close to the real fund's.
+Two are Tape's own: Smart Money Favorites (ARK, BlackRock and GURU's hedge funds averaged) and
+Smart Money Buys (last week's buys by ARK and BlackRock).
+
+- `sources.ts` downloads each source fund's holdings (ARK, BlackRock iShares, State Street SPDR,
+  Global X) and ARK's trades (arkfunds.io).
+- `market.ts` lists every Solana stock token from xStocks, Backpack Securities, Securitize and Ondo
+  (CoinGecko categories, a handful of requests) and checks a $1,000 USDC buy of a token through
+  Jupiter, valuing what it delivers at CoinGecko's price.
+- `baskets.ts` defines the funds and their rules: a copy keeps the fund's weights over the stocks
+  that can be bought (cheapest issuer's token, at most 2% cost), a cap per stock, no position under
+  0.5%.
+- `job.ts` runs it all and schedules it. Jupiter quotes are only spent on stocks a fund wants,
+  best-ranked first, and cached for days (3 for a token that fills, 7 for one that doesn't). When
+  Jupiter's rate limit stops the checks, the job comes back an hour later to finish. A
+  `JUPITER_API_KEY` doubles the pace. Checks use half of Jupiter's rate limit, so users' swaps keep the other half.
+
+`bun run funds:ingest` runs the job once by hand. `FUNDS_SCHEDULE=off` stops the server running it.
