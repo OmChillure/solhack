@@ -4,6 +4,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { env } from '../env'
 import { useTheme } from '../../lib/theme'
+import { rpc, rpcSubscriptions } from '../lib/solana'
 import { queryClient } from './queryClient'
 
 // Created once at module scope: detects Phantom, Solflare, Backpack… via Wallet Standard.
@@ -30,6 +31,8 @@ export function AppProviders({ privyAppId, children }: { privyAppId: string; chi
         },
         externalWallets: { solana: { connectors: solanaConnectors } },
         embeddedWallets: { solana: { createOnLogin: 'all-users' }, ethereum: { createOnLogin: 'off' } },
+        // Where the Tape wallet sends its transactions (swaps).
+        solana: { rpcs: { 'solana:mainnet': { rpc, rpcSubscriptions, blockExplorerUrl: 'https://solscan.io' } } },
         ...(env.walletConnectProjectId ? { walletConnectCloudProjectId: env.walletConnectProjectId } : {}),
       }}
     >

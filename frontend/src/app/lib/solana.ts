@@ -1,0 +1,78 @@
+import { address, createSolanaRpc, createSolanaRpcSubscriptions, getBase58Decoder, getBase64Decoder, getBase64Encoder } from '@solana/kit'
+import { env } from '../env'
+
+/** Mainnet RPC. The public endpoint is rate-limited; set VITE_SOLANA_RPC_URL (Helius, Triton…) for real use. */
+export const RPC_URL = env.solanaRpcUrl ?? 'https://api.mainnet-beta.solana.com'
+export const rpc = createSolanaRpc(RPC_URL)
+export const rpcSubscriptions = createSolanaRpcSubscriptions(RPC_URL.replace(/^http/, 'ws'))
+
+/** SOL, as Jupiter names it (the wrapped-SOL mint; Jupiter wraps and unwraps native SOL itself). */
+export const SOL_MINT = 'So11111111111111111111111111111111111111112'
+/** LI.FI's address for native SOL, for cross-chain transfers. */
+export const LIFI_SOL = '11111111111111111111111111111111'
+export const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
+export const USDT_MINT = 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB'
+/** Dollar stablecoins: an amount in these reads as dollars. */
+export const STABLE_MINTS = new Set<string>([USDC_MINT, USDT_MINT])
+
+/** What the user can pay with when buying, or receive when selling. */
+export const QUOTE_ASSETS = [
+  { mint: USDC_MINT, symbol: 'USDC', decimals: 6 },
+  { mint: USDT_MINT, symbol: 'USDT', decimals: 6 },
+  { mint: SOL_MINT, symbol: 'SOL', decimals: 9 },
+] as const
+
+/** SOL kept back on "Max" so the wallet can still pay network fees and rent. */
+export const SOL_FEE_RESERVE = 10_000_000n // 0.01 SOL
+
+export interface Balance {
+  /** Smallest units. */
+  amount: bigint
+  decimals: number
+}
+
+interface ParsedTokenAccount {
+  account: { data: { parsed: { info: { tokenAmount: { amount: string; decimals: number } } } } }
+}
+
+/** SOL or any SPL / Token-2022 balance of `owner`. A mint the wallet has never held reads as null. */
+export async function getBalance(owner: string, mint: string): Promise<Balance | null> {
+  if (mint === SOL_MINT || mint === LIFI_SOL) {
+    const { value } = await rpc.getBalance(address(owner)).send()
+    return { amount: value, decimals: 9 }
+  }
+  const { value } = await rpc.getTokenAccountsByOwner(address(owner), { mint: address(mint) }, { encoding: 'jsonParsed' }).send()
+  const accounts = value as unknown as ParsedTokenAccount[]
+  if (!accounts.length) return null
+  const decimals = accounts[0]!.account.data.parsed.info.tokenAmount.decimals
+  const amount = accounts.reduce((s, a) => s + BigInt(a.account.data.parsed.info.tokenAmount.amount), 0n)
+  return { amount, decimals }
+}
+
+/** "1.5" with 6 decimals → 1500000n. Null if it isn't a positive number or has too many decimals. */
+export function toUnits(text: string, decimals: number): bigint | null {
+  const m = /^(\d*)(?:\.(\d*))?$/.exec(text.trim())
+  if (!m || (!m[1] && !m[2])) return null
+  const frac = m[2] ?? ''
+  if (frac.length > decimals) return null
+  const units = BigInt((m[1] || '0') + frac.padEnd(decimals, '0'))
+  return units > 0n ? units : null
+}
+
+/** 1500000n with 6 decimals → "1.5". */
+export function fromUnits(units: bigint | string, decimals: number): string {
+  const v = typeof units === 'bigint' ? units : BigInt(units)
+  const s = v.toString().padStart(decimals + 1, '0')
+  const whole = s.slice(0, s.length - decimals)
+  const frac = s.slice(s.length - decimals).replace(/0+$/, '')
+  return frac ? `${whole}.${frac}` : whole
+}
+
+/** For display: at most 6 significant digits. */
+export const shortUnits = (units: bigint | string, decimals: number) =>
+  Number(fromUnits(units, decimals)).toLocaleString('en-US', { maximumSignificantDigits: 6 })
+
+export const base64ToBytes = (b64: string) => new Uint8Array(getBase64Encoder().encode(b64))
+export const bytesToBase64 = (bytes: Uint8Array) => getBase64Decoder().decode(bytes)
+export const signatureToString = (sig: Uint8Array) => getBase58Decoder().decode(sig)
+export const solscanTx = (sig: string) => `https://solscan.io/tx/${sig}`

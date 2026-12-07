@@ -3,7 +3,8 @@ import { AssetIcon } from '../../components/ui/bits'
 import { ErrorNote } from '../../components/ui/ErrorNote'
 import { useTokenPrices } from '../../hooks/queries'
 import type { RwaDetail } from '../../types'
-import { asset, assetName, assetSub, badge, CARET, cx, field, muted, note, num, select, skelBlock, small, tbl, tblWrap, thNum } from '../../components/ui/styles'
+import { asset, assetName, assetSub, badge, btn, CARET, cx, field, muted, note, num, select, skelBlock, small, tbl, tblWrap, thNum } from '../../components/ui/styles'
+import { SwapDialog, type Side, type SwapTarget } from './SwapDialog'
 
 const CURRENCIES = [
   { code: 'usd', label: 'USD' },
@@ -47,8 +48,9 @@ const qty = (v: number) => v.toLocaleString('en-US', { maximumSignificantDigits:
 export function TradePanel({ detail }: { detail: RwaDetail }) {
   const [amount, setAmount] = useState('1')
   const [currency, setCurrency] = useState('usd')
+  const [swap, setSwap] = useState<{ target: SwapTarget; side: Side } | null>(null)
 
-  const tokens = detail.tokens ?? []
+  const tokens = useMemo(() => detail.tokens ?? [], [detail.tokens])
   const ids = useMemo(() => tokens.map((t) => t.id).slice(0, 100), [tokens])
   const prices = useTokenPrices(ids, currency)
 
@@ -95,7 +97,7 @@ export function TradePanel({ detail }: { detail: RwaDetail }) {
           </span>
         </label>
         <p className={cx(muted, small)}>
-          {rows.length > 0 && `${rows.length} tokenized versions, most traded first.`}
+          {rows.length > 0 && `${rows.length} versions on Solana, most traded first.`}
         </p>
       </div>
 
@@ -104,7 +106,7 @@ export function TradePanel({ detail }: { detail: RwaDetail }) {
       ) : prices.isPending && ids.length ? (
         <div className={skelBlock()} />
       ) : !rows.length ? (
-        <div data-note className={note()}>No tradeable tokenized version of {detail.name} is listed yet.</div>
+        <div data-note className={note()}>No tradeable Solana version of {detail.name} is listed yet.</div>
       ) : (
         <div className={cx(tblWrap, 'border border-hair rounded-[10px]')}>
           <table className={tbl()}>
@@ -114,12 +116,16 @@ export function TradePanel({ detail }: { detail: RwaDetail }) {
                 <th className={thNum}>{validPay ? `${qty(pay)} ${cur}` : `1 ${cur}`} =</th>
                 <th className={thNum}>Price</th>
                 <th className={thNum}>Volume 24h</th>
+                <th className={thNum}>Trade</th>
               </tr>
             </thead>
             <tbody>
               {rows.map(({ token, market, best }) => {
                 const price = market!.current_price!
                 const sym = token.symbol.toUpperCase()
+                const mint = token.platforms?.solana
+                const open = (side: Side) =>
+                  mint && setSwap({ side, target: { mint, coinId: token.id, symbol: sym, issuer: token.issuer_details?.name ?? token.name, image: market!.image } })
 
                 return (
                   <tr key={token.id} className={best ? 'bg-[rgba(201,162,39,0.06)]' : undefined}>
@@ -140,6 +146,18 @@ export function TradePanel({ detail }: { detail: RwaDetail }) {
                     </td>
                     <td className={num}>{money(price, currency)}</td>
                     <td className={cx(num, muted)}>{money(market!.total_volume, currency)}</td>
+                    <td className={num}>
+                      {mint && (
+                        <span className="inline-flex gap-[6px]">
+                          <button type="button" className={btn('solid', 'sm')} onClick={() => open('buy')} aria-label={`Buy ${sym}`}>
+                            Buy
+                          </button>
+                          <button type="button" className={btn('ghost', 'sm')} onClick={() => open('sell')} aria-label={`Sell ${sym}`}>
+                            Sell
+                          </button>
+                        </span>
+                      )}
+                    </td>
                   </tr>
                 )
               })}
@@ -147,6 +165,8 @@ export function TradePanel({ detail }: { detail: RwaDetail }) {
           </table>
         </div>
       )}
+
+      {swap && <SwapDialog key={`${swap.target.mint}-${swap.side}`} target={swap.target} initialSide={swap.side} onClose={() => setSwap(null)} />}
     </section>
   )
 }

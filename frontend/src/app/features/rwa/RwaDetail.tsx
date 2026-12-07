@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { CandleChart } from '../../components/charts/CandleChart'
 import { AssetIcon, Segmented, StatTile } from '../../components/ui/bits'
 import { Change } from '../../components/ui/Change'
@@ -7,7 +7,7 @@ import { BackButton } from '../../components/ui/BackButton'
 import { StarButton } from '../../components/ui/StarButton'
 import { useCoinOhlcv, useRwaDetail, useTokenPrices, type Timeframe } from '../../hooks/queries'
 import { TYPE_LABEL } from '../../lib/constants'
-import { chainLabel, usdCompact, usdPrice } from '../../lib/format'
+import { usdCompact, usdPrice } from '../../lib/format'
 import type { RwaDetail as RwaDetailT } from '../../types'
 import { TokenInsights } from './TokenInsights'
 import { TradePanel } from './TradePanel'
@@ -35,8 +35,13 @@ type Mode = 'trade' | 'data' | 'charts'
 export function RwaDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const [mode, setMode] = useState<Mode>('trade')
   const detail = useRwaDetail(id)
+  // Only Solana versions (xStocks and the like) are shown anywhere on this page.
+  const solanaOnly = useMemo(
+    () => detail.data && { ...detail.data, tokens: (detail.data.tokens ?? []).filter((t) => t.platforms?.solana) },
+    [detail.data],
+  )
 
-  if (detail.isError || detail.isPending)
+  if (detail.isError || detail.isPending || !solanaOnly)
     return (
       <article className={detailPage}>
         <header className={detailHead}>
@@ -50,9 +55,8 @@ export function RwaDetail({ id, onBack }: { id: string; onBack: () => void }) {
       </article>
     )
 
-  const d = detail.data
+  const d: RwaDetailT = solanaOnly
   const m = d.tokenized_market_data
-  const onSolana = (d.tokens ?? []).filter((t) => t.platforms?.solana).length
 
   return (
     <article className={detailPage}>
@@ -92,7 +96,7 @@ export function RwaDetail({ id, onBack }: { id: string; onBack: () => void }) {
           <StatTile label="Tokenized market cap" value={usdCompact(m?.market_cap)} sub={<Change value={m?.market_cap_change_percentage_24h} />} />
           <StatTile label="Volume 24h" value={usdCompact(m?.total_volume)} />
           <StatTile label="24h range" value={`${usdPrice(m?.low_24h)} – ${usdPrice(m?.high_24h)}`} />
-          <StatTile label="Tokenized versions" value={String(d.tokens?.length ?? 0)} sub={`${onSolana} on Solana`} />
+          <StatTile label="Versions on Solana" value={String(d.tokens?.length ?? 0)} />
         </div>
       )}
 
@@ -100,8 +104,6 @@ export function RwaDetail({ id, onBack }: { id: string; onBack: () => void }) {
     </article>
   )
 }
-
-const CHART_CHAINS = ['solana', 'ethereum', 'base', 'binance-smart-chain', 'arbitrum-one']
 
 const TIMEFRAMES: { value: Timeframe; label: string }[] = [
   { value: '5m', label: '5m' },
@@ -115,7 +117,7 @@ const TIMEFRAMES: { value: Timeframe; label: string }[] = [
 function TokenTabs({ detail, mode }: { detail: RwaDetailT; mode: Exclude<Mode, 'trade'> }) {
   const [picked, setPicked] = useState<string | null>(null)
 
-  const tokens = (detail.tokens ?? []).filter((t) => CHART_CHAINS.some((c) => t.platforms?.[c]))
+  const tokens = detail.tokens ?? []
   const prices = useTokenPrices(
     tokens.map((t) => t.id),
     'usd',
@@ -125,7 +127,7 @@ function TokenTabs({ detail, mode }: { detail: RwaDetailT; mode: Exclude<Mode, '
   const ranked = [...tokens].sort((a, b) => (volume.get(b.id) ?? 0) - (volume.get(a.id) ?? 0))
   const tokenId = picked ?? (prices.isPending ? null : (ranked[0]?.id ?? null))
 
-  if (!tokens.length) return <div data-note className={note()}>No on-chain version of {detail.name} yet.</div>
+  if (!tokens.length) return <div data-note className={note()}>No Solana version of {detail.name} yet.</div>
 
   const picker = (
     <select className={cx(select, 'w-auto max-w-[320px]')} style={CARET} value={tokenId ?? ''} onChange={(e) => setPicked(e.target.value)} aria-label="Tokenized version">
@@ -168,7 +170,7 @@ function ChartView({ tokenId, picker }: { tokenId: string; picker: ReactNode }) 
         <>
           <CandleChart candles={ohlcv.data.candles} />
           <p className={cx(muted, small)}>
-            On-chain trades on {chainLabel(PLATFORM_OF[ohlcv.data.network] ?? ohlcv.data.network)}, USD. Data by GeckoTerminal.
+            On-chain trades on Solana, USD. Data by GeckoTerminal.
           </p>
         </>
       ) : (
@@ -177,5 +179,3 @@ function ChartView({ tokenId, picker }: { tokenId: string; picker: ReactNode }) 
     </section>
   )
 }
-
-const PLATFORM_OF: Record<string, string> = { solana: 'solana', eth: 'ethereum', base: 'base', bsc: 'binance-smart-chain', arbitrum: 'arbitrum-one' }

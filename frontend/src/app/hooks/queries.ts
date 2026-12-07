@@ -2,10 +2,10 @@ import { usePrivy } from '@privy-io/react-auth'
 import { useEffect } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, qs } from '../lib/api'
+import { getBalance } from '../lib/solana'
 import type {
   AppUser,
   AssetType,
-  Category,
   ChartResponse,
   CoinDetail,
   CoinMarket,
@@ -79,15 +79,6 @@ export const useRwaDetail = (id: string | null) =>
 
 /* ── coins / categories ──────────────────────────────────── */
 
-export const useCategoryMarkets = (category: string) =>
-  useQuery({
-    queryKey: ['coins', 'markets', category],
-    queryFn: () =>
-      api<CoinMarket[]>(
-        `/api/coins/markets${qs({ category, per_page: 250, sparkline: true, price_change_percentage: '24h,7d' })}`,
-      ),
-  })
-
 export const useCoinsByIds = (ids: string[]) =>
   useQuery({
     queryKey: ['coins', 'byIds', ids],
@@ -102,7 +93,7 @@ export const useTokenPrices = (ids: string[], currency: string) =>
     queryKey: ['coins', 'prices', ids, currency],
     enabled: ids.length > 0,
     staleTime: 60_000,
-    queryFn: () => api<CoinMarket[]>(`/api/coins/markets${qs({ ids: ids.join(','), vs_currency: currency, per_page: 250 })}`),
+    queryFn: () => api<CoinMarket[]>(`/api/public/coins/markets${qs({ ids: ids.join(','), vs_currency: currency, per_page: 250 })}`, { anon: true }),
   })
 
 export const useCoinDetail = (id: string | null) =>
@@ -142,13 +133,6 @@ export const useCoinNews = (id: string | null) =>
   })
 
 /** Public: no sign-in. */
-export const useRwaCategories = () =>
-  useQuery({
-    queryKey: ['market', 'rwa-categories'],
-    staleTime: 5 * 60_000,
-    queryFn: () => api<Category[]>('/api/public/market/rwa-categories', { anon: true }),
-  })
-
 /* ── watchlist ───────────────────────────────────────────── */
 
 /** Signed out, the watchlist lives in this browser; connecting a wallet moves it to the account. */
@@ -229,3 +213,131 @@ export function useMergeLocalWatchlist(authenticated: boolean) {
     }
   }, [authenticated, qc])
 }
+
+/* ── swaps on Solana (Jupiter) ──────────────────────────── */
+
+export interface SwapToken {
+  mint: string
+  symbol: string
+  decimals: number
+  priceUSD: number | null
+  icon: string | null
+}
+
+export interface SwapOrder {
+  requestId: string
+  /** "Market maker" for a JupiterZ fill (price guaranteed), otherwise the on-chain route. */
+  route: string
+  inputToken: SwapToken
+  outputToken: SwapToken
+  inAmount: string
+  outAmount: string
+  /** Least the wallet receives. */
+  minOutAmount: string
+  inUsd: number | null
+  outUsd: number | null
+  feeBps: number
+  /** Jupiter pays the network fee. */
+  gasless: boolean
+  networkFeeLamports: number
+  /** Unsigned Solana transaction, base64. */
+  transaction: string
+}
+
+export interface SwapOrderParams {
+  inputMint: string
+  outputMint: string
+  /** Smallest units of the input token. */
+  amount: string
+  taker: string
+}
+
+/** Refreshed every 15s: market-maker prices and the transaction's blockhash only hold briefly. */
+export const useSwapOrder = (p: SwapOrderParams | null, paused: boolean) =>
+  useQuery({
+    queryKey: ['swap', 'order', p],
+    enabled: !!p,
+    staleTime: 10_000,
+    refetchInterval: paused ? false : 15_000,
+    retry: false,
+    queryFn: () => api<SwapOrder>(`/api/swap/order${qs({ ...p! })}`),
+  })
+
+/** Hands the wallet-signed order transaction to Jupiter, which lands it. */
+export const executeSwap = (signedTransaction: string, requestId: string) =>
+  api<{ signature: string }>('/api/swap/execute', { method: 'POST', json: { signedTransaction, requestId } })
+
+/* ── cross-chain (LI.FI) ─────────────────────────────────── */
+
+export type BridgeChain = 'ETH' | 'BAS' | 'ARB' | 'OPT' | 'POL' | 'BSC'
+
+export interface BridgeToken {
+  address: string
+  symbol: string
+  decimals: number
+  priceUSD: number | null
+  logo: string | null
+}
+
+export interface BridgeQuote {
+  id: string
+  route: string
+  routeLogo: string | null
+  fromToken: BridgeToken
+  toToken: BridgeToken
+  fromAmount: string
+  toAmount: string
+  toAmountMin: string
+  fromAmountUSD: number | null
+  toAmountUSD: number | null
+  feesUSD: number
+  gasUSD: number
+  durationSec: number | null
+  /** Unsigned Solana transaction, base64. */
+  transaction: string
+}
+
+export interface BridgeQuoteParams {
+  toChain: BridgeChain
+  fromToken: string
+  toToken: string
+  fromAmount: string
+  fromAddress: string
+  toAddress: string
+  slippage: number
+}
+
+export const useBridgeQuote = (p: BridgeQuoteParams | null, paused: boolean) =>
+  useQuery({
+    queryKey: ['bridge', 'quote', p],
+    enabled: !!p,
+    staleTime: 15_000,
+    refetchInterval: paused ? false : 25_000,
+    retry: false,
+    queryFn: () => api<BridgeQuote>(`/api/bridge/quote${qs({ ...p! })}`),
+  })
+
+export interface BridgeStatus {
+  status: 'NOT_FOUND' | 'INVALID' | 'PENDING' | 'DONE' | 'FAILED'
+  message: string | null
+  receivingTx: string | null
+  explorer: string
+}
+
+/** Polls until the transfer lands on the other chain (or fails). */
+export const useBridgeStatus = (txHash: string | null, toChain: BridgeChain) =>
+  useQuery({
+    queryKey: ['bridge', 'status', txHash, toChain],
+    enabled: !!txHash,
+    refetchInterval: (q) => (q.state.data?.status === 'DONE' || q.state.data?.status === 'FAILED' ? false : 8_000),
+    queryFn: () => api<BridgeStatus>(`/api/bridge/status${qs({ txHash: txHash!, toChain })}`),
+  })
+
+/** Balance of one token (or SOL) in a wallet, read straight from Solana. */
+export const useWalletBalance = (owner: string | null, mint: string) =>
+  useQuery({
+    queryKey: ['wallet', 'balance', owner, mint],
+    enabled: !!owner,
+    staleTime: 15_000,
+    queryFn: () => getBalance(owner!, mint),
+  })
