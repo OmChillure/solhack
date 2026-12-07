@@ -54,7 +54,7 @@ export interface IngestReport {
   /** Jupiter's rate limit stopped the checks: some stocks are still unchecked. */
   pending: boolean;
   baskets: Record<string, string>;
-  /** Stocks whose 1/3/6-month price history was refreshed. */
+  /** Stocks whose 1/3/6/12-month price history was refreshed. */
   returns: number | string;
 }
 
@@ -200,7 +200,7 @@ export async function runFundsIngest(deps: IngestDeps): Promise<IngestReport> {
     }
     report.pending ||= checker.exhausted;
 
-    /* 5 ── 1, 3 and 6-month returns of every stock a basket holds (one CoinGecko chart each) */
+    /* 5 ── 1, 3, 6 and 12-month returns of every stock a basket holds (one CoinGecko chart each) */
     try {
       const known = await repo.returns();
       for (const key of held) {

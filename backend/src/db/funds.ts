@@ -134,7 +134,7 @@ export const fundsRepo = (db: Database) => ({
 
   /* ── price history ── */
 
-  /** 1, 3 and 6-month price changes, by ticker key. */
+  /** 1, 3, 6 and 12-month price changes, by ticker key. */
   async returns(): Promise<Map<string, ReturnsRow>> {
     const rows = await db.select().from(fundReturns);
     return new Map(rows.map((r) => [r.key, r]));

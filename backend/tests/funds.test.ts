@@ -196,16 +196,16 @@ const COINGECKO: Record<string, Route> = {
 };
 
 /**
- * Daily price history: $55 six months ago, $88 three months ago, $100 a month ago, $110 now (so
- * +100%, +25%, +10%). xStocks tokens go back 200 days; the other issuers' only 60.
+ * Daily price history: $44 a year ago, $55 six months ago, $88 three months ago, $100 a month ago,
+ * $110 now (so +150%, +100%, +25%, +10%). xStocks tokens go back 400 days; the other issuers' only 60.
  */
 const DAY_MS = 86_400_000;
-const priceDaysAgo = (d: number) => (d > 180 ? 55 : d > 90 ? 88 : d > 30 ? 100 : 110);
+const priceDaysAgo = (d: number) => (d > 365 ? 44 : d > 180 ? 55 : d > 90 ? 88 : d > 30 ? 100 : 110);
 const CHARTS: Record<string, Route> = Object.fromEntries(
   TOKENS.map((k) => [
     `/coins/${k.id}/market_chart`,
     () => {
-      const days = k.cat === XS ? 200 : 60;
+      const days = k.cat === XS ? 400 : 60;
       const now = Date.now();
       return Response.json({ prices: Array.from({ length: days + 1 }, (_, i) => [now - (days - i) * DAY_MS, priceDaysAgo(days - i)]) });
     },
@@ -363,6 +363,7 @@ describe("funds: tokens and buy checks", () => {
     expect(changeOver(s, 180)).toBeCloseTo(100);
     expect(changeOver(s, 30)).toBeCloseTo(0);
     expect(changeOver(series(60, () => 100), 90)).toBeNull(); // the token is only 60 days old
+    expect(changeOver(s, 365)).toBeNull(); // 200 days of history, no 1-year figure
     expect(changeOver([], 30)).toBeNull();
   });
 
@@ -549,12 +550,13 @@ describe("funds: daily job + public API", () => {
     // Returns over the holdings that have a change for the period (TSLA has no 30-day one).
     expect(bySlug["ark-innovation"]).toMatchObject({ listed: true, kind: "copy", holdingsCount: 12, cost1k: 0, asOf: "2026-12-04", books: ["ARKK"] });
     expect(bySlug["ark-innovation"].change24h).toBeCloseTo(2);
-    // 1/3/6 months from the oldest token's history. SHOP (Securitize only, 60 days of history) has
-    // no 3 or 6-month figure; the rest of the basket (over 80% of it) still does. HOOD's history
+    // 1/3/6/12 months from the oldest token's history. SHOP (Securitize only, 60 days of history) has
+    // no 3, 6 or 12-month figure; the rest of the basket (over 80% of it) still does. HOOD's history
     // comes from its xStocks token, though the basket holds Backpack's.
     expect(bySlug["ark-innovation"].change30d).toBeCloseTo(10);
     expect(bySlug["ark-innovation"].change90d).toBeCloseTo(25);
     expect(bySlug["ark-innovation"].change180d).toBeCloseTo(100);
+    expect(bySlug["ark-innovation"].change365d).toBeCloseTo(150);
     expect(report.returns).toBe(12); // every stock held by any basket (the other baskets hold ARKK's names)
     expect(bySlug["ark-innovation"].coverage).toBeCloseTo(65 / 70);
     expect(bySlug["ark-innovation"].copied).toBeCloseTo(57 / 70);
@@ -575,10 +577,11 @@ describe("funds: daily job + public API", () => {
     expect(detail.holdings[0]).toMatchObject({ ticker: "TSLA", issuer: "xstocks", price: 100, change24h: 2 });
     expect(detail.holdings[0].change30d).toBeCloseTo(10);
     expect(detail.holdings[0].change180d).toBeCloseTo(100);
-    expect(detail.holdings.find((h: { ticker: string }) => h.ticker === "SHOP")).toMatchObject({ change90d: null, change180d: null });
+    expect(detail.holdings.find((h: { ticker: string }) => h.ticker === "SHOP")).toMatchObject({ change90d: null, change180d: null, change365d: null });
     const hood = detail.holdings.find((h: { ticker: string }) => h.ticker === "HOOD");
     expect(hood.issuer).toBe("backpack");
     expect(hood.change180d).toBeCloseTo(100);
+    expect(hood.change365d).toBeCloseTo(150);
     expect(detail.holdings.find((h: { ticker: string }) => h.ticker === "HOOD")).toMatchObject({ issuer: "backpack", mint: mintOf("HOOD", BP) });
     expect(detail.holdings.map((h: { ticker: string }) => h.ticker)).not.toContain("ROKU");
     expect(detail.notes.join(" ")).toContain("70%");

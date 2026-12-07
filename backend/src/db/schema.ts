@@ -120,7 +120,7 @@ export const fundBaskets = pgTable(
 ).enableRLS();
 
 /**
- * A stock's price change over 1, 3 and 6 months, from the daily price history of the oldest of its
+ * A stock's price change over 1, 3, 6 and 12 months, from the daily price history of the oldest of its
  * Solana tokens (every issuer's token tracks the same share). Null where the history is too short.
  */
 export const fundReturns = pgTable("fund_returns", {
@@ -130,6 +130,7 @@ export const fundReturns = pgTable("fund_returns", {
   change30d: doublePrecision("change_30d"),
   change90d: doublePrecision("change_90d"),
   change180d: doublePrecision("change_180d"),
+  change365d: doublePrecision("change_365d"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }).enableRLS();
 

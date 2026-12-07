@@ -19,9 +19,9 @@ const sources = (def: FundDef) =>
   });
 
 type Returns = Map<string, ReturnsRow>;
-type Period = "change30d" | "change90d" | "change180d";
+type Period = "change30d" | "change90d" | "change180d" | "change365d";
 
-/** A 1/3/6-month figure needs price history for at least this share of the basket's weight. */
+/** A 1/3/6/12-month figure needs price history for at least this share of the basket's weight. */
 const MIN_HISTORY_WEIGHT = 0.8;
 
 /**
@@ -59,10 +59,11 @@ function card(def: FundDef, row: BasketRow, prices: Prices, returns: Returns) {
     reason: row.reason,
     holdingsCount: row.holdings.length,
     change24h: weighted(row.holdings, (h) => prices.get(h.coinId)?.change24h),
-    /** 1, 3 and 6 months, from the stocks' price history (refreshed daily). */
+    /** 1, 3, 6 and 12 months, from the stocks' price history (refreshed daily). */
     change30d: periodChange(row.holdings, returns, "change30d"),
     change90d: periodChange(row.holdings, returns, "change90d"),
     change180d: periodChange(row.holdings, returns, "change180d"),
+    change365d: periodChange(row.holdings, returns, "change365d"),
     /** Weighted cost of a $1,000 Jupiter buy of each token (the cost of copying, roughly). */
     cost1k: weighted(row.holdings, (h) => h.cost1k),
     /** Share of the source fund's weight that trades on Solana (null for the buys fund). */
@@ -150,6 +151,7 @@ export const fundsRoutes = ({ db, coingecko, config }: AppDeps) => {
             change30d: r?.change30d ?? null,
             change90d: r?.change90d ?? null,
             change180d: r?.change180d ?? null,
+            change365d: r?.change365d ?? null,
           };
         }),
         moves: row.moves,

@@ -135,6 +135,7 @@ export interface PeriodReturns {
   change30d: number | null;
   change90d: number | null;
   change180d: number | null;
+  change365d: number | null;
 }
 
 const DAY_MS = 86_400_000;
@@ -156,9 +157,9 @@ export function changeOver(prices: [number, number][], days: number): number | n
 const HISTORY_ORDER: IssuerId[] = ["xstocks", "ondo", "backpack", "securitize"];
 
 /**
- * A stock's 1, 3 and 6-month price change. Every issuer's token tracks the same share, so the
+ * A stock's 1, 3, 6 and 12-month price change. Every issuer's token tracks the same share, so the
  * history comes from the one trading longest: tokens are tried oldest issuer first until one covers
- * six months. Null when no token has the history.
+ * a year. Null when no token has the history.
  */
 export async function stockReturns(cg: CoinGeckoClient, tokens: StockToken[]): Promise<PeriodReturns | null> {
   const ordered = [...tokens].sort((a, b) => HISTORY_ORDER.indexOf(a.issuer) - HISTORY_ORDER.indexOf(b.issuer));
@@ -166,14 +167,20 @@ export async function stockReturns(cg: CoinGeckoClient, tokens: StockToken[]): P
   for (const t of ordered) {
     let prices: [number, number][];
     try {
-      prices = (await cg.get<{ prices: [number, number][] }>(`/coins/${t.coinId}/market_chart`, { vs_currency: "usd", days: 200, interval: "daily" }, TTL.slow)).prices ?? [];
+      prices = (await cg.get<{ prices: [number, number][] }>(`/coins/${t.coinId}/market_chart`, { vs_currency: "usd", days: 400, interval: "daily" }, TTL.slow)).prices ?? [];
     } catch (err) {
       if (err instanceof HttpError && err.status === 404) continue;
       throw err;
     }
-    const r = { coinId: t.coinId, change30d: changeOver(prices, 30), change90d: changeOver(prices, 90), change180d: changeOver(prices, 180) };
-    if (r.change180d !== null) return r;
-    const known = (x: PeriodReturns | null) => (x ? [x.change30d, x.change90d, x.change180d].filter((v) => v !== null).length : -1);
+    const r: PeriodReturns = {
+      coinId: t.coinId,
+      change30d: changeOver(prices, 30),
+      change90d: changeOver(prices, 90),
+      change180d: changeOver(prices, 180),
+      change365d: changeOver(prices, 365),
+    };
+    if (r.change365d !== null) return r;
+    const known = (x: PeriodReturns | null) => (x ? [x.change30d, x.change90d, x.change180d, x.change365d].filter((v) => v !== null).length : -1);
     if (known(r) > known(best)) best = r;
   }
   return best;

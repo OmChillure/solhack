@@ -71,6 +71,13 @@
       "when": 1796646660031,
       "tag": "0009_fund_returns",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796659495476,
+      "tag": "0010_fund_returns_1y",
+      "breakpoints": true
     }
   ]
 }
