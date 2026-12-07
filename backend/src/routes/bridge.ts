@@ -1,0 +1,77 @@
+import { Hono } from "hono";
+import { z } from "zod";
+import { HttpError } from "../lib/errors";
+import { validate } from "../lib/validate";
+import type { AppDeps, AppEnv } from "../types";
+
+/** Chains a Tape wallet can send to, by LI.FI chain key. The Tape wallet is a Solana wallet, so Solana is always the source. */
+export const BRIDGE_CHAINS = ["ETH", "BAS", "ARB", "OPT", "POL", "BSC"] as const;
+
+const solAddress = z.string().regex(/^[1-9A-HJ-NP-Za-km-z]{32,44}$/, "must be a Solana address");
+const evmAddress = z.string().regex(/^0x[0-9a-fA-F]{40}$/, "must be an EVM address (0x…)");
+
+const sumUsd = (costs: { amountUSD?: string }[] = []) => costs.reduce((s, c) => s + (Number(c.amountUSD) || 0), 0);
+
+/** Cross-chain swaps through LI.FI, from the user's Tape wallet on Solana to another chain. */
+export const bridgeRoutes = ({ lifi }: AppDeps) =>
+  new Hono<AppEnv>()
+    .get(
+      "/quote",
+      validate(
+        "query",
+        z.object({
+          toChain: z.enum(BRIDGE_CHAINS),
+          fromToken: solAddress,
+          toToken: evmAddress,
+          fromAmount: z.string().regex(/^[1-9]\d{0,30}$/, "must be a whole number of base units"),
+          fromAddress: solAddress,
+          toAddress: evmAddress,
+          slippage: z.coerce.number().min(0.0001).max(0.5).default(0.005),
+        }),
+      ),
+      async (c) => {
+        const q = c.req.valid("query");
+        const quote = await lifi.quote({ ...q, fromChain: "SOL" });
+        const tx = quote.transactionRequest?.data;
+        if (!tx) throw new HttpError(502, "UPSTREAM_ERROR", "LI.FI returned a quote without a transaction");
+
+        const token = (t: (typeof quote.action)["fromToken"]) => ({
+          address: t.address,
+          symbol: t.symbol,
+          decimals: t.decimals,
+          priceUSD: t.priceUSD ? Number(t.priceUSD) : null,
+          logo: t.logoURI ?? null,
+        });
+
+        return c.json({
+          id: quote.id,
+          route: quote.toolDetails?.name ?? quote.tool,
+          routeLogo: quote.toolDetails?.logoURI ?? null,
+          fromToken: token(quote.action.fromToken),
+          toToken: token(quote.action.toToken),
+          fromAmount: quote.estimate.fromAmount,
+          toAmount: quote.estimate.toAmount,
+          toAmountMin: quote.estimate.toAmountMin,
+          fromAmountUSD: quote.estimate.fromAmountUSD ? Number(quote.estimate.fromAmountUSD) : null,
+          toAmountUSD: quote.estimate.toAmountUSD ? Number(quote.estimate.toAmountUSD) : null,
+          feesUSD: sumUsd(quote.estimate.feeCosts),
+          gasUSD: sumUsd(quote.estimate.gasCosts),
+          durationSec: quote.estimate.executionDuration ?? null,
+          transaction: tx,
+        });
+      },
+    )
+    .get(
+      "/status",
+      validate("query", z.object({ txHash: z.string().regex(/^[1-9A-HJ-NP-Za-km-z]{64,90}$/, "must be a Solana signature"), toChain: z.enum(BRIDGE_CHAINS) })),
+      async (c) => {
+        const { txHash, toChain } = c.req.valid("query");
+        const s = await lifi.status({ txHash, fromChain: "SOL", toChain });
+        return c.json({
+          status: s.status,
+          message: s.substatusMessage ?? null,
+          receivingTx: s.receiving?.txLink ?? null,
+          explorer: s.lifiExplorerLink ?? `https://scan.li.fi/tx/${txHash}`,
+        });
+      },
+    );

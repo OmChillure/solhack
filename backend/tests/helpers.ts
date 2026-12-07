@@ -6,6 +6,8 @@ import type { Database } from "../src/db/client";
 import * as schema from "../src/db/schema";
 import type { AuthService, PrivyProfile } from "../src/services/auth";
 import { CoinGeckoClient } from "../src/services/coingecko";
+import { JupiterClient } from "../src/services/jupiter";
+import { LifiClient } from "../src/services/lifi";
 
 /** Real Postgres (WASM) with the real migrations applied. */
 export async function testDb() {
@@ -61,6 +63,8 @@ export async function makeApp(opts: { routes?: Record<string, Route>; profiles?:
     db,
     auth: fakeAuth(opts.profiles),
     coingecko,
+    jupiter: new JupiterClient({ fetch: fetcher.impl }),
+    lifi: new LifiClient({ integrator: "tape-test", fetch: fetcher.impl }),
   });
   const call = (path: string, init: RequestInit & { token?: string } = {}) => {
     const headers = new Headers(init.headers);

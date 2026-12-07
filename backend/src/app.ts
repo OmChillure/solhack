@@ -8,10 +8,12 @@ import { requireAuth } from "./lib/require-auth";
 import { notFound, onError } from "./lib/error-handler";
 import { rateLimit } from "./lib/rate-limit";
 import { authRoutes } from "./routes/auth";
+import { bridgeRoutes } from "./routes/bridge";
 import { coinMarketRoutes, coinRoutes } from "./routes/coins";
+import { fundsRoutes } from "./routes/funds";
 import { healthRoutes } from "./routes/health";
-import { marketRoutes } from "./routes/market";
 import { rwaMarketRoutes, rwaRoutes } from "./routes/rwa";
+import { swapRoutes } from "./routes/swap";
 import { watchlistRoutes } from "./routes/watchlist";
 import type { AppDeps, AppEnv } from "./types";
 
@@ -43,30 +45,31 @@ export function createApp(deps: AppDeps) {
     c.header("X-Data-Source", "CoinGecko API");
   });
 
-  /** No sign-in: the asset list, token prices and the sector overview, rate-limited per client IP. */
+  /** No sign-in: the asset list and token prices, rate-limited per client IP. */
   const publicApi = new Hono<AppEnv>()
     .use("*", rateLimit({ limit: deps.config.RATE_LIMIT_PER_MINUTE }))
     .use("*", attribution)
     .route("/rwa", rwaMarketRoutes(deps))
-    .route("/coins", coinMarketRoutes(deps))
-    .route("/market", marketRoutes(deps));
+    .route("/coins", coinMarketRoutes(deps));
 
   /** Everything else needs a Privy access token. */
   const api = new Hono<AppEnv>()
     .use("*", requireAuth(deps.auth, { debug: deps.config.NODE_ENV !== "production", appId: deps.config.PRIVY_APP_ID }))
     .use("*", rateLimit({ limit: deps.config.RATE_LIMIT_PER_MINUTE }))
-    .use("*", attribution)
+    .use("/rwa/*", attribution)
+    .use("/coins/*", attribution)
     .route("/auth", authRoutes(deps))
     .route("/rwa", rwaRoutes(deps))
     .route("/coins", coinRoutes(deps))
-    .route("/market", marketRoutes(deps))
-    .route("/watchlist", watchlistRoutes(deps));
+    .route("/watchlist", watchlistRoutes(deps))
+    .route("/swap", swapRoutes(deps))
+    .route("/bridge", bridgeRoutes(deps));
 
-  // Registered first so /api/public/* never reaches requireAuth.
+  // Registered first so /api/public/* never reaches requireAuth. Funds come before the rest of
+  // the public API because their data isn't CoinGecko's.
+  app.route("/api/public/funds", fundsRoutes(deps));
   app.route("/api/public", publicApi);
   app.route("/api", api);
 
   return app;
 }
-
-export type App = ReturnType<typeof createApp>;

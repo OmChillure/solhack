@@ -2,6 +2,8 @@ import type { Env } from "./lib/env";
 import type { Database } from "./db/client";
 import type { AuthClaims, AuthService } from "./services/auth";
 import type { CoinGeckoClient } from "./services/coingecko";
+import type { JupiterClient } from "./services/jupiter";
+import type { LifiClient } from "./services/lifi";
 
 /** Injected so tests can swap in fakes. */
 export interface AppDeps {
@@ -9,6 +11,10 @@ export interface AppDeps {
   db: Database;
   auth: AuthService;
   coingecko: CoinGeckoClient;
+  /** Swaps inside Solana: stock tokens, funds. */
+  jupiter: JupiterClient;
+  /** Cross-chain swaps only (the Tools page). */
+  lifi: LifiClient;
 }
 
 export interface AppEnv {
