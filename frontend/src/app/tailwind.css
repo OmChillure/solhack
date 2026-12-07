@@ -94,6 +94,16 @@
   --tape-ink: #f6f4f0;
   --sans: 'Inter Tight', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
   --mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
+  /* Fund allocation bars: categorical slots in fixed order, checked for colour-blind separation
+     against this surface. Anything past slot 7 folds into --alloc-rest. */
+  --alloc-1: #338ced;
+  --alloc-2: #e76624;
+  --alloc-3: #00a888;
+  --alloc-4: #d28e05;
+  --alloc-5: #e24d8b;
+  --alloc-6: #0aac23;
+  --alloc-7: #9887ef;
+  --alloc-rest: #3a3a44;
 }
 :root[data-theme='light'] {
   color-scheme: light;
@@ -123,6 +133,14 @@
   --eth-text: #4a5275;
   --danger-text: #c02a2b;
   --tape-ink: #0a0a0b;
+  --alloc-1: #257de0;
+  --alloc-2: #f47230;
+  --alloc-3: #00b894;
+  --alloc-4: #f2a600;
+  --alloc-5: #ee7fac;
+  --alloc-6: #008a17;
+  --alloc-7: #6a4ce2;
+  --alloc-rest: #c9c9d1;
 }
 
 /* The wordmark's font. The file goes in public/fonts/ (PeaceSans.woff2, .otf or .ttf);
