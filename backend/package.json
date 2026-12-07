@@ -10,7 +10,8 @@
     "test": "bun test",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "bun src/db/migrate.ts",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "funds:ingest": "bun src/jobs/funds-ingest.ts"
   },
   "dependencies": {
     "@hono/zod-validator": "^0.9.1",

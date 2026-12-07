@@ -1,5 +1,8 @@
 import { sql } from "drizzle-orm";
-import { index, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, date, doublePrecision, index, integer, jsonb, pgEnum, pgTable, primaryKey, serial, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import type { BasketHolding, FundMove, RebalanceMove } from "../services/funds/baskets";
+import type { IssuerId } from "../services/funds/market";
+import type { Holding } from "../services/funds/sources";
 
 /**
  * RLS is enabled on every table with *no* policies: Supabase's public Data API
@@ -39,6 +42,105 @@ export const watchlist = pgTable(
   (t) => [uniqueIndex("watchlist_user_asset_key").on(t.userId, t.kind, t.assetId)],
 ).enableRLS();
 
+/* ── Funds: what big funds hold, the Solana stock tokens we can buy, and our baskets ── */
+
+/** One day of a source fund's holdings (ARKK, MTUM, XLK…), as the issuer published it. */
+export const fundSnapshots = pgTable(
+  "fund_snapshots",
+  {
+    fund: text("fund").notNull(),
+    asOf: date("as_of").notNull(),
+    source: text("source").notNull(),
+    holdings: jsonb("holdings").$type<Holding[]>().notNull(),
+    fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.fund, t.asOf] })],
+).enableRLS();
+
+/** ARK's daily trades (from arkfunds.io). */
+export const fundTrades = pgTable(
+  "fund_trades",
+  {
+    fund: text("fund").notNull(),
+    date: date("date").notNull(),
+    ticker: text("ticker").notNull(),
+    name: text("name").notNull(),
+    direction: text("direction").$type<"buy" | "sell">().notNull(),
+    shares: doublePrecision("shares").notNull(),
+    /** Share of the fund the trade moved, in percent. */
+    etfPercent: doublePrecision("etf_percent").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.fund, t.date, t.ticker, t.direction] }), index("fund_trades_date_idx").on(t.date)],
+).enableRLS();
+
+/** Every Solana stock token from the four issuers (refreshed each run), with the last Jupiter buy check. */
+export const fundTokens = pgTable(
+  "fund_tokens",
+  {
+    mint: text("mint").primaryKey(),
+    key: text("key").notNull(),
+    ticker: text("ticker").notNull(),
+    issuer: text("issuer").$type<IssuerId>().notNull(),
+    coinId: text("coin_id").notNull(),
+    symbol: text("symbol").notNull(),
+    name: text("name").notNull(),
+    icon: text("icon"),
+    /** 24h trading volume on CoinGecko, in dollars. */
+    volume24h: doublePrecision("volume_24h"),
+    /** From Jupiter's token list. */
+    decimals: integer("decimals"),
+    /** Cost of a $1,000 buy through Jupiter, in percent. Null until checked. */
+    cost1k: doublePrecision("cost_1k"),
+    /** False when Jupiter can't fill the buy. Null until checked. */
+    routable: boolean("routable"),
+    checkedAt: timestamp("checked_at", { withTimezone: true }),
+  },
+  (t) => [index("fund_tokens_key_idx").on(t.key)],
+).enableRLS();
+
+/** A Tape basket on one day: its weights, why it is (not) listed, and what moved. */
+export const fundBaskets = pgTable(
+  "fund_baskets",
+  {
+    slug: text("slug").notNull(),
+    asOf: date("as_of").notNull(),
+    builtAt: timestamp("built_at", { withTimezone: true }).notNull().defaultNow(),
+    listed: boolean("listed").notNull(),
+    reason: text("reason"),
+    /** Share of the ranking (for a copy: of the real fund) with a Solana token, 0–1. Null for "buys". */
+    coverage: doublePrecision("coverage"),
+    /** Share of the ranking the basket holds, 0–1. */
+    copied: doublePrecision("copied"),
+    sourceAsOf: date("source_as_of"),
+    holdings: jsonb("holdings").$type<BasketHolding[]>().notNull(),
+    moves: jsonb("moves").$type<FundMove[]>().notNull(),
+    rebalance: jsonb("rebalance").$type<RebalanceMove[]>().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.slug, t.asOf] })],
+).enableRLS();
+
+/**
+ * A stock's price change over 1, 3 and 6 months, from the daily price history of the oldest of its
+ * Solana tokens (every issuer's token tracks the same share). Null where the history is too short.
+ */
+export const fundReturns = pgTable("fund_returns", {
+  key: text("key").primaryKey(),
+  /** The CoinGecko coin the history came from. */
+  coinId: text("coin_id").notNull(),
+  change30d: doublePrecision("change_30d"),
+  change90d: doublePrecision("change_90d"),
+  change180d: doublePrecision("change_180d"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}).enableRLS();
+
+/** One run of the daily funds job. */
+export const fundRuns = pgTable("fund_runs", {
+  id: serial("id").primaryKey(),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+  ok: boolean("ok"),
+  report: jsonb("report").$type<Record<string, unknown>>(),
+}).enableRLS();
 
 export type User = typeof users.$inferSelect;
 export type WatchItem = typeof watchlist.$inferSelect;
