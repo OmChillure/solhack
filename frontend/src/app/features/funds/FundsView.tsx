@@ -19,8 +19,7 @@ export function FundsView({ onOpen }: { onOpen: (slug: string) => void }) {
         <div className="grid gap-1 max-w-[640px]">
           <h2 className="text-[20px] font-semibold tracking-[-0.01em]">Invest like the smart money</h2>
           <p className={cx(muted, 'm-0 text-[14px]')}>
-            Copies of real funds (the S&amp;P 500, ARK, BlackRock, sector ETFs) in tokenized stocks on Solana, weighted like the originals.
-            Every stock in a fund can be bought. Rebuilt every evening after the funds publish their holdings.
+            Traded into copies of real funds (S&amp;P 500, ARK, BlackRock sector ETFs) through tokenized stocks on Solana, weighted like the originals.
           </p>
         </div>
       </header>
