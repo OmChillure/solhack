@@ -10,7 +10,6 @@ import type {
   CoinDetail,
   CoinMarket,
   NewsItem,
-  OhlcvResponse,
   TokenProfile,
   RwaDetail,
   RwaMarket,
@@ -105,15 +104,6 @@ export const useCoinChart = (id: string | null, days: string) =>
     enabled: !!id,
     staleTime: 5 * 60_000,
     queryFn: () => api<ChartResponse>(`/api/coins/${id}/chart${qs({ days })}`),
-  })
-
-export type Timeframe = '5m' | '15m' | '1h' | '4h' | '1d'
-
-export const useCoinOhlcv = (id: string | null, tf: Timeframe) =>
-  useQuery({
-    queryKey: ['coins', 'ohlcv', id, tf],
-    enabled: !!id,
-    queryFn: () => api<OhlcvResponse>(`/api/coins/${id}/ohlcv${qs({ tf })}`),
   })
 
 export const useCoinProfile = (id: string | null) =>

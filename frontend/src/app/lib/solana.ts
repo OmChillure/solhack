@@ -22,6 +22,15 @@ export const QUOTE_ASSETS = [
   { mint: SOL_MINT, symbol: 'SOL', decimals: 9 },
 ] as const
 
+export type QuoteAsset = (typeof QUOTE_ASSETS)[number]
+
+/** Ondo tokens: their mints are ground to end in "ondo", and the issuer name says so too. */
+const isOndo = (mint: string, issuer?: string) => mint.endsWith('ondo') || /\bondo\b/i.test(issuer ?? '')
+
+/** What a token can be traded against: Jupiter only swaps Ondo tokens with USDC. */
+export const quoteAssetsFor = (mint: string, issuer?: string): readonly QuoteAsset[] =>
+  isOndo(mint, issuer) ? QUOTE_ASSETS.filter((a) => a.mint === USDC_MINT) : QUOTE_ASSETS
+
 /** SOL kept back on "Max" so the wallet can still pay network fees and rent. */
 export const SOL_FEE_RESERVE = 10_000_000n // 0.01 SOL
 

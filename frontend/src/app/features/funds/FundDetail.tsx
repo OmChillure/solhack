@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { AssetIcon, StatTile } from '../../components/ui/bits'
 import { BackButton } from '../../components/ui/BackButton'
 import { Change } from '../../components/ui/Change'
@@ -31,8 +32,10 @@ import { AllocationBar, MoveLine } from './parts'
 
 const REBALANCE_LABEL = { in: 'Added', out: 'Removed', up: 'Raised', down: 'Cut' } as const
 
-export function FundDetail({ slug, onBack }: { slug: string; onBack: () => void }) {
+export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack: () => void; onOpenStock: (rwaId: string) => void }) {
   const fund = useFund(slug)
+  // The holding hovered in the table or the allocation bar; both highlight it.
+  const [active, setActive] = useState<string | null>(null)
 
   if (!fund.data)
     return (
@@ -118,21 +121,23 @@ export function FundDetail({ slug, onBack }: { slug: string; onBack: () => void 
         <StatTile label="Cost to buy" value={f.cost1k === null ? '—' : `${f.cost1k.toFixed(2)}%`} sub="Avg. cost of a $1,000 buy via Jupiter" />
       </div>
 
-      <section className={cx(panel, 'grid gap-3')} aria-label="Allocation">
+      {/* The allocation stays in view while scrolling the holdings, so a hovered row's share is always visible. */}
+      <div className="grid gap-5">
+      <section className={cx(panel, 'grid gap-3 sticky top-[76px] z-10')} aria-label="Allocation">
         <div className={sectionHead}>
           <h3>Allocation</h3>
           <span className={cx(muted, small)}>{f.rule}</span>
         </div>
-        <AllocationBar items={f.holdings} show={7} tall />
+        <AllocationBar items={f.holdings} show={7} tall active={active} onActive={setActive} />
       </section>
 
       <section className={detailSection}>
         <div className={sectionHead}>
           <h3>Holdings</h3>
-          <span className={cx(muted, small)}>Prices from CoinGecko · every token checked on Jupiter</span>
+          <span className={cx(muted, small)}>Prices from CoinGecko · every token checked on Jupiter · click a stock to trade it</span>
         </div>
         <div className={cx(panelFlush, tblWrap)}>
-          <table className={tbl()}>
+          <table className={tbl({ click: true })}>
             <thead>
               <tr>
                 <th>Stock</th>
@@ -155,7 +160,18 @@ export function FundDetail({ slug, onBack }: { slug: string; onBack: () => void 
             </thead>
             <tbody>
               {f.holdings.map((h) => (
-                <tr key={h.mint}>
+                <tr
+                  key={h.mint}
+                  className={cx('transition-colors', active === h.ticker && 'bg-surface-2')}
+                  onPointerEnter={() => setActive(h.ticker)}
+                  onPointerLeave={() => setActive(null)}
+                  onFocus={() => setActive(h.ticker)}
+                  onBlur={() => setActive(null)}
+                  onClick={h.rwaId ? () => onOpenStock(h.rwaId!) : undefined}
+                  onKeyDown={(e) => h.rwaId && (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onOpenStock(h.rwaId))}
+                  tabIndex={h.rwaId ? 0 : undefined}
+                  aria-label={h.rwaId ? `Trade ${h.name}` : undefined}
+                >
                   <td>
                     <div className="flex items-center gap-[10px] min-w-[180px]">
                       <AssetIcon src={h.icon} name={h.ticker} size={26} />
@@ -199,7 +215,7 @@ export function FundDetail({ slug, onBack }: { slug: string; onBack: () => void 
                   </td>
                   <td className={cx(num, muted)}>{h.cost1k === null ? '—' : `${h.cost1k.toFixed(2)}%`}</td>
                   <td className="text-right">
-                    <a className="text-[12px] text-accent-text no-underline hover:underline" href={`https://solscan.io/token/${h.mint}`} target="_blank" rel="noreferrer">
+                    <a className="text-[12px] text-accent-text no-underline hover:underline" href={`https://solscan.io/token/${h.mint}`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
                       Solscan ↗
                     </a>
                   </td>
@@ -209,6 +225,8 @@ export function FundDetail({ slug, onBack }: { slug: string; onBack: () => void 
           </table>
         </div>
       </section>
+
+      </div>
 
       <div className="grid grid-cols-2 gap-5 max-narrow:grid-cols-1">
         <section className={cx(panel, 'grid content-start gap-3')} aria-label="What the source did">

@@ -7,6 +7,7 @@ import { rateLimit } from "../lib/rate-limit";
 import { validate } from "../lib/validate";
 import { FUNDS, RULES, booksOf, fundBySlug, minHoldings, sourcesOf, type BasketHolding, type FundDef } from "../services/funds/baskets";
 import { coinPrices, type Prices } from "../services/funds/market";
+import { TTL } from "../services/coingecko";
 import { SOURCE_FUNDS, tickerKey } from "../services/funds/sources";
 import type { AppDeps, AppEnv } from "../types";
 
@@ -108,6 +109,23 @@ export const fundsRoutes = ({ db, coingecko, config }: AppDeps) => {
     }
   };
 
+  /** Each stock's asset page (CoinGecko's RWA id), by ticker key. Stocks first, then ETFs; biggest wins a shared ticker. */
+  const assetPages = async (): Promise<Map<string, string>> => {
+    const out = new Map<string, string>();
+    try {
+      for (const type of ["stock", "etf"] as const) {
+        for (let page = 1; page <= 10; page++) {
+          const rows = await coingecko.get<{ id: string; symbol: string }[]>("/rwas/markets", { asset_type: type, per_page: 250, page }, TTL.static);
+          for (const r of rows) if (!out.has(tickerKey(r.symbol))) out.set(tickerKey(r.symbol), r.id);
+          if (rows.length < 250) break;
+        }
+      }
+    } catch {
+      // links are a nice-to-have
+    }
+    return out;
+  };
+
   return new Hono<AppEnv>()
     .use("*", rateLimit({ limit: config.RATE_LIMIT_PER_MINUTE }))
     .use(
@@ -139,7 +157,7 @@ export const fundsRoutes = ({ db, coingecko, config }: AppDeps) => {
       const row = def ? await repo.latestBasket(def.slug) : null;
       if (!def || !row) throw notFound("No such fund");
 
-      const [prices, returns] = await Promise.all([livePrices(row.holdings.map((h) => h.coinId)), repo.returns()]);
+      const [prices, returns, pages] = await Promise.all([livePrices(row.holdings.map((h) => h.coinId)), repo.returns(), assetPages()]);
       return c.json({
         ...card(def, row, prices, returns),
         holdings: row.holdings.map((h) => {
@@ -152,6 +170,8 @@ export const fundsRoutes = ({ db, coingecko, config }: AppDeps) => {
             change90d: r?.change90d ?? null,
             change180d: r?.change180d ?? null,
             change365d: r?.change365d ?? null,
+            /** The stock's asset page, where every issuer's token can be traded. */
+            rwaId: pages.get(tickerKey(h.ticker)) ?? null,
           };
         }),
         moves: row.moves,

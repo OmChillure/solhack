@@ -97,6 +97,8 @@ export interface FundHolding extends FundTop {
   change90d: number | null
   change180d: number | null
   change365d: number | null
+  /** The stock's asset page (where every issuer's token can be traded); null when CoinGecko has none. */
+  rwaId: string | null
 }
 
 export interface FundDetail extends FundCard {

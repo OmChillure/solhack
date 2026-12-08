@@ -43,7 +43,7 @@ export function DashboardPage() {
   const isTab = !PAGES.includes(view as Page)
   const section: Section | null = view === 'portfolio' ? 'portfolio' : view === 'tools' ? 'tools' : view === 'profile' ? null : 'explore'
   const navigate = useCallback(
-    (s: Section) => setParams({ view: s === 'explore' ? 'funds' : s, open: null }, true),
+    (s: Section) => setParams({ view: s === 'explore' ? 'funds' : s, open: null, from: null }, true),
     [setParams],
   )
   // open = "rwa:tesla" | "coin:tesla-xstock" | "fund:ark-innovation"
@@ -51,8 +51,13 @@ export function DashboardPage() {
   const [openKind, ...rest] = open?.split(':') ?? []
   const openId = rest.join(':')
 
-  const openAsset = useCallback((kind: 'rwa' | 'coin' | 'fund', id: string) => setParams({ open: `${kind}:${id}` }, true), [setParams])
-  const close = useCallback(() => setParams({ open: null }), [setParams])
+  // `from` remembers the page an asset was opened from (a fund), so Back returns there.
+  const openAsset = useCallback(
+    (kind: 'rwa' | 'coin' | 'fund', id: string, from: string | null = null) => setParams({ open: `${kind}:${id}`, from }, true),
+    [setParams],
+  )
+  const from = params.get('from')
+  const close = useCallback(() => setParams({ open: from, from: null }), [setParams, from])
   const assetOpen = !!open && !!openId
 
   useEffect(() => {
@@ -71,7 +76,7 @@ export function DashboardPage() {
 
   const goTo = useCallback(
     (v: Tab) => {
-      setParams({ view: v, open: null })
+      setParams({ view: v, open: null, from: null })
       document.getElementById('dashboard-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     },
     [setParams],
@@ -117,7 +122,7 @@ export function DashboardPage() {
         wallet={wallet}
         section={assetOpen ? 'explore' : section}
         onNavigate={navigate}
-        onOpenProfile={() => setParams({ view: 'profile', open: null })}
+        onOpenProfile={() => setParams({ view: 'profile', open: null, from: null })}
         profileOpen={view === 'profile'}
       />
 
@@ -175,7 +180,7 @@ export function DashboardPage() {
           <div className="grid gap-[18px] animate-fade">
             {/* Funds are public, like the asset list; asset pages need a wallet. */}
             {openKind === 'fund' ? (
-              <FundDetail key={openId} slug={openId} onBack={close} />
+              <FundDetail key={openId} slug={openId} onBack={close} onOpenStock={(id) => openAsset('rwa', id, open)} />
             ) : (
               <ConnectGate what="this asset's prices, issuers and risk">
                 {openKind === 'rwa' && <RwaDetail key={openId} id={openId} onBack={close} />}

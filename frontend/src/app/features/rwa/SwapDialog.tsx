@@ -11,7 +11,8 @@ import {
   base64ToBytes,
   bytesToBase64,
   fromUnits,
-  QUOTE_ASSETS,
+  quoteAssetsFor,
+  type QuoteAsset,
   shortUnits,
   SOL_FEE_RESERVE,
   SOL_MINT,
@@ -60,12 +61,12 @@ function swapError(err: unknown): string {
   return msg || 'The swap failed.'
 }
 
-/** The token chip on the right of a pay/get box: a picker for USDC/USDT/SOL, a fixed chip for the issuer's token. */
-function TokenChip({ symbol, image, pick, disabled }: { symbol: string; image?: string | null; pick?: { value: string; onChange: (v: string) => void }; disabled?: boolean }) {
-  if (pick)
+/** The token chip on the right of a pay/get box: a picker for USDC/USDT/SOL, a fixed chip for the issuer's token (or a lone quote asset). */
+function TokenChip({ symbol, image, pick, disabled }: { symbol: string; image?: string | null; pick?: { value: string; options: readonly QuoteAsset[]; onChange: (v: string) => void }; disabled?: boolean }) {
+  if (pick && pick.options.length > 1)
     return (
       <select className={cx(select, 'w-[104px] h-10 rounded-full font-semibold')} style={CARET} value={pick.value} onChange={(e) => pick.onChange(e.target.value)} disabled={disabled} aria-label="Token">
-        {QUOTE_ASSETS.map((a) => (
+        {pick.options.map((a) => (
           <option key={a.mint} value={a.mint}>
             {a.symbol}
           </option>
@@ -127,7 +128,8 @@ export function SwapDialog({ target, initialSide, onClose }: { target: SwapTarge
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose, status.kind])
 
-  const quoteAsset = QUOTE_ASSETS.find((a) => a.mint === quoteMint)!
+  const quoteAssets = quoteAssetsFor(target.mint, target.issuer)
+  const quoteAsset = quoteAssets.find((a) => a.mint === quoteMint)!
   const owner = tape?.address ?? null
 
   const tokenBal = useWalletBalance(owner, target.mint)
@@ -292,6 +294,7 @@ export function SwapDialog({ target, initialSide, onClose }: { target: SwapTarge
                 {buying ? (
                   <TokenChip symbol={quoteAsset.symbol} pick={{
                       value: quoteMint,
+                      options: quoteAssets,
                       onChange: (v) => {
                         setQuoteMint(v)
                         setText('')
@@ -318,7 +321,7 @@ export function SwapDialog({ target, initialSide, onClose }: { target: SwapTarge
                 {buying ? (
                   <TokenChip symbol={target.symbol} image={target.image} />
                 ) : (
-                  <TokenChip symbol={quoteAsset.symbol} pick={{ value: quoteMint, onChange: setQuoteMint }} disabled={busy} />
+                  <TokenChip symbol={quoteAsset.symbol} pick={{ value: quoteMint, options: quoteAssets, onChange: setQuoteMint }} disabled={busy} />
                 )}
               </Box>
             </div>
@@ -333,6 +336,11 @@ export function SwapDialog({ target, initialSide, onClose }: { target: SwapTarge
 
             {!buying && !tokenBal.isPending && !tokenBal.data?.amount && (
               <div data-note className={note()}>You don’t hold any {target.symbol} in your Tape wallet yet. Buy some first.</div>
+            )}
+            {quoteAssets.length === 1 && (
+              <p className={cx(muted, small)}>
+                {target.issuer} tokens trade against {quoteAsset.symbol} only.
+              </p>
             )}
             {lowSol && (
               <div data-note className={note()}>

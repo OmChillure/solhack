@@ -56,21 +56,6 @@ export interface ChartResponse {
   total_volumes: Series
 }
 
-export interface Candle {
-  time: number
-  open: number
-  high: number
-  low: number
-  close: number
-  volume: number
-}
-
-export interface OhlcvResponse {
-  network: string
-  address: string
-  candles: Candle[]
-}
-
 export interface TokenProfile {
   categories: string[]
   notices: string[]

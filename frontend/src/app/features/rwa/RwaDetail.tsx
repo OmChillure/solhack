@@ -1,12 +1,12 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { CandleChart } from '../../components/charts/CandleChart'
+import { PriceChart } from '../../components/charts/PriceChart'
 import { AssetIcon, Segmented, StatTile } from '../../components/ui/bits'
 import { Change } from '../../components/ui/Change'
 import { ErrorNote } from '../../components/ui/ErrorNote'
 import { BackButton } from '../../components/ui/BackButton'
 import { StarButton } from '../../components/ui/StarButton'
-import { useCoinOhlcv, useRwaDetail, useTokenPrices, type Timeframe } from '../../hooks/queries'
-import { TYPE_LABEL } from '../../lib/constants'
+import { useCoinChart, useRwaDetail, useTokenPrices } from '../../hooks/queries'
+import { RANGES, TYPE_LABEL, type Range } from '../../lib/constants'
 import { usdCompact, usdPrice } from '../../lib/format'
 import type { RwaDetail as RwaDetailT } from '../../types'
 import { TokenInsights } from './TokenInsights'
@@ -23,6 +23,7 @@ import {
   detailSection,
   muted,
   note,
+  panel,
   sectionHead,
   select,
   skelBlock,
@@ -30,16 +31,29 @@ import {
   tiles,
 } from '../../components/ui/styles'
 
-type Mode = 'trade' | 'data' | 'charts'
+type Mode = 'trade' | 'data'
 
 export function RwaDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const [mode, setMode] = useState<Mode>('trade')
+  const [picked, setPicked] = useState<string | null>(null)
   const detail = useRwaDetail(id)
   // Only Solana versions (xStocks and the like) are shown anywhere on this page.
   const solanaOnly = useMemo(
     () => detail.data && { ...detail.data, tokens: (detail.data.tokens ?? []).filter((t) => t.platforms?.solana) },
     [detail.data],
   )
+
+  // The chart and the Data view are about one tokenized version, most traded first; the pick is shared.
+  const tokens = useMemo(() => solanaOnly?.tokens ?? [], [solanaOnly])
+  const prices = useTokenPrices(
+    tokens.map((t) => t.id).slice(0, 100),
+    'usd',
+  )
+  const ranked = useMemo(() => {
+    const volume = new Map((prices.data ?? []).map((m) => [m.id, m.total_volume ?? 0]))
+    return [...tokens].sort((a, b) => (volume.get(b.id) ?? 0) - (volume.get(a.id) ?? 0))
+  }, [tokens, prices.data])
+  const tokenId = picked ?? (prices.isPending ? null : (ranked[0]?.id ?? null))
 
   if (detail.isError || detail.isPending || !solanaOnly)
     return (
@@ -57,6 +71,17 @@ export function RwaDetail({ id, onBack }: { id: string; onBack: () => void }) {
 
   const d: RwaDetailT = solanaOnly
   const m = d.tokenized_market_data
+
+  const picker = (
+    <select className={cx(select, 'w-auto max-w-[320px]')} style={CARET} value={tokenId ?? ''} onChange={(e) => setPicked(e.target.value)} aria-label="Tokenized version">
+      {ranked.map((t) => (
+        <option key={t.id} value={t.id}>
+          {t.issuer_details?.name ?? t.name} · {t.symbol.toUpperCase()}
+        </option>
+      ))}
+    </select>
+  )
+  const tokenName = ranked.find((t) => t.id === tokenId)
 
   return (
     <article className={detailPage}>
@@ -78,13 +103,20 @@ export function RwaDetail({ id, onBack }: { id: string; onBack: () => void }) {
         <span className={muted}>24h</span>
       </div>
 
+      {!tokens.length ? (
+        <div data-note className={note()}>No Solana version of {d.name} yet.</div>
+      ) : tokenId ? (
+        <TokenChart tokenId={tokenId} label={`${tokenName?.symbol.toUpperCase() ?? d.name} price (USD)`} picker={picker} />
+      ) : (
+        <div className={skelBlock('tall')} />
+      )}
+
       <Segmented<Mode>
         label="View"
         value={mode}
         onChange={setMode}
         options={[
           { value: 'trade', label: 'Trade' },
-          { value: 'charts', label: 'Charts' },
           { value: 'data', label: 'Data' },
         ]}
       />
@@ -92,89 +124,45 @@ export function RwaDetail({ id, onBack }: { id: string; onBack: () => void }) {
       {mode === 'trade' && <TradePanel detail={d} />}
 
       {mode === 'data' && (
-        <div className={cx(tiles, '[&_[data-tile-value]]:text-[17px]')}>
-          <StatTile label="Tokenized market cap" value={usdCompact(m?.market_cap)} sub={<Change value={m?.market_cap_change_percentage_24h} />} />
-          <StatTile label="Volume 24h" value={usdCompact(m?.total_volume)} />
-          <StatTile label="24h range" value={`${usdPrice(m?.low_24h)} – ${usdPrice(m?.high_24h)}`} />
-          <StatTile label="Versions on Solana" value={String(d.tokens?.length ?? 0)} />
-        </div>
+        <>
+          <div className={cx(tiles, '[&_[data-tile-value]]:text-[17px]')}>
+            <StatTile label="Tokenized market cap" value={usdCompact(m?.market_cap)} sub={<Change value={m?.market_cap_change_percentage_24h} />} />
+            <StatTile label="Volume 24h" value={usdCompact(m?.total_volume)} />
+            <StatTile label="24h range" value={`${usdPrice(m?.low_24h)} – ${usdPrice(m?.high_24h)}`} />
+            <StatTile label="Versions on Solana" value={String(tokens.length)} />
+          </div>
+          {tokenId && (
+            <section className={detailSection}>
+              <div className={sectionHead}>{picker}</div>
+              <TokenInsights tokenId={tokenId} />
+            </section>
+          )}
+        </>
       )}
-
-      {mode !== 'trade' && <TokenTabs detail={d} mode={mode} />}
     </article>
   )
 }
 
-const TIMEFRAMES: { value: Timeframe; label: string }[] = [
-  { value: '5m', label: '5m' },
-  { value: '15m', label: '15m' },
-  { value: '1h', label: '1H' },
-  { value: '4h', label: '4H' },
-  { value: '1d', label: '1D' },
-]
-
-/** Charts and Data are about one tokenized version; the picker is shared so the choice sticks between them. */
-function TokenTabs({ detail, mode }: { detail: RwaDetailT; mode: Exclude<Mode, 'trade'> }) {
-  const [picked, setPicked] = useState<string | null>(null)
-
-  const tokens = detail.tokens ?? []
-  const prices = useTokenPrices(
-    tokens.map((t) => t.id),
-    'usd',
-  )
-
-  const volume = new Map((prices.data ?? []).map((m) => [m.id, m.total_volume ?? 0]))
-  const ranked = [...tokens].sort((a, b) => (volume.get(b.id) ?? 0) - (volume.get(a.id) ?? 0))
-  const tokenId = picked ?? (prices.isPending ? null : (ranked[0]?.id ?? null))
-
-  if (!tokens.length) return <div data-note className={note()}>No Solana version of {detail.name} yet.</div>
-
-  const picker = (
-    <select className={cx(select, 'w-auto max-w-[320px]')} style={CARET} value={tokenId ?? ''} onChange={(e) => setPicked(e.target.value)} aria-label="Tokenized version">
-      {ranked.map((t) => (
-        <option key={t.id} value={t.id}>
-          {t.issuer_details?.name ?? t.name} · {t.symbol.toUpperCase()}
-        </option>
-      ))}
-    </select>
-  )
-
-  if (!tokenId) return <div className={skelBlock('tall')} />
-
-  return mode === 'charts' ? (
-    <ChartView tokenId={tokenId} picker={picker} />
-  ) : (
-    <section className={detailSection}>
-      <div className={sectionHead}>{picker}</div>
-      <TokenInsights tokenId={tokenId} />
-    </section>
-  )
-}
-
-function ChartView({ tokenId, picker }: { tokenId: string; picker: ReactNode }) {
-  const [tf, setTf] = useState<Timeframe>('1h')
-  const ohlcv = useCoinOhlcv(tokenId, tf)
+/** One tokenized version's price over time, from CoinGecko. */
+function TokenChart({ tokenId, label, picker }: { tokenId: string; label: string; picker: ReactNode }) {
+  const [days, setDays] = useState<Range>('30')
+  const chart = useCoinChart(tokenId, days)
 
   return (
-    <section className={detailSection}>
+    <section className={cx(panel, detailSection)} aria-label="Price chart">
       <div className={sectionHead}>
         {picker}
-        <Segmented<Timeframe> label="Timeframe" value={tf} onChange={setTf} options={TIMEFRAMES} />
+        <Segmented<Range> label="Chart range" value={days} onChange={setDays} options={RANGES.map((r) => ({ ...r }))} />
       </div>
-
-      {ohlcv.isError ? (
-        <ErrorNote error={ohlcv.error} what="Candles" onRetry={() => ohlcv.refetch()} />
-      ) : ohlcv.isPending ? (
-        <div className={skelBlock('tall')} />
-      ) : ohlcv.data.candles.length ? (
-        <>
-          <CandleChart candles={ohlcv.data.candles} />
-          <p className={cx(muted, small)}>
-            On-chain trades on Solana, USD. Data by GeckoTerminal.
-          </p>
-        </>
+      {chart.isError ? (
+        <ErrorNote error={chart.error} what="Price history" onRetry={() => chart.refetch()} />
+      ) : chart.isPending ? (
+        <div className={skelBlock()} />
       ) : (
-        <div data-note className={note()}>No trades in this timeframe.</div>
+        <>
+          <PriceChart series={chart.data.prices} label={label} />
+          <p className={cx(muted, small, 'm-0')}>Price history by CoinGecko.</p>
+        </>
       )}
     </section>
   )
