@@ -7,7 +7,6 @@ import {
   assetName,
   assetSub,
   badge,
-  btn,
   cx,
   detail as detailPage,
   detailHead,
@@ -26,8 +25,8 @@ import {
 import { usdPrice } from '../../lib/format'
 import { useFund } from './api'
 import { ISSUER_LABEL, pctOf } from './format'
-import { AllocationBar, MoveLine } from './parts'
-import { FundChart } from './FundChart'
+import { AllocationBar, LogoStack, MoveLine } from './parts'
+import { FundChart, PERIODS, type Period } from './FundChart'
 
 const REBALANCE_LABEL = { in: 'Added', out: 'Removed', up: 'Raised', down: 'Cut' } as const
 
@@ -35,6 +34,7 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
   const fund = useFund(slug)
   // The holding hovered in the table or the allocation bar; both highlight it.
   const [active, setActive] = useState<string | null>(null)
+  const [period, setPeriod] = useState<Period>('365')
 
   if (!fund.data)
     return (
@@ -51,16 +51,13 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
   const isArk = !!src?.fund.startsWith('ARK')
 
   return (
-    <article className={detailPage}>
-      <header className={detailHead}>
-        <div className="grid gap-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2>{f.name}</h2>
-          </div>
-          <p className={cx(muted, 'm-0 text-[14px]')}>{f.tagline}</p>
-        </div>
-        <BackButton onClick={onBack} />
-      </header>
+    <article className={cx(detailPage, 'pb-20')}>
+      <nav className="text-[14px] text-fg-3" aria-label="Breadcrumb">
+        <button type="button" onClick={onBack} className="p-0 border-0 bg-transparent text-fg-3 cursor-pointer hover:text-fg">
+          Funds
+        </button>{' '}
+        / <span className="text-fg">{f.name}</span>
+      </nav>
 
       {!f.listed && f.reason && (
         <div data-note className={note('plan')} role="status">
@@ -68,31 +65,40 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
         </div>
       )}
 
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-        <dl className="m-0 grid grid-cols-[repeat(3,minmax(0,150px))] gap-x-6 max-phone:grid-cols-3 max-phone:gap-x-4">
-          {(
-            [
-              ['Today', f.change24h],
-              ['3 months', f.change90d],
-              ['1 year', f.change365d],
-            ] as const
-          ).map(([label, v]) => (
-            <div key={label} className="grid gap-1 min-w-0">
-              <dt className={cx(muted, small)}>{label}</dt>
-              <dd className="m-0 text-[28px] leading-none font-semibold tracking-[-0.02em] max-phone:text-[20px]">
-                <Change value={v} />
-              </dd>
-            </div>
-          ))}
-        </dl>
-        <button type="button" className={cx(btn('solid'), 'ml-auto max-phone:ml-0')} disabled>
+      <section className="grid grid-cols-[minmax(0,310px)_minmax(0,1fr)] gap-12 items-start max-narrow:grid-cols-1 max-narrow:gap-8" aria-label="Performance">
+        <div className="grid">
+          <h2 className="m-0 text-[34px] leading-[1.1] font-semibold tracking-[-0.02em] max-phone:text-[28px]">{f.name}</h2>
+          <div className="mt-3 flex flex-wrap gap-[6px]">
+            <span className="h-7 px-[10px] inline-flex items-center rounded-full bg-surface-2 text-[13px] font-medium">{f.holdingsCount} stocks</span>
+            {src && <span className="h-7 px-[10px] inline-flex items-center rounded-full bg-surface-2 text-[13px] font-medium" title={src.name}>Copies {src.fund}</span>}
+          </div>
+          <div className="mt-6 text-[56px] leading-none font-semibold tracking-[-0.03em] max-phone:text-[44px]">
+            <Change value={period === '90' ? f.change90d : f.change365d} />
+          </div>
+          <p className="m-0 mt-3 text-[14px] text-fg-2">
+            {PERIODS.find((p) => p.key === period)!.long} · today <Change value={f.change24h} />
+          </p>
+          <p className={cx(muted, 'm-0 mt-1 text-[14px]')}>{f.tagline}</p>
+
+          <div className="mt-6 pt-5 border-t border-hair grid gap-2">
+            <LogoStack items={f.holdings} max={9} />
+            <span className="text-[13px] text-fg-3">Top holdings</span>
+          </div>
+        </div>
+
+        <FundChart slug={f.slug} name={f.name} period={period} onPeriod={setPeriod} />
+      </section>
+
+      {/* Floats over the page like a trade bar, so buying is always one tap away. */}
+      <div className="fixed left-1/2 bottom-6 z-30 -translate-x-1/2 max-tablet:bottom-[calc(16px+env(safe-area-inset-bottom))]">
+        <button
+          type="button"
+          disabled
+          className="h-12 px-7 rounded-full border-0 bg-tape-ink text-white text-[16px] font-medium shadow-[0_8px_24px_rgba(0,0,0,0.18)] cursor-not-allowed"
+        >
           Buy this fund
         </button>
       </div>
-
-      <section className={cx(panel, 'grid gap-3')} aria-label="Performance">
-        <FundChart slug={f.slug} name={f.name} />
-      </section>
 
       {/* The allocation stays in view while scrolling the holdings, so a hovered row's share is always visible. */}
       <div className="grid gap-5">
