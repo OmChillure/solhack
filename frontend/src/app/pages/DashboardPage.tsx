@@ -23,7 +23,7 @@ const VIEWS = ['funds', 'assets', 'portfolio', 'tools', 'profile'] as const
 type View = (typeof VIEWS)[number]
 
 /** The one line above Assets (replaces the rotating banner; Funds already opens with its own heading). */
-const TAGLINE = 'Every tokenized stock, from every issuer, in one table.'
+const TAGLINE = 'Stocks, ETFs and commodities you can buy as tokens on Solana.'
 
 const chip = (on: boolean) =>
   cx(
