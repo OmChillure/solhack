@@ -67,6 +67,58 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
     </div>
   )
 
+  const chip = 'h-7 px-[10px] inline-flex items-center rounded-full bg-surface-2 text-[13px] font-medium'
+
+  const tradeCard = (
+    <aside className={cx(panel, 'flex flex-col gap-5')} aria-label="Buy or sell">
+      <div className="grid grid-cols-2 p-1 rounded-full bg-surface-2" role="tablist" aria-label="Buy or sell">
+        {(['buy', 'sell'] as const).map((side) => (
+          <button
+            key={side}
+            type="button"
+            role="tab"
+            aria-selected={tradeSide === side}
+            onClick={() => setTradeSide(side)}
+            className={cx(
+              'h-9 rounded-full border-0 text-[14px] font-medium capitalize cursor-pointer transition-colors duration-150 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+              tradeSide !== side
+                ? 'bg-transparent text-fg-3 hover:text-fg'
+                : side === 'buy'
+                  ? 'bg-[color-mix(in_srgb,var(--good)_14%,var(--surface))] text-good-text'
+                  : 'bg-[color-mix(in_srgb,var(--bad)_14%,var(--surface))] text-bad-text',
+            )}
+          >
+            {side}
+          </button>
+        ))}
+      </div>
+      <label className="grid gap-2">
+        <span className="text-[13px] text-fg-3">Amount</span>
+        <span className="flex items-center h-12 px-4 rounded-[12px] border border-hair bg-surface focus-within:border-hair-strong">
+          <input
+            inputMode="decimal"
+            placeholder="0.00"
+            value={tradeAmount}
+            onChange={(e) => setTradeAmount(e.target.value.replace(/[^0-9.]/g, ''))}
+            className="flex-1 min-w-0 border-0 bg-transparent p-0 text-[20px] font-medium tabular-nums text-fg outline-none placeholder:text-fg-3"
+          />
+          <span className="text-[14px] font-medium text-fg-2">USDC</span>
+        </span>
+      </label>
+      {/* Not wired to trading yet. */}
+      <button
+        type="button"
+        aria-disabled="true"
+        className={cx(
+          'w-full h-12 rounded-full border-0 text-[15px] font-semibold text-white cursor-not-allowed transition-colors duration-200',
+          tradeSide === 'buy' ? 'bg-good' : 'bg-bad',
+        )}
+      >
+        {tradeSide === 'buy' ? 'Buy this fund' : 'Sell this fund'}
+      </button>
+    </aside>
+  )
+
   return (
     <article className={detailPage}>
       <nav className="text-[14px] text-fg-3" aria-label="Breadcrumb">
@@ -82,246 +134,192 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
         </div>
       )}
 
-      <header className="grid">
-        <h2 className="m-0 text-[34px] leading-[1.1] font-semibold tracking-[-0.02em] max-phone:text-[28px]">{f.name}</h2>
-        <p className={cx(muted, 'm-0 mt-2 text-[15px]')}>{f.tagline}</p>
-      </header>
-
-      <section className="grid grid-cols-[minmax(0,1fr)_340px] gap-8 items-start max-narrow:grid-cols-1" aria-label="Performance">
+      {/* One scrolling column on the left; the buy/sell card stays in view on the right. */}
+      <div className="grid grid-cols-[minmax(0,1fr)_340px] gap-8 items-start max-narrow:grid-cols-1">
         <div className="grid gap-5 min-w-0">
+        <header className="grid">
+          <h2 className="m-0 text-[34px] leading-[1.1] font-semibold tracking-[-0.02em] max-phone:text-[28px]">{f.name}</h2>
+          <p className={cx(muted, 'm-0 mt-2 text-[15px]')}>{f.tagline}</p>
+          <div className="mt-4 flex flex-wrap gap-[6px]">
+            <span className={chip}>{f.holdingsCount} stocks</span>
+            {src && <span className={chip} title={`${src.name} · ${src.issuer}`}>Copies {src.fund}</span>}
+            <span className={chip}>Via {f.issuers.map((i) => ISSUER_LABEL[i]).join(', ')}</span>
+          </div>
+        </header>
+
           <FundChart slug={f.slug} name={f.name} holdings={f.holdings} period={period} onPeriod={setPeriod} headline={headline} />
-        </div>
 
-        <div className="self-stretch flex flex-col gap-6">
+          <div className="hidden max-narrow:block">{tradeCard}</div>
 
-          <dl className="m-0 grid text-[14px]">
-            {(
-              [
-                ['Copies', src ? `${src.fund} · ${src.issuer}` : '—'],
-                ['Stocks', String(f.holdingsCount)],
-                ['Held via', f.issuers.map((i) => ISSUER_LABEL[i]).join(', ')],
-              ] as const
-            ).map(([k, v]) => (
-              <div key={k} className="flex items-baseline justify-between gap-4 py-3 border-t border-hair first:border-t-0 first:pt-0">
-                <dt className="text-fg-3 shrink-0">{k}</dt>
-                <dd className="m-0 text-right font-medium">{v}</dd>
-              </div>
-            ))}
-          </dl>
 
-        <aside className={cx(panel, 'mt-auto flex flex-col gap-5')} aria-label="Buy or sell">
-          <div className="grid grid-cols-2 p-1 rounded-full bg-surface-2" role="tablist" aria-label="Buy or sell">
-            {(['buy', 'sell'] as const).map((side) => (
-              <button
-                key={side}
-                type="button"
-                role="tab"
-                aria-selected={tradeSide === side}
-                onClick={() => setTradeSide(side)}
-                className={cx(
-                  'h-9 rounded-full border-0 text-[14px] font-medium capitalize cursor-pointer transition-colors duration-150 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
-                  tradeSide !== side
-                    ? 'bg-transparent text-fg-3 hover:text-fg'
-                    : side === 'buy'
-                      ? 'bg-[color-mix(in_srgb,var(--good)_14%,var(--surface))] text-good-text'
-                      : 'bg-[color-mix(in_srgb,var(--bad)_14%,var(--surface))] text-bad-text',
-                )}
-              >
-                {side}
-              </button>
-            ))}
-          </div>
-          <label className="grid gap-2">
-            <span className="text-[13px] text-fg-3">Amount</span>
-            <span className="flex items-center h-12 px-4 rounded-[12px] border border-hair bg-surface focus-within:border-hair-strong">
-              <input
-                inputMode="decimal"
-                placeholder="0.00"
-                value={tradeAmount}
-                onChange={(e) => setTradeAmount(e.target.value.replace(/[^0-9.]/g, ''))}
-                className="flex-1 min-w-0 border-0 bg-transparent p-0 text-[20px] font-medium tabular-nums text-fg outline-none placeholder:text-fg-3"
-              />
-              <span className="text-[14px] font-medium text-fg-2">USDC</span>
-            </span>
-          </label>
-          {/* Not wired to trading yet. */}
-          <button
-            type="button"
-            aria-disabled="true"
-            className={cx(
-              'w-full h-12 rounded-full border-0 text-[15px] font-semibold text-white cursor-not-allowed transition-colors duration-200',
-              tradeSide === 'buy' ? 'bg-good' : 'bg-bad',
-            )}
-          >
-            {tradeSide === 'buy' ? 'Buy this fund' : 'Sell this fund'}
-          </button>
-        </aside>
-        </div>
-      </section>
-
-      <div className="grid gap-5">
-        <section className={cx(panelFlush, 'min-w-0 overflow-hidden')} aria-label="Holdings">
-          <div className="flex items-center gap-2 px-5 py-4">
-            <h3 className="m-0 text-[15px] font-semibold">Holdings</h3>
-            <span className="min-w-[24px] h-[22px] px-[7px] grid place-items-center rounded-full bg-surface-3 text-[12px] font-medium tabular-nums text-fg-2">{f.holdings.length}</span>
-          </div>
-          <div className={cx(tblWrap, 'border-t border-hair')}>
-            <table className={tbl({ click: true })}>
-              <thead>
-                <tr>
-                  <th>Stock</th>
-                  <th className={thNum}>Weight</th>
-                  <th className={thNum}>Price</th>
-                  <th className={thNum}>Today</th>
-                  <th className={thNum}>3M</th>
-                  <th className={thNum}>1Y</th>
-                  <th className={thNum}>Last 7 days</th>
-                  <th>Issuer</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(allHoldings ? f.holdings : f.holdings.slice(0, 10)).map((h) => (
-                  <tr
-                    key={h.mint}
-                    className={cx('transition-colors', active === h.ticker && 'bg-surface-2')}
-                    onPointerEnter={() => setActive(h.ticker)}
-                    onPointerLeave={() => setActive(null)}
-                    onFocus={() => setActive(h.ticker)}
-                    onBlur={() => setActive(null)}
-                    onClick={h.rwaId ? () => onOpenStock(h.rwaId!) : undefined}
-                    onKeyDown={(e) => h.rwaId && (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onOpenStock(h.rwaId))}
-                    tabIndex={h.rwaId ? 0 : undefined}
-                    aria-label={h.rwaId ? `Trade ${h.name}` : undefined}
-                  >
-                    <td>
-                      <div className="flex items-center gap-[10px] min-w-[180px]">
-                        <AssetIcon src={h.icon} name={h.ticker} size={26} />
-                        <div className="min-w-0">
-                          <div className={assetName}>{h.name}</div>
-                          <div className={assetSub}>{h.ticker}</div>
-                        </div>
-                      </div>
-                    </td>
-                    <td className={num}>
-                      {pctOf(h.weight)}
-                    </td>
-                    <td className={num}>{usdPrice(h.price)}</td>
-                    <td className={num}>
-                      <Change value={h.change24h} />
-                    </td>
-                    <td className={num}>
-                      <Change value={h.change90d} />
-                    </td>
-                    <td className={num}>
-                      <Change value={h.change365d} />
-                    </td>
-                    <td className={num}>
-                      <Sparkline prices={h.coinId ? sparks.data?.get(h.coinId) : undefined} />
-                    </td>
-                    <td className="whitespace-nowrap">
-                      <span className={badge()}>{ISSUER_LABEL[h.issuer]}</span>
-                    </td>
+        <div className="grid gap-5">
+          <section className={cx(panelFlush, 'min-w-0 overflow-hidden')} aria-label="Holdings">
+            <div className="flex items-center gap-2 px-5 py-4">
+              <h3 className="m-0 text-[15px] font-semibold">Holdings</h3>
+              <span className="min-w-[24px] h-[22px] px-[7px] grid place-items-center rounded-full bg-surface-3 text-[12px] font-medium tabular-nums text-fg-2">{f.holdings.length}</span>
+            </div>
+            <div className={cx(tblWrap, 'border-t border-hair')}>
+              <table className={tbl({ click: true })}>
+                <thead>
+                  <tr>
+                    <th>Stock</th>
+                    <th className={thNum}>Weight</th>
+                    <th className={thNum}>Price</th>
+                    <th className={thNum}>Today</th>
+                    <th className={thNum}>3M</th>
+                    <th className={thNum}>1Y</th>
+                    <th className={thNum}>Last 7 days</th>
+                    <th>Issuer</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {f.holdings.length > 10 && (
-            <button
-              type="button"
-              aria-expanded={allHoldings}
-              onClick={() => setAllHoldings((v) => !v)}
-              className="group/more flex w-full items-center justify-center gap-2 h-12 border-0 border-t border-hair bg-transparent text-[13px] font-medium text-fg-2 cursor-pointer hover:bg-surface-2 hover:text-fg"
-            >
-              {allHoldings ? 'Show top 10' : `Show all ${f.holdings.length}`}
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cx('transition-transform duration-200', allHoldings && 'rotate-180')} aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-            </button>
-          )}
-        </section>
-      </div>
+                </thead>
+                <tbody>
+                  {(allHoldings ? f.holdings : f.holdings.slice(0, 10)).map((h) => (
+                    <tr
+                      key={h.mint}
+                      className={cx('transition-colors', active === h.ticker && 'bg-surface-2')}
+                      onPointerEnter={() => setActive(h.ticker)}
+                      onPointerLeave={() => setActive(null)}
+                      onFocus={() => setActive(h.ticker)}
+                      onBlur={() => setActive(null)}
+                      onClick={h.rwaId ? () => onOpenStock(h.rwaId!) : undefined}
+                      onKeyDown={(e) => h.rwaId && (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onOpenStock(h.rwaId))}
+                      tabIndex={h.rwaId ? 0 : undefined}
+                      aria-label={h.rwaId ? `Trade ${h.name}` : undefined}
+                    >
+                      <td>
+                        <div className="flex items-center gap-[10px] min-w-[180px]">
+                          <AssetIcon src={h.icon} name={h.ticker} size={26} />
+                          <div className="min-w-0">
+                            <div className={assetName}>{h.name}</div>
+                            <div className={assetSub}>{h.ticker}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className={num}>
+                        {pctOf(h.weight)}
+                      </td>
+                      <td className={num}>{usdPrice(h.price)}</td>
+                      <td className={num}>
+                        <Change value={h.change24h} />
+                      </td>
+                      <td className={num}>
+                        <Change value={h.change90d} />
+                      </td>
+                      <td className={num}>
+                        <Change value={h.change365d} />
+                      </td>
+                      <td className={num}>
+                        <Sparkline prices={h.coinId ? sparks.data?.get(h.coinId) : undefined} />
+                      </td>
+                      <td className="whitespace-nowrap">
+                        <span className={badge()}>{ISSUER_LABEL[h.issuer]}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {f.holdings.length > 10 && (
+              <button
+                type="button"
+                aria-expanded={allHoldings}
+                onClick={() => setAllHoldings((v) => !v)}
+                className="group/more flex w-full items-center justify-center gap-2 h-12 border-0 border-t border-hair bg-transparent text-[13px] font-medium text-fg-2 cursor-pointer hover:bg-surface-2 hover:text-fg"
+              >
+                {allHoldings ? 'Show top 10' : `Show all ${f.holdings.length}`}
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cx('transition-transform duration-200', allHoldings && 'rotate-180')} aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+              </button>
+            )}
+          </section>
+        </div>
 
-      <div className="grid gap-3">
-        <details className={cx(panelFlush, 'group/c')}>
-          <summary className="flex items-center justify-between gap-3 px-5 py-4 cursor-pointer list-none select-none [&::-webkit-details-marker]:hidden">
-            <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h3 className="m-0 text-[15px] font-semibold">What {src?.fund} did</h3>
-              <span className={cx(muted, small)}>{isArk ? 'ARK’s daily trades' : 'Changes since the previous holdings'}</span>
-            </span>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-fg-3 transition-transform duration-200 group-open/c:rotate-180" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-          </summary>
-          <div className="grid content-start gap-3 px-5 pb-5">
-          {f.moves.length === 0 ? (
-            <p className={cx(muted, 'm-0 text-[13px]')}>No changes yet. Tracking started recently; moves show up from the next published holdings.</p>
-          ) : (
-            <ul className="m-0 p-0 list-none grid">
-              {f.moves.slice(0, 12).map((m, i) => (
-                <li key={`${m.fund}-${m.date}-${m.ticker}-${m.kind}-${i}`} className="flex items-baseline justify-between gap-3 py-2 border-t border-hair first:border-t-0 text-[13px]">
-                  <MoveLine m={m} showFund={false} />
-                  <span className={cx(muted, 'tabular-nums text-[12px] whitespace-nowrap')}>
-                    {m.percent !== null ? `${m.percent.toFixed(2)}% of fund` : m.shares !== null ? `${Math.abs(m.shares).toLocaleString('en-US')} sh` : ''}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-          </div>
-        </details>
-
-        <details className={cx(panelFlush, 'group/c')}>
-          <summary className="flex items-center justify-between gap-3 px-5 py-4 cursor-pointer list-none select-none [&::-webkit-details-marker]:hidden">
-            <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h3 className="m-0 text-[15px] font-semibold">Last rebalance</h3>
-              <span className={cx(muted, small)}>Changes against the previous build</span>
-            </span>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-fg-3 transition-transform duration-200 group-open/c:rotate-180" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-          </summary>
-          <div className="grid content-start gap-3 px-5 pb-5">
-          {f.rebalance.length === 0 ? (
-            <p className={cx(muted, 'm-0 text-[13px]')}>No changes in the latest build.</p>
-          ) : (
-            <ul className="m-0 p-0 list-none grid">
-              {f.rebalance.slice(0, 12).map((r) => (
-                <li key={`${r.ticker}-${r.kind}`} className="flex items-baseline justify-between gap-3 py-2 border-t border-hair first:border-t-0 text-[13px]">
-                  <span className="inline-flex items-baseline gap-[6px]">
-                    <span className={cx('text-[11px] font-medium uppercase tracking-[0.04em]', r.kind === 'in' || r.kind === 'up' ? 'text-good-text' : 'text-bad-text')}>
-                      {REBALANCE_LABEL[r.kind]}
+        <div className="grid gap-3">
+          <details className={cx(panelFlush, 'group/c')}>
+            <summary className="flex items-center justify-between gap-3 px-5 py-4 cursor-pointer list-none select-none [&::-webkit-details-marker]:hidden">
+              <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <h3 className="m-0 text-[15px] font-semibold">What {src?.fund} did</h3>
+                <span className={cx(muted, small)}>{isArk ? 'ARK’s daily trades' : 'Changes since the previous holdings'}</span>
+              </span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-fg-3 transition-transform duration-200 group-open/c:rotate-180" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            </summary>
+            <div className="grid content-start gap-3 px-5 pb-5">
+            {f.moves.length === 0 ? (
+              <p className={cx(muted, 'm-0 text-[13px]')}>No changes yet. Tracking started recently; moves show up from the next published holdings.</p>
+            ) : (
+              <ul className="m-0 p-0 list-none grid">
+                {f.moves.slice(0, 12).map((m, i) => (
+                  <li key={`${m.fund}-${m.date}-${m.ticker}-${m.kind}-${i}`} className="flex items-baseline justify-between gap-3 py-2 border-t border-hair first:border-t-0 text-[13px]">
+                    <MoveLine m={m} showFund={false} />
+                    <span className={cx(muted, 'tabular-nums text-[12px] whitespace-nowrap')}>
+                      {m.percent !== null ? `${m.percent.toFixed(2)}% of fund` : m.shares !== null ? `${Math.abs(m.shares).toLocaleString('en-US')} sh` : ''}
                     </span>
-                    <span className="font-medium">{r.ticker}</span>
-                  </span>
-                  <span className={cx(muted, 'tabular-nums text-[12px]')}>
-                    {pctOf(r.from)} → {pctOf(r.to)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            </div>
+          </details>
+
+          <details className={cx(panelFlush, 'group/c')}>
+            <summary className="flex items-center justify-between gap-3 px-5 py-4 cursor-pointer list-none select-none [&::-webkit-details-marker]:hidden">
+              <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <h3 className="m-0 text-[15px] font-semibold">Last rebalance</h3>
+                <span className={cx(muted, small)}>Changes against the previous build</span>
+              </span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-fg-3 transition-transform duration-200 group-open/c:rotate-180" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            </summary>
+            <div className="grid content-start gap-3 px-5 pb-5">
+            {f.rebalance.length === 0 ? (
+              <p className={cx(muted, 'm-0 text-[13px]')}>No changes in the latest build.</p>
+            ) : (
+              <ul className="m-0 p-0 list-none grid">
+                {f.rebalance.slice(0, 12).map((r) => (
+                  <li key={`${r.ticker}-${r.kind}`} className="flex items-baseline justify-between gap-3 py-2 border-t border-hair first:border-t-0 text-[13px]">
+                    <span className="inline-flex items-baseline gap-[6px]">
+                      <span className={cx('text-[11px] font-medium uppercase tracking-[0.04em]', r.kind === 'in' || r.kind === 'up' ? 'text-good-text' : 'text-bad-text')}>
+                        {REBALANCE_LABEL[r.kind]}
+                      </span>
+                      <span className="font-medium">{r.ticker}</span>
+                    </span>
+                    <span className={cx(muted, 'tabular-nums text-[12px]')}>
+                      {pctOf(r.from)} → {pctOf(r.to)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            </div>
+          </details>
+        </div>
+
+        <details className={cx(panelFlush, 'group/c')}>
+          <summary className="flex items-center justify-between gap-3 px-5 py-4 cursor-pointer list-none select-none [&::-webkit-details-marker]:hidden">
+            <h3 className="m-0 text-[15px] font-semibold">How this fund works</h3>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-fg-3 transition-transform duration-200 group-open/c:rotate-180" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </summary>
+          <div className="grid content-start gap-3 px-5 pb-5">
+          <p className="m-0 text-[14px]">{f.rule}</p>
+          <ul className="m-0 pl-5 grid gap-1 text-[13px] text-fg-2">
+            {f.notes.map((n) => (
+              <li key={n}>{n}</li>
+            ))}
+          </ul>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
+            <span className={muted}>Sources:</span>
+            {f.sources.map((s) => (
+              <a key={s.fund} href={s.page} target="_blank" rel="noreferrer" className="text-accent-text no-underline hover:underline">
+                {s.fund} · {s.issuer} ↗
+              </a>
+            ))}
+          </div>
+          <p className={cx(muted, small, 'm-0')}>Not financial advice. Tokenized stocks track the share price; they are not the shares themselves.</p>
           </div>
         </details>
-      </div>
 
-      <details className={cx(panelFlush, 'group/c')}>
-        <summary className="flex items-center justify-between gap-3 px-5 py-4 cursor-pointer list-none select-none [&::-webkit-details-marker]:hidden">
-          <h3 className="m-0 text-[15px] font-semibold">How this fund works</h3>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-fg-3 transition-transform duration-200 group-open/c:rotate-180" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-        </summary>
-        <div className="grid content-start gap-3 px-5 pb-5">
-        <p className="m-0 text-[14px]">{f.rule}</p>
-        <ul className="m-0 pl-5 grid gap-1 text-[13px] text-fg-2">
-          {f.notes.map((n) => (
-            <li key={n}>{n}</li>
-          ))}
-        </ul>
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
-          <span className={muted}>Sources:</span>
-          {f.sources.map((s) => (
-            <a key={s.fund} href={s.page} target="_blank" rel="noreferrer" className="text-accent-text no-underline hover:underline">
-              {s.fund} · {s.issuer} ↗
-            </a>
-          ))}
         </div>
-        <p className={cx(muted, small, 'm-0')}>Not financial advice. Tokenized stocks track the share price; they are not the shares themselves.</p>
-        </div>
-      </details>
+
+        <div className="sticky top-[76px] max-narrow:hidden">{tradeCard}</div>
+      </div>
     </article>
   )
 }
