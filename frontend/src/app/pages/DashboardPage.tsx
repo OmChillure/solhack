@@ -10,13 +10,14 @@ import { FundDetail } from '../features/funds/FundDetail'
 import { FundsView } from '../features/funds/FundsView'
 import { BridgeTool } from '../features/tools/BridgeTool'
 import { Highlights } from '../features/home/Highlights'
+import { PortfolioView } from '../features/portfolio/PortfolioView'
 import { ProfileView } from '../features/profile/ProfileView'
 import { WatchlistView } from '../features/watchlist/WatchlistView'
 import { useMergeLocalWatchlist, useSessionSync, useWatchlist } from '../hooks/queries'
 import { useConnect } from '../hooks/useConnect'
 import { useTapeWallet } from '../hooks/useTapeWallet'
 import { useUrlState } from '../hooks/useUrlState'
-import { cx, panel } from '../components/ui/styles'
+import { cx } from '../components/ui/styles'
 
 /** Explore's tabs. `locked`: needs a connected wallet. Funds is the default. */
 const VIEWS = [
@@ -198,7 +199,7 @@ export function DashboardPage() {
             )}
             {view === 'portfolio' && (
               <ConnectGate what="your portfolio">
-                <ComingSoon title="Portfolio" sub="Your holdings across wallets and chains, in one place." />
+                <PortfolioView onOpenCoin={(id) => openAsset('coin', id)} />
               </ConnectGate>
             )}
             {view === 'tools' && (
@@ -214,16 +215,5 @@ export function DashboardPage() {
       </main>
 
     </div>
-  )
-}
-
-/** Placeholder for top-nav sections that are not built yet. */
-function ComingSoon({ title, sub }: { title: string; sub: string }) {
-  return (
-    <section className={cx(panel, 'grid justify-items-center gap-2 py-16 text-center animate-fade')}>
-      <h1 className="text-[22px] tracking-[-0.02em]">{title}</h1>
-      <p className="m-0 text-fg-2">{sub}</p>
-      <span className="justify-self-center mt-2 py-px px-[9px] rounded-full bg-[rgba(201,162,39,0.14)] text-accent-text text-[12px] font-medium">Soon</span>
-    </section>
   )
 }

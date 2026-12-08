@@ -115,6 +115,13 @@ export const fundsRepo = (db: Database) => ({
     return out;
   },
 
+  /** The stock tokens among `mints`, by mint. */
+  async tokensByMint(mints: string[]): Promise<Map<string, StockToken>> {
+    if (mints.length === 0) return new Map();
+    const rows = await db.select().from(fundTokens).where(inArray(fundTokens.mint, mints));
+    return new Map(rows.map((r) => [r.mint, r]));
+  },
+
   async saveDecimals(rows: { mint: string; decimals: number }[]) {
     for (let i = 0; i < rows.length; i += 500) {
       const values = sql.join(

@@ -12,6 +12,7 @@ import { bridgeRoutes } from "./routes/bridge";
 import { coinMarketRoutes, coinRoutes } from "./routes/coins";
 import { fundsRoutes } from "./routes/funds";
 import { healthRoutes } from "./routes/health";
+import { portfolioRoutes } from "./routes/portfolio";
 import { rwaMarketRoutes, rwaRoutes } from "./routes/rwa";
 import { swapRoutes } from "./routes/swap";
 import { watchlistRoutes } from "./routes/watchlist";
@@ -58,10 +59,12 @@ export function createApp(deps: AppDeps) {
     .use("*", rateLimit({ limit: deps.config.RATE_LIMIT_PER_MINUTE }))
     .use("/rwa/*", attribution)
     .use("/coins/*", attribution)
+    .use("/portfolio/*", attribution)
     .route("/auth", authRoutes(deps))
     .route("/rwa", rwaRoutes(deps))
     .route("/coins", coinRoutes(deps))
     .route("/watchlist", watchlistRoutes(deps))
+    .route("/portfolio", portfolioRoutes(deps))
     .route("/swap", swapRoutes(deps))
     .route("/bridge", bridgeRoutes(deps));
 

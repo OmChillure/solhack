@@ -21,7 +21,7 @@ export function AllocationBar({
   legend = true,
   tall = false,
 }: {
-  items: FundTop[]
+  items: Pick<FundTop, 'ticker' | 'weight'>[]
   /** How many holdings the basket has in all (items may be just the top few). */
   total?: number
   show?: number

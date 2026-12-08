@@ -66,6 +66,8 @@ the asset list, token prices and funds, served without sign-in and rate-limited 
 | `GET /api/coins/:id/profile` | categories, CoinGecko notices, on-chain risk facts (trust score, holders, top-10 share, mint/freeze authority, honeypot) | Analyst+ |
 | `GET /api/coins/:id/news` | latest news about the token | Analyst+ |
 | `GET/PUT /api/watchlist`, `DELETE /api/watchlist/:kind/:assetId` | starred assets | none |
+| `GET /api/portfolio` | the user's Tape wallet: holdings priced by CoinGecko, stock tokens marked, all-time profit and loss from its swaps | Analyst+ |
+| `GET /api/portfolio/chart?days=1\|7\|30\|90\|365` | what today's holdings were worth over the range, from each token's price history | Analyst+ |
 | `GET /api/swap/order?inputMint&outputMint&amount&taker` | Jupiter quote + unsigned transaction for a swap inside Solana | none |
 | `POST /api/swap/execute` `{signedTransaction, requestId}` | lands the user-signed swap through Jupiter | none |
 | `GET /api/bridge/quote?toChain&fromToken&toToken&fromAmount&fromAddress&toAddress&slippage` | LI.FI quote + unsigned Solana transaction for a transfer to another chain | none |

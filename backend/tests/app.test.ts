@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { exportSPKI, generateKeyPair, SignJWT } from "jose";
 import { createPrivyAuth, toProfile } from "../src/services/auth";
+import { fundTokens } from "../src/db/schema";
 import { makeApp, planError } from "./helpers";
 
 const TOKEN = "valid:did:privy:alice";
@@ -445,5 +446,115 @@ describe("cross-chain swaps (LI.FI)", () => {
       receivingTx: "https://basescan.org/tx/0xabc",
       explorer: "https://scan.li.fi/tx/x",
     });
+  });
+});
+
+describe("portfolio (CoinGecko wallet data)", () => {
+  const WALLET = "Tape11111111111111111111111111111111111111111";
+  const STOCK = "XsTsLa1111111111111111111111111111111111111";
+  const USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+  const DAY = 86_400_000;
+
+  const bal = (address: string, symbol: string, coinId: string | null, amount: number, price: number | null, change: number | null) => ({
+    network: "solana",
+    address,
+    token_type: address === "11111111111111111111111111111111" ? "native" : "spl",
+    name: symbol,
+    symbol,
+    decimals: 6,
+    coingecko_coin_id: coinId,
+    balance_raw: String(amount * 1e6),
+    balance: String(amount),
+    price_usd: price === null ? null : String(price),
+    value_usd: price === null ? null : String(amount * price),
+    h24_price_change_percentage: change === null ? null : String(change),
+    total_reserve_in_usd: "1000000",
+  });
+
+  const routes = {
+    [`/onchain/wallets/${WALLET}/balances`]: () =>
+      Response.json({
+        data: {
+          attributes: {
+            networks: [{ network: "solana", value_usd: "0", holdings: 4, last_updated_at: "2026-12-07T17:00:00Z" }],
+            balances: [
+              bal(USDC, "USDC", "usd-coin", 500, 1, 0),
+              bal(STOCK, "TSLAx", null, 2, 400, 25), // CoinGecko lacks the id; the stock list has it
+              bal("11111111111111111111111111111111", "SOL", "solana", 10, 20, -20),
+              bal("Spam111111111111111111111111111111111111111", "SCAM", null, 1e9, null, null),
+            ],
+          },
+        },
+      }),
+    [`/onchain/wallets/${WALLET}/pnl`]: () =>
+      Response.json({
+        data: {
+          attributes: {
+            total_realized_pnl_usd: "12.5",
+            total_unrealized_pnl_usd: "100",
+            token_stats: [{ address: STOCK, realized_pnl_usd: "0", unrealized_pnl_usd: "200", average_buy_price_usd: "300", total_buy_usd: "600" }],
+          },
+        },
+      }),
+    "/coins/markets": () => Response.json([{ id: "solana", image: "https://img/sol.png" }]),
+    // $300 → $400 over the range for the stock; SOL flat at $20.
+    "/coins/tesla-xstock/market_chart": () =>
+      Response.json({ prices: Array.from({ length: 31 }, (_, i) => [Date.now() - (30 - i) * DAY, 300 + (100 * i) / 30]) }),
+    "/coins/solana/market_chart": () => Response.json({ prices: Array.from({ length: 31 }, (_, i) => [Date.now() - (30 - i) * DAY, 20]) }),
+  };
+
+  async function signedIn(opts: { wallet?: string | null } = {}) {
+    const ctx = await makeApp({ routes, profiles: { "did:privy:alice": { tapeWallet: opts.wallet === undefined ? WALLET : opts.wallet } } });
+    await ctx.call("/api/auth/sync", { method: "POST", token: TOKEN });
+    await ctx.db.insert(fundTokens).values({ mint: STOCK, key: "TSLA", ticker: "TSLA", issuer: "xstocks", coinId: "tesla-xstock", symbol: "TSLAx", name: "Tesla xStock", icon: "https://img/tsla.png" });
+    return ctx;
+  }
+
+  test("needs sign-in", async () => {
+    const { call } = await makeApp({ routes });
+    expect((await call("/api/portfolio")).status).toBe(401);
+  });
+
+  test("404 until the user has a Tape wallet", async () => {
+    const { call } = await signedIn({ wallet: null });
+    const res = await call("/api/portfolio", { token: TOKEN });
+    expect(res.status).toBe(404);
+  });
+
+  test("holdings priced by CoinGecko, stock tokens recognised, dust hidden, P&L from swaps", async () => {
+    const { call, calls } = await signedIn();
+    const res = await call("/api/portfolio?wallet=SomeoneElse1111111111111111111111111111111", { token: TOKEN });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("x-data-source")).toBe("CoinGecko API");
+    const p = await res.json();
+
+    // Only ever the user's own wallet.
+    expect(calls.every((c) => !c.url.pathname.includes("SomeoneElse"))).toBe(true);
+    expect(p.wallet).toBe(WALLET);
+    expect(p.totalValue).toBe(1500);
+    expect(p.hidden).toBe(1);
+    expect(p.holdings.map((h: { symbol: string }) => h.symbol)).toEqual(["TSLAx", "USDC", "SOL"]);
+    expect(p.holdings[0]).toMatchObject({ kind: "stock", ticker: "TSLA", issuer: "xstocks", coinId: "tesla-xstock", icon: "https://img/tsla.png", avgBuyPrice: 300, unrealizedPnl: 200 });
+    expect(p.holdings[1]).toMatchObject({ kind: "cash", unrealizedPnl: null, avgBuyPrice: null });
+    expect(p.holdings[2]).toMatchObject({ kind: "crypto", icon: "https://img/sol.png" });
+    // Yesterday: TSLAx $640 (+25% → $800), SOL $250 (−20% → $200), USDC $500.
+    expect(p.change24h.usd).toBeCloseTo(160 - 50);
+    expect(p.change24h.pct).toBeCloseTo((110 / 1390) * 100);
+    expect(p.pnl).toEqual({ realized: 12.5, unrealized: 100 });
+  });
+
+  test("chart: today's holdings at past prices, ending at today's total", async () => {
+    const { call } = await signedIn();
+    const res = await call("/api/portfolio/chart?days=30", { token: TOKEN });
+    expect(res.status).toBe(200);
+    const c = await res.json();
+    expect(c.days).toBe(30);
+    expect(c.coverage).toBeCloseTo(1);
+    // 30 days ago: 2 × $300 + 10 × $20 + $500 cash.
+    expect(c.series[0][1]).toBeCloseTo(1300);
+    expect(c.series.at(-1)[1]).toBe(1500);
+    expect(c.series.every((p: [number, number], i: number, s: [number, number][]) => i === 0 || p[0] > s[i - 1]![0])).toBe(true);
+
+    expect((await call("/api/portfolio/chart?days=2", { token: TOKEN })).status).toBe(400);
   });
 });

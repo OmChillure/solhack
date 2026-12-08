@@ -22,7 +22,7 @@ const fmtFull = (t: number) =>
   new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
 
 /**
- * Single-series price area chart (amber, 2px line) with crosshair + tooltip on
+ * Single-series area chart (prices by default) (amber, 2px line) with crosshair + tooltip on
  * hover/touch, arrow-key scrubbing, and a data-table toggle for screen readers.
  */
 export function PriceChart({
@@ -30,11 +30,14 @@ export function PriceChart({
   label,
   height = 280,
   format = usdPrice,
+  valueLabel = 'Price',
 }: {
   series: Series
   label: string
   height?: number
   format?: (v: number) => string
+  /** The data table's value column. */
+  valueLabel?: string
 }) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(640)
@@ -180,7 +183,7 @@ export function PriceChart({
             <thead>
               <tr>
                 <th>Time</th>
-                <th className={thNum}>Price</th>
+                <th className={thNum}>{valueLabel}</th>
               </tr>
             </thead>
             <tbody>
