@@ -121,7 +121,7 @@ export const fundsRoutes = ({ db, coingecko, config }: AppDeps) => {
         }
       }
     } catch {
-      // links are a nice-to-have
+      // Without the list the holdings just aren't linked.
     }
     return out;
   };

@@ -28,7 +28,6 @@ export const fundsRepo = (db: Database) => ({
       });
   },
 
-  /** The newest snapshot of each fund. */
   async latestSnapshots(): Promise<Map<string, Snapshot>> {
     const rows = await db
       .selectDistinctOn([fundSnapshots.fund])
@@ -115,7 +114,6 @@ export const fundsRepo = (db: Database) => ({
     return out;
   },
 
-  /** The stock tokens among `mints`, by mint. */
   async tokensByMint(mints: string[]): Promise<Map<string, StockToken>> {
     if (mints.length === 0) return new Map();
     const rows = await db.select().from(fundTokens).where(inArray(fundTokens.mint, mints));

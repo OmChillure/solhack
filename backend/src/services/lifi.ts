@@ -46,7 +46,7 @@ export interface LifiQuote {
   id: string;
   tool: string;
   toolDetails?: { name?: string; logoURI?: string };
-  action: { fromToken: LifiToken; toToken: LifiToken; slippage: number };
+  action: { fromToken: LifiToken; toToken: LifiToken; slippage: number; fromAddress?: string; toAddress?: string };
   estimate: {
     fromAmount: string;
     toAmount: string;

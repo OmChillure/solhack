@@ -6,7 +6,7 @@ import { btn, CARET, cx, field, linkish, muted, note, panel, select, skelBlock, 
 import { useBridgeQuote, useBridgeStatus, useWalletBalance, type BridgeChain } from '../../hooks/queries'
 import { useTapeWallet } from '../../hooks/useTapeWallet'
 import { shortAddr, usdPrice } from '../../lib/format'
-import { base64ToBytes, fromUnits, LIFI_SOL, shortUnits, signatureToString, SOL_FEE_RESERVE, solscanTx, toUnits, USDC_MINT, USDT_MINT } from '../../lib/solana'
+import { base64ToBytes, fromUnits, LIFI_SOL, shortUnits, signatureToString, solscanTx, spendable, stillGood, toUnits, USDC_MINT, USDT_MINT } from '../../lib/solana'
 
 /** What can leave the Tape wallet. SOL uses LI.FI's native-SOL address. */
 const FROM = [
@@ -68,7 +68,9 @@ export function BridgeTool() {
   const bal = useWalletBalance(owner, fromMint)
   const balance = bal.data?.amount ?? 0n
   const units = toUnits(debounced, from.decimals)
-  const tooMuch = units != null && units > balance
+  const canSpend = spendable(balance, fromMint === LIFI_SOL)
+  const tooMuch = units != null && units > canSpend
+  const needsFeeSol = tooMuch && units != null && units <= balance
   const addressOk = EVM_ADDRESS.test(toAddress.trim())
 
   const quote = useBridgeQuote(
@@ -94,21 +96,25 @@ export function BridgeTool() {
   }
 
   const setMax = () => {
-    const spendable = fromMint === LIFI_SOL ? (balance > SOL_FEE_RESERVE ? balance - SOL_FEE_RESERVE : 0n) : balance
-    const text = spendable > 0n ? fromUnits(spendable, from.decimals) : ''
+    const text = canSpend > 0n ? fromUnits(canSpend, from.decimals) : ''
     setAmount(text)
     setDebounced(text)
     reset()
   }
 
   async function send() {
-    if (!wallet) return
+    if (!wallet || !q) return
+    const shown = q.toAmount
     setSending(true)
     setError(null)
     try {
       // A fresh quote right before signing, so its blockhash hasn't expired.
       const fresh = await quote.refetch()
       if (!fresh.data) throw fresh.error ?? new Error('Could not get a fresh quote')
+      if (!stillGood(shown, fresh.data.toAmount)) {
+        setError('The amount you would receive dropped by more than 1%. Check the new quote and send again.')
+        return
+      }
       const { signature } = await signAndSendTransaction({ transaction: base64ToBytes(fresh.data.transaction), wallet, chain: 'solana:mainnet' })
       setSent({ signature: signatureToString(signature), chain: chainId })
       setAmount('')
@@ -123,6 +129,7 @@ export function BridgeTool() {
 
   let action: string
   if (!units) action = `Enter how much ${from.symbol} to send`
+  else if (needsFeeSol) action = 'Leave 0.01 SOL for network fees'
   else if (tooMuch) action = `Not enough ${from.symbol}`
   else if (!addressOk) action = `Enter a ${chain.name} address`
   else if (sending) action = 'Confirm in wallet…'

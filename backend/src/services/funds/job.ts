@@ -312,7 +312,6 @@ export interface LastRun {
   report?: unknown;
 }
 
-/** Should a run start now, given the last one? */
 export function isDue(now: Date, last: LastRun | null): boolean {
   if (!last) return true;
   const age = now.getTime() - last.startedAt.getTime();

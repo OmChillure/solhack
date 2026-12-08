@@ -121,24 +121,6 @@ describe("CoinGecko proxy", () => {
     expect(res.status).toBe(429);
   });
 
-  test("ohlcv charts the chain with the most recent volume, oldest candle first", async () => {
-    const { call, calls } = await makeApp({
-      routes: {
-        "/coins/nvidia-xstock": () => Response.json({ platforms: { ethereum: "0xabc", solana: "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh" } }),
-        "/onchain/networks/eth/tokens/0xabc/ohlcv/hour": () => Response.json({ data: { attributes: { ohlcv_list: [[200, 9, 9, 9, 9, 1]] } } }),
-        "/onchain/networks/solana/tokens/Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh/ohlcv/hour": () =>
-          Response.json({ data: { attributes: { ohlcv_list: [[200, 2, 3, 1, 2.5, 10], [100, 1, 2, 0.5, 2, 5]] } } }),
-      },
-    });
-
-    const body = await (await call("/api/coins/nvidia-xstock/ohlcv?tf=4h", { token: TOKEN })).json();
-
-    expect(body.network).toBe("solana");
-    expect(body.candles.map((k: { time: number }) => k.time)).toEqual([100, 200]);
-    expect(body.candles[1]).toEqual({ time: 200, open: 2, high: 3, low: 1, close: 2.5, volume: 10 });
-    expect(calls.filter((x) => x.url.pathname.includes("/ohlcv/")).every((x) => x.url.searchParams.get("aggregate") === "4")).toBe(true);
-  });
-
   test("profile merges CoinGecko categories/notices with on-chain risk facts from the most-held chain", async () => {
     const info = (count: number, score: number) => () =>
       Response.json({ data: { attributes: { gt_score: score, gt_verified: true, holders: { count, distribution_percentage: { top_10: "66.3" } }, mint_authority: "yes", freeze_authority: "no", is_honeypot: "no" } } });
@@ -330,6 +312,8 @@ describe("swaps on Solana (Jupiter)", () => {
         "/tokens/v2/search": tokens,
         "/swap/v2/order": () =>
           Response.json({
+            inputMint: USDC,
+            outputMint: XSTOCK,
             inAmount: "1000000",
             outAmount: "400000",
             otherAmountThreshold: "398000",
@@ -362,6 +346,17 @@ describe("swaps on Solana (Jupiter)", () => {
     expect(hit.url.origin).toBe("https://api.jup.ag");
     expect(hit.url.searchParams.get("taker")).toBe(WALLET);
     expect(hit.headers.has("x-api-key")).toBe(false);
+  });
+
+  test("an order for a different swap than requested is refused", async () => {
+    const { call } = await makeApp({
+      routes: {
+        "/tokens/v2/search": tokens,
+        "/swap/v2/order": () =>
+          Response.json({ inputMint: USDC, outputMint: USDC, inAmount: "1000000", outAmount: "1", otherAmountThreshold: "1", feeBps: 0, transaction: "AQID", requestId: "r", router: "metis" }),
+      },
+    });
+    expect((await call(order, { token: TOKEN })).status).toBe(502);
   });
 
   test("bad amount → 400 before calling Jupiter", async () => {
@@ -413,7 +408,7 @@ describe("cross-chain swaps (LI.FI)", () => {
             id: "q1",
             tool: "mayan",
             toolDetails: { name: "Mayan" },
-            action: { fromToken: { address: USDC, symbol: "USDC", decimals: 6, priceUSD: "1" }, toToken: { address: BASE_USDC, symbol: "USDC", decimals: 6, priceUSD: "1" }, slippage: 0.005 },
+            action: { fromToken: { address: USDC, symbol: "USDC", decimals: 6, priceUSD: "1" }, toToken: { address: BASE_USDC, symbol: "USDC", decimals: 6, priceUSD: "1" }, slippage: 0.005, fromAddress: WALLET, toAddress: EVM },
             estimate: { fromAmount: "10000000", toAmount: "9950000", toAmountMin: "9900000", executionDuration: 30, feeCosts: [{ amountUSD: "0.03" }], gasCosts: [{ amountUSD: "0.01" }] },
             transactionRequest: { data: "AQID" },
           }),
@@ -425,6 +420,23 @@ describe("cross-chain swaps (LI.FI)", () => {
     const hit = calls.find((c) => c.url.pathname === "/v1/quote")!;
     expect(hit.url.origin).toBe("https://li.quest");
     expect(Object.fromEntries(hit.url.searchParams)).toMatchObject({ fromChain: "SOL", toChain: "BAS", toAddress: EVM });
+  });
+
+  test("a quote that doesn't send to the requested address is refused", async () => {
+    const { call } = await makeApp({
+      routes: {
+        "/v1/quote": () =>
+          Response.json({
+            id: "q1",
+            tool: "mayan",
+            action: { fromToken: { address: USDC, symbol: "USDC", decimals: 6 }, toToken: { address: BASE_USDC, symbol: "USDC", decimals: 6 }, slippage: 0.005, toAddress: "0x2222222222222222222222222222222222222222" },
+            estimate: { fromAmount: "10000000", toAmount: "9950000", toAmountMin: "9900000" },
+            transactionRequest: { data: "AQID" },
+          }),
+      },
+    });
+    expect((await call(quote, { token: TOKEN })).status).toBe(502);
+    expect((await call(`${quote}&slippage=0.2`, { token: TOKEN })).status).toBe(400);
   });
 
   test("rejects a Solana address as the destination", async () => {
@@ -450,7 +462,7 @@ describe("cross-chain swaps (LI.FI)", () => {
 });
 
 describe("portfolio (CoinGecko wallet data)", () => {
-  const WALLET = "Tape11111111111111111111111111111111111111111";
+  const WALLET = "Tape1111111111111111111111111111111111111111";
   const STOCK = "XsTsLa1111111111111111111111111111111111111";
   const USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
   const DAY = 86_400_000;

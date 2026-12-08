@@ -1,11 +1,3 @@
-/** [unix seconds, open, high, low, close, volume USD] */
-export type OhlcvRow = [number, number, number, number, number, number];
-
-/** Rows come newest first. */
-export interface Ohlcv {
-  data?: { attributes?: { ohlcv_list?: OhlcvRow[] } };
-}
-
 export interface CoinInfo {
   platforms?: Record<string, string>;
   categories?: string[];

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { fundsRepo } from "../db/funds";
 import { usersRepo } from "../db/users";
 import { notFound } from "../lib/errors";
+import { solAddress } from "../lib/schemas";
 import { validate } from "../lib/validate";
 import { CHART_DAYS, loadPortfolio, valueHistory } from "../services/portfolio";
 import type { AppDeps, AppEnv } from "../types";
@@ -15,7 +16,7 @@ export const portfolioRoutes = ({ db, coingecko }: AppDeps) => {
   // Only ever the user's own wallet, read from their account, never an address from the request.
   const portfolioOf = async (privyDid: string) => {
     const wallet = (await users.findByDid(privyDid))?.walletAddress;
-    if (!wallet) throw notFound("Your Tape wallet isn't set up yet");
+    if (!wallet || !solAddress.safeParse(wallet).success) throw notFound("Your Tape wallet isn't set up yet");
     return loadPortfolio(coingecko, wallet, (mints) => funds.tokensByMint(mints));
   };
 

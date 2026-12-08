@@ -23,7 +23,6 @@ interface Base {
   tagline: string;
   /** The rule, in plain words. */
   rule: string;
-  /** At most this many stocks. */
   maxNames: number;
   /** No stock above this share of the basket (0–1). */
   cap: number;
@@ -31,7 +30,6 @@ interface Base {
 
 export interface CopyFund extends Base {
   kind: "copy";
-  /** The fund copied. */
   source: string;
 }
 
@@ -105,7 +103,6 @@ export const FUNDS: FundDef[] = [
   },
 ];
 
-/** Listing rules. */
 export const RULES = {
   /**
    * A copy fund needs at least this share of the real fund (by weight) to have a Solana token. The
@@ -344,7 +341,6 @@ export function fill(def: FundDef, ranked: Candidate[], market: Market): BuiltBa
   };
 }
 
-/** Fewest stocks a basket may list with. */
 export const minHoldings = (def: FundDef) => Math.max(RULES.minNames, Math.ceil(def.maxNames * RULES.minFill));
 
 /** Why a basket shouldn't be listed, or null when it passes every rule. */

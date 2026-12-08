@@ -62,7 +62,6 @@ the asset list, token prices and funds, served without sign-in and rate-limited 
 | `GET /api/auth/me` | current user row + session expiry | none |
 | `GET /api/rwa/:id` | asset + every tokenized version and its chains | Demo |
 | `GET /api/coins/:id`, `/api/coins/:id/chart?days=` | one token, its price history | Demo |
-| `GET /api/coins/:id/ohlcv?tf=5m\|15m\|1h\|4h\|1d` | candles + volume from the token's most liquid DEX pool (the chain with the most recent volume) | Analyst+ |
 | `GET /api/coins/:id/profile` | categories, CoinGecko notices, on-chain risk facts (trust score, holders, top-10 share, mint/freeze authority, honeypot) | Analyst+ |
 | `GET /api/coins/:id/news` | latest news about the token | Analyst+ |
 | `GET/PUT /api/watchlist`, `DELETE /api/watchlist/:kind/:assetId` | starred assets | none |

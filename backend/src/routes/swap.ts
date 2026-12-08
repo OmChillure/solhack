@@ -1,12 +1,10 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { HttpError } from "../lib/errors";
+import { baseUnits, solAddress } from "../lib/schemas";
 import { validate } from "../lib/validate";
 import type { JupiterToken } from "../services/jupiter";
 import type { AppDeps, AppEnv } from "../types";
-
-/** A Solana address or mint: base58, 32–44 characters. */
-const solAddress = z.string().regex(/^[1-9A-HJ-NP-Za-km-z]{32,44}$/, "must be a Solana address");
 
 /**
  * Swaps on Solana through Jupiter (stock tokens and anything else). The order carries an unsigned
@@ -38,7 +36,7 @@ export const swapRoutes = ({ jupiter }: AppDeps) => {
         z.object({
           inputMint: solAddress,
           outputMint: solAddress,
-          amount: z.string().regex(/^[1-9]\d{0,30}$/, "must be a whole number of base units"),
+          amount: baseUnits,
           taker: solAddress,
         }),
       ),
@@ -48,6 +46,10 @@ export const swapRoutes = ({ jupiter }: AppDeps) => {
 
         const [order, [input, output]] = await Promise.all([jupiter.order(q), tokens([q.inputMint, q.outputMint])]);
         if (!order.transaction) throw new HttpError(502, "UPSTREAM_ERROR", "Jupiter returned an order without a transaction");
+        // The user signs whatever comes back: it must be the swap they asked for.
+        if (order.inputMint !== q.inputMint || order.outputMint !== q.outputMint || order.inAmount !== q.amount || !(BigInt(order.outAmount || "0") > 0n)) {
+          throw new HttpError(502, "UPSTREAM_ERROR", "Jupiter's order doesn't match the swap requested");
+        }
 
         const token = (t: JupiterToken) => ({ mint: t.id, symbol: t.symbol, decimals: t.decimals, priceUSD: t.usdPrice ?? null, icon: t.icon ?? null });
         const networkLamports = (order.signatureFeeLamports ?? 0) + (order.prioritizationFeeLamports ?? 0) + (order.rentFeeLamports ?? 0);

@@ -134,7 +134,6 @@ export const fundReturns = pgTable("fund_returns", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }).enableRLS();
 
-/** One run of the daily funds job. */
 export const fundRuns = pgTable("fund_runs", {
   id: serial("id").primaryKey(),
   startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),

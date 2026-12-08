@@ -4,7 +4,7 @@ import { bool, cgId, cgIds, days, marketOrder, page, perPage, priceChangePct } f
 import { HttpError } from "../lib/errors";
 import { validate } from "../lib/validate";
 import { TTL } from "../services/coingecko";
-import type { CoinInfo, Ohlcv, OhlcvRow, TokenInfo } from "../services/coingecko-types";
+import type { CoinInfo, TokenInfo } from "../services/coingecko-types";
 import type { AppDeps, AppEnv } from "../types";
 
 const vsCurrency = z.string().regex(/^[a-z]{2,10}$/).default("usd");
@@ -17,14 +17,6 @@ const NETWORKS: [platform: string, network: string][] = [
   ["binance-smart-chain", "bsc"],
   ["arbitrum-one", "arbitrum"],
 ];
-
-const TIMEFRAMES = {
-  "5m": { timeframe: "minute", aggregate: 5 },
-  "15m": { timeframe: "minute", aggregate: 15 },
-  "1h": { timeframe: "hour", aggregate: 1 },
-  "4h": { timeframe: "hour", aggregate: 4 },
-  "1d": { timeframe: "day", aggregate: 1 },
-} as const;
 
 type Cg = AppDeps["coingecko"];
 
@@ -98,39 +90,6 @@ export const coinRoutes = (deps: AppDeps) => {
       validate("param", z.object({ id: cgId })),
       validate("query", z.object({ vs_currency: vsCurrency, days, interval: z.enum(["hourly", "daily"]).optional() })),
       async (c) => c.json(await cg.get(`/coins/${c.req.valid("param").id}/market_chart`, c.req.valid("query"), TTL.slow)),
-    )
-    // Candles + volume from the token's most liquid DEX pool (GeckoTerminal).
-    .get(
-      "/:id/ohlcv",
-      validate("param", z.object({ id: cgId })),
-      validate("query", z.object({ tf: z.enum(["5m", "15m", "1h", "4h", "1d"]).default("1h") })),
-      async (c) => {
-        const { id } = c.req.valid("param");
-        const { timeframe, aggregate } = TIMEFRAMES[c.req.valid("query").tf];
-
-        const coin = await coinInfo(cg, id);
-
-        const charts = await perChain(coin, async (network, address) => {
-          const res = await cg.get<Ohlcv>(`/onchain/networks/${network}/tokens/${address}/ohlcv/${timeframe}`, { aggregate, limit: 1000, currency: "usd" }, TTL.market);
-
-          return res.data?.attributes?.ohlcv_list ?? [];
-        });
-
-        // A token can trade on several chains; chart the one with the most recent volume.
-        const recentVolume = (list: OhlcvRow[]) => list.slice(0, 48).reduce((sum, k) => sum + k[5], 0);
-        const best = charts.filter((t) => t.value.length).sort((a, b) => recentVolume(b.value) - recentVolume(a.value))[0];
-
-        if (best) {
-          const candles = best.value
-            .map(([time, open, high, low, close, volume]) => ({ time, open, high, low, close, volume }))
-            .sort((a, b) => a.time - b.time)
-            .filter((k, i, all) => i === 0 || k.time !== all[i - 1]!.time);
-
-          return c.json({ network: best.network, address: best.address, candles });
-        }
-
-        throw new HttpError(404, "NOT_FOUND", `No on-chain candles for ${id}`);
-      },
     )
 
     .get("/:id/profile", validate("param", z.object({ id: cgId })), async (c) => {

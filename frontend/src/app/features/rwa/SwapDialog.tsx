@@ -14,9 +14,10 @@ import {
   quoteAssetsFor,
   type QuoteAsset,
   shortUnits,
-  SOL_FEE_RESERVE,
   SOL_MINT,
   solscanTx,
+  spendable,
+  stillGood,
   STABLE_MINTS,
   toUnits,
   USDC_MINT,
@@ -144,7 +145,10 @@ export function SwapDialog({ target, initialSide, onClose }: { target: SwapTarge
   const to = buying ? { mint: target.mint, symbol: target.symbol } : { mint: quoteMint, symbol: quoteAsset.symbol }
 
   const units = from.decimals == null ? null : toUnits(debounced, from.decimals)
-  const tooMuch = units != null && units > from.balance
+  const canSpend = spendable(from.balance, from.mint === SOL_MINT)
+  const tooMuch = units != null && units > canSpend
+  // Enough SOL for the swap but not for the network fee on top.
+  const needsFeeSol = tooMuch && units != null && units <= from.balance
   const lowSol = solBal.data != null && solBal.data.amount < MIN_SOL_FOR_FEES
 
   const busy = status.kind === 'signing'
@@ -170,8 +174,7 @@ export function SwapDialog({ target, initialSide, onClose }: { target: SwapTarge
   /** Share of the balance, keeping some SOL back for fees. */
   const setShare = (pct: number) => {
     if (from.decimals == null) return
-    const spendable = from.mint === SOL_MINT ? (from.balance > SOL_FEE_RESERVE ? from.balance - SOL_FEE_RESERVE : 0n) : from.balance
-    const v = (spendable * BigInt(pct)) / 100n
+    const v = (canSpend * BigInt(pct)) / 100n
     setText(v > 0n ? fromUnits(v, from.decimals) : '')
   }
 
@@ -181,12 +184,17 @@ export function SwapDialog({ target, initialSide, onClose }: { target: SwapTarge
   }
 
   async function submit() {
-    if (!wallet) return
+    if (!wallet || !q) return
+    const shown = q.outAmount
     setStatus({ kind: 'signing' })
     try {
       // A fresh order right before signing, so the price and blockhash still hold.
       const fresh = await quote.refetch()
       if (!fresh.data) throw fresh.error ?? new Error('Could not get a fresh price')
+      if (!stillGood(shown, fresh.data.outAmount)) {
+        setStatus({ kind: 'error', message: 'The price moved by more than 1%. Check the new amount and confirm again.' })
+        return
+      }
       const { signedTransaction } = await signTransaction({
         transaction: base64ToBytes(fresh.data.transaction),
         wallet,
@@ -219,6 +227,7 @@ export function SwapDialog({ target, initialSide, onClose }: { target: SwapTarge
 
   let action: string
   if (!units) action = buying ? `Enter how much ${from.symbol} to spend` : `Enter how much ${target.symbol} to sell`
+  else if (needsFeeSol) action = 'Leave 0.01 SOL for network fees'
   else if (tooMuch) action = `Not enough ${from.symbol}`
   else if (busy) action = 'Confirm in wallet…'
   else if (!q) action = 'Getting best price…'

@@ -136,7 +136,6 @@ export async function loadPortfolio(
   });
   holdings.sort((a, b) => b.value - a.value);
 
-  // Logos: CoinGecko's, else the stock list's.
   const ids = [...new Set(holdings.flatMap((h) => (h.coinId ? [h.coinId] : [])))];
   if (ids.length) {
     const markets = await cg

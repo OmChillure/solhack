@@ -18,3 +18,9 @@ export const marketOrder = z
   .optional();
 
 export const assetType = z.enum(["stock", "commodity", "etf"]).optional();
+
+/** A Solana address or mint: base58, 32–44 characters. */
+export const solAddress = z.string().regex(/^[1-9A-HJ-NP-Za-km-z]{32,44}$/, "must be a Solana address");
+export const evmAddress = z.string().regex(/^0x[0-9a-fA-F]{40}$/, "must be an EVM address (0x…)");
+/** A token amount in its smallest unit. */
+export const baseUnits = z.string().regex(/^[1-9]\d{0,30}$/, "must be a whole number of base units");

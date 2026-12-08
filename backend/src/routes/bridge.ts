@@ -1,14 +1,13 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { HttpError } from "../lib/errors";
+import { baseUnits, evmAddress, solAddress } from "../lib/schemas";
 import { validate } from "../lib/validate";
 import type { AppDeps, AppEnv } from "../types";
 
 /** Chains a Tape wallet can send to, by LI.FI chain key. The Tape wallet is a Solana wallet, so Solana is always the source. */
 export const BRIDGE_CHAINS = ["ETH", "BAS", "ARB", "OPT", "POL", "BSC"] as const;
 
-const solAddress = z.string().regex(/^[1-9A-HJ-NP-Za-km-z]{32,44}$/, "must be a Solana address");
-const evmAddress = z.string().regex(/^0x[0-9a-fA-F]{40}$/, "must be an EVM address (0x…)");
 
 const sumUsd = (costs: { amountUSD?: string }[] = []) => costs.reduce((s, c) => s + (Number(c.amountUSD) || 0), 0);
 
@@ -23,10 +22,10 @@ export const bridgeRoutes = ({ lifi }: AppDeps) =>
           toChain: z.enum(BRIDGE_CHAINS),
           fromToken: solAddress,
           toToken: evmAddress,
-          fromAmount: z.string().regex(/^[1-9]\d{0,30}$/, "must be a whole number of base units"),
+          fromAmount: baseUnits,
           fromAddress: solAddress,
           toAddress: evmAddress,
-          slippage: z.coerce.number().min(0.0001).max(0.5).default(0.005),
+          slippage: z.coerce.number().min(0.0001).max(0.05).default(0.005),
         }),
       ),
       async (c) => {
@@ -34,6 +33,12 @@ export const bridgeRoutes = ({ lifi }: AppDeps) =>
         const quote = await lifi.quote({ ...q, fromChain: "SOL" });
         const tx = quote.transactionRequest?.data;
         if (!tx) throw new HttpError(502, "UPSTREAM_ERROR", "LI.FI returned a quote without a transaction");
+        // The user signs whatever comes back: it must move their tokens to the address they gave.
+        const same = (a: string | undefined, b: string) => a?.toLowerCase() === b.toLowerCase();
+        const a = quote.action;
+        if (!same(a.fromToken.address, q.fromToken) || !same(a.toToken.address, q.toToken) || !same(a.toAddress, q.toAddress) || quote.estimate.fromAmount !== q.fromAmount) {
+          throw new HttpError(502, "UPSTREAM_ERROR", "LI.FI's quote doesn't match the transfer requested");
+        }
 
         const token = (t: (typeof quote.action)["fromToken"]) => ({
           address: t.address,

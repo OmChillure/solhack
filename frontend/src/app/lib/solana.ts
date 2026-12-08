@@ -34,6 +34,12 @@ export const quoteAssetsFor = (mint: string, issuer?: string): readonly QuoteAss
 /** SOL kept back on "Max" so the wallet can still pay network fees and rent. */
 export const SOL_FEE_RESERVE = 10_000_000n // 0.01 SOL
 
+/** What can be spent of a balance: all of a token, SOL minus the fee reserve. */
+export const spendable = (balance: bigint, isSol: boolean) => (!isSol ? balance : balance > SOL_FEE_RESERVE ? balance - SOL_FEE_RESERVE : 0n)
+
+/** A re-fetched quote may be signed only if it still gives at least 99% of what the user was shown. */
+export const stillGood = (shown: string, fresh: string) => BigInt(fresh) * 100n >= BigInt(shown) * 99n
+
 export interface Balance {
   /** Smallest units. */
   amount: bigint
