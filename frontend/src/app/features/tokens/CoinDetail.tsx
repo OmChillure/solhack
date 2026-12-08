@@ -63,7 +63,7 @@ export function CoinDetail({ id, onBack }: { id: string; onBack: () => void }) {
       <section className={detailSection}>
         <div className={sectionHead}>
           <h3>Price</h3>
-          <Segmented<Range> label="Chart range" value={days} onChange={setDays} options={RANGES.map((r) => ({ ...r }))} />
+          <Segmented<Range> variant="tabs" label="Chart range" value={days} onChange={setDays} options={RANGES.map((r) => ({ ...r }))} />
         </div>
         {chart.isError ? (
           <ErrorNote error={chart.error} what="Price history" onRetry={() => chart.refetch()} />

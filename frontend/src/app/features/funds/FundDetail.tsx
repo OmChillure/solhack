@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AssetIcon } from '../../components/ui/bits'
+import { AssetIcon, SideSwitch } from '../../components/ui/bits'
 import { BackButton } from '../../components/ui/BackButton'
 import { Change } from '../../components/ui/Change'
 import { ErrorNote } from '../../components/ui/ErrorNote'
@@ -71,23 +71,7 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
 
   const tradeCard = (
     <aside className={cx(panel, 'flex flex-col gap-5')} aria-label="Buy or sell">
-      <div className="grid grid-cols-2 gap-2" role="tablist" aria-label="Buy or sell">
-        {(['buy', 'sell'] as const).map((side) => (
-          <button
-            key={side}
-            type="button"
-            role="tab"
-            aria-selected={tradeSide === side}
-            onClick={() => setTradeSide(side)}
-            className={cx(
-              'h-10 rounded-[10px] border-0 text-[14px] font-medium capitalize cursor-pointer transition-colors duration-150 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
-          tradeSide !== side ? 'bg-surface-2 text-fg-3 hover:text-fg' : side === 'buy' ? 'bg-good text-white font-semibold' : 'bg-bad text-white font-semibold',
-            )}
-          >
-            {side}
-          </button>
-        ))}
-      </div>
+      <SideSwitch value={tradeSide} onChange={setTradeSide} />
       <label className="grid gap-2">
         <span className="text-[13px] text-fg-3">Amount</span>
         <span className="flex items-center h-12 px-4 rounded-[12px] border border-hair bg-surface focus-within:border-hair-strong">

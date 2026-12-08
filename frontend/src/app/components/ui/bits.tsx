@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { cx, miniBtn, seg, segBtn, skel, skelLg } from './styles'
+import { cx, miniBtn, seg, segBtn, sideBtn, skel, skelLg, tabBtn, tabs } from './styles'
 
 export function StatTile({ label, value, sub, loading }: { label: string; value: ReactNode; sub?: ReactNode; loading?: boolean }) {
   return (
@@ -81,24 +81,42 @@ export function Segmented<T extends string>({
   options,
   onChange,
   label,
+  variant = 'boxed',
 }: {
   value: T
   options: { value: T; label: string }[]
   onChange: (v: T) => void
   label: string
+  /** 'tabs' is the underline style every chart range picker uses. */
+  variant?: 'boxed' | 'tabs'
 }) {
   return (
-    <div className={seg} role="radiogroup" aria-label={label}>
+    <div className={variant === 'tabs' ? tabs : seg} role="radiogroup" aria-label={label}>
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
           role="radio"
           aria-checked={value === o.value}
-          className={segBtn(value === o.value)}
+          className={variant === 'tabs' ? tabBtn(value === o.value) : segBtn(value === o.value)}
           onClick={() => onChange(o.value)}
         >
           {o.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export type TradeSide = 'buy' | 'sell'
+
+/** The one Buy/Sell switch: fund page card and the swap dialog. */
+export function SideSwitch({ value, onChange }: { value: TradeSide; onChange: (v: TradeSide) => void }) {
+  return (
+    <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Buy or sell">
+      {(['buy', 'sell'] as const).map((side) => (
+        <button key={side} type="button" role="radio" aria-checked={value === side} onClick={() => onChange(side)} className={sideBtn(side, value === side)}>
+          {side === 'buy' ? 'Buy' : 'Sell'}
         </button>
       ))}
     </div>

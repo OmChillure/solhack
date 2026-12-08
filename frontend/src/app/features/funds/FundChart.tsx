@@ -1,7 +1,7 @@
 import { useId, useMemo, useState, type PointerEvent, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../lib/api'
-import { cx } from '../../components/ui/styles'
+import { cx, tabBtn, tabs } from '../../components/ui/styles'
 
 export const PERIODS = [
   { key: '1', label: '24H', long: '24 hours' },
@@ -127,7 +127,7 @@ export function FundChart({ slug, name, holdings, period, onPeriod, headline }: 
   return (
     <div>
       <div className="mb-4 flex items-center justify-between gap-3">
-        <div className="flex gap-5" role="tablist" aria-label="Chart period">
+        <div className={tabs} role="tablist" aria-label="Chart period">
           {PERIODS.map((p) => (
             <button
               key={p.key}
@@ -138,10 +138,7 @@ export function FundChart({ slug, name, holdings, period, onPeriod, headline }: 
                 onPeriod(p.key)
                 setHover(null)
               }}
-              className={cx(
-                'h-8 px-0 border-0 border-b-2 bg-transparent text-[14px] font-medium cursor-pointer transition-colors duration-150 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
-                period === p.key ? 'border-fg text-fg font-semibold' : 'border-transparent text-fg-3 hover:text-fg',
-              )}
+              className={tabBtn(period === p.key)}
             >
               {p.label}
             </button>

@@ -27,7 +27,6 @@ import {
   sectionHead,
   select,
   skelBlock,
-  small,
   tiles,
 } from '../../components/ui/styles'
 
@@ -152,7 +151,7 @@ function TokenChart({ tokenId, label, picker }: { tokenId: string; label: string
     <section className={cx(panel, detailSection)} aria-label="Price chart">
       <div className={sectionHead}>
         {picker}
-        <Segmented<Range> label="Chart range" value={days} onChange={setDays} options={RANGES.map((r) => ({ ...r }))} />
+        <Segmented<Range> variant="tabs" label="Chart range" value={days} onChange={setDays} options={RANGES.map((r) => ({ ...r }))} />
       </div>
       {chart.isError ? (
         <ErrorNote error={chart.error} what="Price history" onRetry={() => chart.refetch()} />
@@ -161,7 +160,7 @@ function TokenChart({ tokenId, label, picker }: { tokenId: string; label: string
       ) : (
         <>
           <PriceChart series={chart.data.prices} label={label} />
-          <p className={cx(muted, small, 'm-0')}>Price history by CoinGecko.</p>
+          <p className="m-0 text-[12px] text-fg-3">Source: CoinGecko API</p>
         </>
       )}
     </section>

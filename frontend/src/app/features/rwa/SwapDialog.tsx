@@ -1,7 +1,7 @@
 import { useSignTransaction, useWallets } from '@privy-io/react-auth/solana'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { AssetIcon, Segmented } from '../../components/ui/bits'
+import { AssetIcon, SideSwitch } from '../../components/ui/bits'
 import { ErrorNote } from '../../components/ui/ErrorNote'
 import { useConnect } from '../../hooks/useConnect'
 import { executeSwap, useSwapOrder, useTokenPrices, useTokenScale, useWalletBalance } from '../../hooks/queries'
@@ -284,15 +284,7 @@ export function SwapDialog({ target, initialSide, onClose }: { target: SwapTarge
         ) : (
           <>
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-              <Segmented<Side>
-                label="Side"
-                value={side}
-                onChange={switchSide}
-                options={[
-                  { value: 'buy', label: 'Buy' },
-                  { value: 'sell', label: 'Sell' },
-                ]}
-              />
+              <div className="w-[220px]"><SideSwitch value={side} onChange={switchSide} /></div>
               {headlineRate && <span className="text-[13px] font-semibold tabular-nums text-accent-text">{headlineRate}</span>}
             </div>
 
