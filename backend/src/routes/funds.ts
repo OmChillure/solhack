@@ -91,7 +91,7 @@ const NOTES = [
 const DAY = 86_400_000;
 /** The chart uses the biggest holdings until they make up this share of the basket (CoinGecko calls are cached). */
 const CHART_WEIGHT = 0.85;
-const CHART_MAX = 15;
+const CHART_MAX = 30;
 
 /**
  * Today's basket over the last `days`, as percent change from the start, one point a day: the biggest
