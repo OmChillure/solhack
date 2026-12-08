@@ -4,13 +4,13 @@ import { api } from '../../lib/api'
 import { cx } from '../../components/ui/styles'
 
 export const PERIODS = [
+  { key: '30', label: '1M', long: '1 month' },
   { key: '90', label: '3M', long: '3 months' },
-  { key: '365', label: '1Y', long: '1 year' },
 ] as const
 export type Period = (typeof PERIODS)[number]['key']
 
 const W = 800
-const H = 405
+const H = 260
 const PAD = 8
 
 const useFundChart = (slug: string, days: Period) =>
@@ -37,9 +37,10 @@ export function FundChart({ slug, name, period, onPeriod }: { slug: string; name
     const vals = points.map((p) => p[1])
     const min = Math.min(...vals)
     const max = Math.max(...vals)
-    const span = max - min || 1
+    const span = (max - min || 1) * 1.3
+    const lo = min - (span / 1.3) * 0.15
     const step = (W - PAD * 2) / (points.length - 1)
-    const coords = points.map((p, i) => [PAD + i * step, PAD + (H - PAD * 2) * (1 - (p[1] - min) / span)] as const)
+    const coords = points.map((p, i) => [PAD + i * step, PAD + (H - PAD * 2) * (1 - (p[1] - lo) / span)] as const)
     const line = coords.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ')
     const area = `${line} L${coords.at(-1)![0].toFixed(1)},${H} L${PAD},${H} Z`
     return { coords, line, area, step, min, max }
@@ -57,7 +58,7 @@ export function FundChart({ slug, name, period, onPeriod }: { slug: string; name
 
   return (
     <div>
-      <div className="mb-4 flex items-center justify-between gap-3">
+      <div className="mb-4 flex items-center gap-3">
         <div className="flex gap-[6px]" role="tablist" aria-label="Chart period">
           {PERIODS.map((p) => (
             <button
@@ -78,11 +79,6 @@ export function FundChart({ slug, name, period, onPeriod }: { slug: string; name
             </button>
           ))}
         </div>
-        {geo && (
-          <p className="m-0 text-[12px] text-fg-3 tabular-nums">
-            {pct(geo.min)} – {pct(geo.max)}
-          </p>
-        )}
       </div>
 
       <div className="relative">
@@ -102,7 +98,7 @@ export function FundChart({ slug, name, period, onPeriod }: { slug: string; name
               </linearGradient>
             </defs>
             <path d={geo.area} fill={`url(#${gradId})`} />
-            <path d={geo.line} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinejoin="round" />
+            <path d={geo.line} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" />
             {last && (
               <>
                 <circle cx={last[0]} cy={last[1]} r="7" fill="var(--accent)" opacity="0.2" className="animate-pulse motion-reduce:animate-none" />
@@ -117,7 +113,7 @@ export function FundChart({ slug, name, period, onPeriod }: { slug: string; name
             )}
           </svg>
         ) : (
-          <div className="aspect-[800/405] w-full grid place-items-center rounded-[12px] bg-surface-2 text-[12px] text-fg-3">
+          <div className="aspect-[800/260] w-full grid place-items-center rounded-[12px] bg-surface-2 text-[12px] text-fg-3">
             {chart.isError ? 'Chart unavailable right now' : chart.isLoading ? '' : 'Not enough price history yet'}
           </div>
         )}

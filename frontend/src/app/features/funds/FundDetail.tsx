@@ -25,8 +25,8 @@ import {
 import { usdPrice } from '../../lib/format'
 import { useFund } from './api'
 import { ISSUER_LABEL, pctOf } from './format'
-import { AllocationBar, LogoStack, MoveLine } from './parts'
-import { FundChart, PERIODS, type Period } from './FundChart'
+import { AllocationBar, MoveLine } from './parts'
+import { FundChart, type Period } from './FundChart'
 
 const REBALANCE_LABEL = { in: 'Added', out: 'Removed', up: 'Raised', down: 'Cut' } as const
 
@@ -34,7 +34,7 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
   const fund = useFund(slug)
   // The holding hovered in the table or the allocation bar; both highlight it.
   const [active, setActive] = useState<string | null>(null)
-  const [period, setPeriod] = useState<Period>('365')
+  const [period, setPeriod] = useState<Period>('30')
 
   if (!fund.data)
     return (
@@ -73,15 +73,22 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
             {src && <span className="h-7 px-[10px] inline-flex items-center rounded-full bg-surface-2 text-[13px] font-medium" title={src.name}>Copies {src.fund}</span>}
           </div>
           <div className="mt-6 text-[56px] leading-none font-semibold tracking-[-0.03em] max-phone:text-[44px]">
-            <Change value={period === '90' ? f.change90d : f.change365d} />
+            <Change value={f.change24h} />
           </div>
-          <p className="m-0 mt-3 text-[14px] text-fg-2">
-            {PERIODS.find((p) => p.key === period)!.long} · today <Change value={f.change24h} />
-          </p>
+          <p className="m-0 mt-3 text-[14px] text-fg-2">Today</p>
           <p className={cx(muted, 'm-0 mt-1 text-[14px]')}>{f.tagline}</p>
 
           <div className="mt-6 pt-5 border-t border-hair grid gap-2">
-            <LogoStack items={f.holdings} max={9} />
+            <div className="flex items-center">
+              {f.holdings.slice(0, 6).map((h, i) => (
+                <span key={h.mint} className={cx('grid place-items-center w-8 h-8 rounded-full bg-surface ring-2 ring-surface overflow-hidden', i > 0 && '-ml-2')} title={h.name}>
+                  <AssetIcon src={h.icon} name={h.ticker} size={32} />
+                </span>
+              ))}
+              {f.holdings.length > 6 && (
+                <span className="-ml-2 grid place-items-center h-8 min-w-8 px-2 rounded-full bg-surface-2 ring-2 ring-surface text-[12px] font-medium text-fg-2 tabular-nums">+{f.holdings.length - 6}</span>
+              )}
+            </div>
             <span className="text-[13px] text-fg-3">Top holdings</span>
           </div>
         </div>
@@ -109,16 +116,11 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
           <AllocationBar items={f.holdings} show={7} tall active={active} onActive={setActive} />
         </section>
 
-        <details className={cx(panelFlush, 'group/holdings overflow-hidden')}>
-          <summary className="flex items-center justify-between gap-3 px-5 py-4 cursor-pointer list-none select-none [&::-webkit-details-marker]:hidden hover:bg-surface-2">
-            <span className="flex items-center gap-2">
-              <h3 className="m-0 text-[15px] font-semibold">Holdings</h3>
-              <span className="min-w-[24px] h-[22px] px-[7px] grid place-items-center rounded-full bg-surface-3 text-[12px] font-medium tabular-nums text-fg-2">{f.holdings.length}</span>
-            </span>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-fg-3 transition-transform duration-200 group-open/holdings:rotate-180" aria-hidden="true">
-              <path d="m6 9 6 6 6-6" />
-            </svg>
-          </summary>
+        <section className={cx(panelFlush, 'overflow-hidden')} aria-label="Holdings">
+          <div className="flex items-center gap-2 px-5 py-4">
+            <h3 className="m-0 text-[15px] font-semibold">Holdings</h3>
+            <span className="min-w-[24px] h-[22px] px-[7px] grid place-items-center rounded-full bg-surface-3 text-[12px] font-medium tabular-nums text-fg-2">{f.holdings.length}</span>
+          </div>
           <div className={cx(tblWrap, 'border-t border-hair')}>
             <table className={tbl({ click: true })}>
               <thead>
@@ -181,17 +183,19 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
               </tbody>
             </table>
           </div>
-        </details>
+        </section>
       </div>
 
-      <div className="grid grid-cols-2 gap-5 max-narrow:grid-cols-1">
-        <section className={cx(panel, 'grid content-start gap-3')} aria-label="What the source did">
-          <div className={sectionHead}>
-            <h3>What {src?.fund} did</h3>
-            <span className={cx(muted, small)}>
-              {isArk ? 'ARK’s daily trades' : 'Changes since the previous holdings'}
+      <div className="grid gap-3">
+        <details className={cx(panelFlush, 'group/c')}>
+          <summary className="flex items-center justify-between gap-3 px-5 py-4 cursor-pointer list-none select-none [&::-webkit-details-marker]:hidden">
+            <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h3 className="m-0 text-[15px] font-semibold">What {src?.fund} did</h3>
+              <span className={cx(muted, small)}>{isArk ? 'ARK’s daily trades' : 'Changes since the previous holdings'}</span>
             </span>
-          </div>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-fg-3 transition-transform duration-200 group-open/c:rotate-180" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </summary>
+          <div className="grid content-start gap-3 px-5 pb-5">
           {f.moves.length === 0 ? (
             <p className={cx(muted, 'm-0 text-[13px]')}>No changes yet. Tracking started recently; moves show up from the next published holdings.</p>
           ) : (
@@ -206,13 +210,18 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
               ))}
             </ul>
           )}
-        </section>
-
-        <section className={cx(panel, 'grid content-start gap-3')} aria-label="Last rebalance">
-          <div className={sectionHead}>
-            <h3>Last rebalance</h3>
-            <span className={cx(muted, small)}>Changes against the previous build</span>
           </div>
+        </details>
+
+        <details className={cx(panelFlush, 'group/c')}>
+          <summary className="flex items-center justify-between gap-3 px-5 py-4 cursor-pointer list-none select-none [&::-webkit-details-marker]:hidden">
+            <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h3 className="m-0 text-[15px] font-semibold">Last rebalance</h3>
+              <span className={cx(muted, small)}>Changes against the previous build</span>
+            </span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-fg-3 transition-transform duration-200 group-open/c:rotate-180" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </summary>
+          <div className="grid content-start gap-3 px-5 pb-5">
           {f.rebalance.length === 0 ? (
             <p className={cx(muted, 'm-0 text-[13px]')}>No changes in the latest build.</p>
           ) : (
@@ -232,11 +241,16 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
               ))}
             </ul>
           )}
-        </section>
+          </div>
+        </details>
       </div>
 
-      <section className={cx(panel, 'grid gap-3')} aria-label="How this fund works">
-        <h3 className="text-[15px] font-semibold">How this fund works</h3>
+      <details className={cx(panelFlush, 'group/c')}>
+        <summary className="flex items-center justify-between gap-3 px-5 py-4 cursor-pointer list-none select-none [&::-webkit-details-marker]:hidden">
+          <h3 className="m-0 text-[15px] font-semibold">How this fund works</h3>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-fg-3 transition-transform duration-200 group-open/c:rotate-180" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+        </summary>
+        <div className="grid content-start gap-3 px-5 pb-5">
         <p className="m-0 text-[14px]">{f.rule}</p>
         <ul className="m-0 pl-5 grid gap-1 text-[13px] text-fg-2">
           {f.notes.map((n) => (
@@ -252,7 +266,8 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
           ))}
         </div>
         <p className={cx(muted, small, 'm-0')}>Not financial advice. Tokenized stocks track the share price; they are not the shares themselves.</p>
-      </section>
+        </div>
+      </details>
     </article>
   )
 }

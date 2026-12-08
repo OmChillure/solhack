@@ -199,7 +199,7 @@ export const fundsRoutes = ({ db, coingecko, jupiter, config }: AppDeps) => {
     .get(
       "/:slug/chart",
       validate("param", z.object({ slug: z.string().regex(/^[a-z0-9-]{1,60}$/) })),
-      validate("query", z.object({ days: z.enum(["90", "365"]).default("90") })),
+      validate("query", z.object({ days: z.enum(["30", "90", "365"]).default("30") })),
       async (c) => {
         const def = fundBySlug(c.req.valid("param").slug);
         const row = def ? await repo.latestBasket(def.slug) : null;
