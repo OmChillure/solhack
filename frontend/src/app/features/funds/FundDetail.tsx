@@ -116,7 +116,7 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
           <AllocationBar items={f.holdings} show={7} tall active={active} onActive={setActive} />
         </section>
 
-        <section className={cx(panelFlush, 'overflow-hidden')} aria-label="Holdings">
+        <section className={cx(panelFlush, 'min-w-0 overflow-hidden')} aria-label="Holdings">
           <div className="flex items-center gap-2 px-5 py-4">
             <h3 className="m-0 text-[15px] font-semibold">Holdings</h3>
             <span className="min-w-[24px] h-[22px] px-[7px] grid place-items-center rounded-full bg-surface-3 text-[12px] font-medium tabular-nums text-fg-2">{f.holdings.length}</span>
