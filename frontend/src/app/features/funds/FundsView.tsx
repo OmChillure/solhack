@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react'
 import { Change } from '../../components/ui/Change'
 import { ErrorNote } from '../../components/ui/ErrorNote'
-import { badge, cx, muted, panel, skelBlock } from '../../components/ui/styles'
+import { cx, muted, panel, skelBlock } from '../../components/ui/styles'
 import { timeAgo } from '../../lib/format'
 import { useFunds, type FundCard, type FundRules } from './api'
 import { ISSUER_LABEL, pctOf, shortDate } from './format'
@@ -61,7 +61,6 @@ function FundTile({ fund: f, onOpen }: { fund: FundCard; onOpen: (slug: string) 
       className="group grid content-start gap-4 p-5 rounded-[16px] border border-hair bg-surface text-fg no-underline transition-[border-color,background] duration-200 hover:border-hair-strong hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 max-tablet:p-4"
     >
       <div className="flex items-center justify-between gap-3">
-        <span className={badge()}>Copy fund</span>
         <span className="text-[12px] text-fg-3">Holdings {shortDate(f.asOf)}</span>
       </div>
 

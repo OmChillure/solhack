@@ -59,7 +59,6 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
         <div className="grid gap-1">
           <div className="flex flex-wrap items-center gap-2">
             <h2>{f.name}</h2>
-            <span className={badge()}>Copy fund</span>
           </div>
           <p className={cx(muted, 'm-0 text-[14px]')}>{f.tagline}</p>
         </div>
