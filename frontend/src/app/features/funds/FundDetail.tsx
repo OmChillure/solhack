@@ -75,18 +75,18 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
           <span className="h-7 px-[10px] inline-flex items-center rounded-full bg-surface-2 text-[13px] font-medium">{f.holdingsCount} stocks</span>
           {src && <span className="h-7 px-[10px] inline-flex items-center rounded-full bg-surface-2 text-[13px] font-medium" title={src.name}>Copies {src.fund}</span>}
         </div>
+        <div className="mt-5 flex items-baseline gap-3">
+          <span className="text-[32px] leading-none font-semibold tracking-[-0.02em] max-phone:text-[28px]">
+            <Change value={f.change24h} />
+          </span>
+          <span className="text-[14px] text-fg-3">Today</span>
+        </div>
       </header>
 
       <section className="grid grid-cols-[minmax(0,1fr)_340px] gap-8 items-start max-narrow:grid-cols-1" aria-label="Performance">
         <FundChart slug={f.slug} name={f.name} holdings={f.holdings} period={period} onPeriod={setPeriod} />
 
         <aside className={cx(panel, 'grid gap-5')} aria-label="Buy or sell">
-          <div className="flex items-baseline gap-3">
-            <span className="text-[32px] leading-none font-semibold tracking-[-0.02em]">
-              <Change value={f.change24h} />
-            </span>
-            <span className="text-[14px] text-fg-3">Today</span>
-          </div>
           <div className="grid grid-cols-2 p-1 rounded-full bg-surface-2" role="tablist" aria-label="Buy or sell">
             {(['buy', 'sell'] as const).map((side) => (
               <button

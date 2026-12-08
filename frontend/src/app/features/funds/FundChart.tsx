@@ -177,7 +177,7 @@ export function FundChart({ slug, name, holdings, period, onPeriod }: { slug: st
           )}
         </div>
       </div>
-      <p className="m-0 mt-3 text-right text-[12px] text-fg-3">Source: CoinGecko API</p>
+      <p className="m-0 mt-3 text-[12px] text-fg-3">Source: CoinGecko API</p>
     </div>
   )
 }
