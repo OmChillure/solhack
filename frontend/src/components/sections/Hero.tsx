@@ -4,7 +4,7 @@ import HeroSymbols from "./HeroSymbols";
 
 /** "pixels" = the second card's pixel blocks, flat and small, in the background; "asciiDense" = the first card's mixed characters; "ascii" = the dark card's ASCII facade, flat and small, in the background; "facade" = the cobalt tile facade. */
 type Art = "symbols" | "symbolsPhoto" | "ascii" | "asciiDense" | "pixels" | "facade";
-const DEFAULT_ART: Art = "symbolsPhoto";
+const DEFAULT_ART: Art = "symbols";
 /** For comparing in dev: ?hero=symbols, ?hero=symbolsPhoto, ?hero=pixels, ?hero=asciiDense, ?hero=ascii or ?hero=facade overrides the default. */
 const ART: Art = (() => {
   const q = import.meta.env.DEV && typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("hero") : null;
@@ -49,17 +49,13 @@ export default function Hero() {
             </a>
           </div>
           {/* The facade versions are drawn into this slot, under the buttons. */}
-          {ART !== "symbolsPhoto" && (
-            <div data-hero-art className={`mt-12 ${ART === "symbols" ? "h-[300px] max-w-[500px] max-[599px]:h-[210px]" : "h-[228px]"}`} aria-hidden={ART !== "symbols"}>
-              {ART === "symbols" && <HeroSymbols source="facade" />}
-            </div>
-          )}
+          {ART !== "symbols" && ART !== "symbolsPhoto" && <div data-hero-art className="mt-12 h-[228px]" aria-hidden="true" />}
         </div>
-        {ART === "symbolsPhoto" ? (
-          // The whole NYSE photo, in symbols, filling the right half beside the copy.
+        {ART === "symbols" || ART === "symbolsPhoto" ? (
+          // The full drawn facade (or the whole NYSE photo), in symbols, in the right half beside the copy.
           <div className="min-w-0 self-center pt-[72px] max-[1023px]:pt-10 max-[1023px]:self-stretch">
-            <div className="w-full aspect-[5/3]">
-              <HeroSymbols source="photo" />
+            <div className={`w-full mx-auto ${ART === "symbols" ? "aspect-[48/38] max-w-[560px] max-[1023px]:max-w-[420px]" : "aspect-[5/3]"}`}>
+              <HeroSymbols source={ART === "symbols" ? "facade" : "photo"} />
             </div>
           </div>
         ) : (

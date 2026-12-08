@@ -111,8 +111,7 @@ export default function HeroSymbols({ source = "facade" }: { source?: "facade" |
       o.fillStyle = "#fff";
       o.fillRect(0, 0, cols, rows);
       o.imageSmoothingQuality = "high";
-      // The drawn facade sits left, under the copy; the photo is centred.
-      o.drawImage(pic, 0, 0, pw, ph, drawn ? 0 : (cols - dw) / 2, rows - dh, dw, dh);
+      o.drawImage(pic, 0, 0, pw, ph, (cols - dw) / 2, rows - dh, dw, dh);
       const px = o.getImageData(0, 0, cols, rows).data;
       bands = new Uint8Array(cols * rows);
       for (let i = 0; i < cols * rows; i++) {
