@@ -22,7 +22,7 @@ const BAND_STOPS = [0, 0.2, 0.4, 0.7, 1];
 const COLORS = ["#0f2a6b", "#1d5bd8", "#8fb0f5", ""];
 const MASK_SIZE = 32;
 /** Photo zoom: 1 = whole photo; above 1 crops in on the point below (0–1 across and down). */
-const ZOOM = 1.45;
+const ZOOM = 1;
 const FOCUS = { x: 0.56, y: 0.42 };
 
 /** Grey level of each part of the drawn facade (0 black, 1 white): glass dark, lit stone light, shade between. */
