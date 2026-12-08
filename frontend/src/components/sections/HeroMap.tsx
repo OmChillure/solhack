@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { buildScene, cardAt, drawScene, frameAt, pickLayout, type Scene } from "./heroMap";
+import { buildScene, cardAt, drawScene, frameAt, pickLayout, type Scene } from "./heroMapScene";
 
 const cx = (...c: (string | false | undefined)[]) => c.filter(Boolean).join(" ");
 /** The four tiny squares in the card's corners. */
