@@ -8,7 +8,10 @@ export function Change({ value, digits = 2 }: { value: number | string | null | 
   const dir = v > 0 ? 'up' : v < 0 ? 'down' : 'flat'
   return (
     <span className={cx('tabular-nums whitespace-nowrap', dir === 'up' ? 'text-good-text' : dir === 'down' ? 'text-bad-text' : 'text-fg-2')}>
-      <span aria-hidden="true" className="inline-block text-[clamp(8px,0.45em,13px)] align-[0.2em] mr-[0.15em]">{dir === 'up' ? '▲' : dir === 'down' ? '▼' : '•'}</span>
+      {/* Outer span is in the number's own size, so the lift scales with it and centres the small arrow on the digits. */}
+      <span aria-hidden="true" className="relative -top-[0.2em] mr-[0.15em]">
+        <span className="text-[clamp(8px,0.45em,13px)]">{dir === 'up' ? '▲' : dir === 'down' ? '▼' : '•'}</span>
+      </span>
       {dir !== 'flat' && <span className="sr-only">{dir === 'up' ? 'up' : 'down'}</span>} {pct(Math.abs(v), digits).replace('+', '')}
     </span>
   )

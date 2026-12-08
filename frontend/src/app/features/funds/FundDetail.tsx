@@ -34,7 +34,7 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
   const fund = useFund(slug)
   // The holding hovered in the table or the allocation bar; both highlight it.
   const [active, setActive] = useState<string | null>(null)
-  const [period, setPeriod] = useState<Period>('1')
+  const [period, setPeriod] = useState<Period>('365')
   const [allHoldings, setAllHoldings] = useState(false)
   const [tradeSide, setTradeSide] = useState<'buy' | 'sell'>('buy')
   const [tradeAmount, setTradeAmount] = useState('')
