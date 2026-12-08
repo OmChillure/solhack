@@ -4,7 +4,7 @@ import { ErrorNote } from '../../components/ui/ErrorNote'
 import { cx, muted, panel, skelBlock } from '../../components/ui/styles'
 import { timeAgo } from '../../lib/format'
 import { useFunds, type FundCard, type FundRules } from './api'
-import { ISSUER_LABEL, pctOf, shortDate } from './format'
+import { pctOf } from './format'
 import { AllocationBar, LogoStack } from './parts'
 
 /** Tape funds: copies of real funds in Solana stock tokens, rebuilt every evening. */
@@ -75,38 +75,6 @@ function FundTile({ fund: f, onOpen }: { fund: FundCard; onOpen: (slug: string) 
       </dl>
 
       <AllocationBar items={f.top} total={f.holdingsCount} show={5} />
-
-      <p className="m-0 text-[12px] text-fg-3">
-        <span className="text-fg-2">
-          {f.holdingsCount} stocks ·{' '}
-          <span title={f.sources[0]?.name}>copies {f.sources[0]?.fund}</span>
-          {f.copied !== null && <> (holds {pctOf(f.copied, 0)})</>}
-        </span>
-        <br />
-        Via {f.issuers.map((i) => ISSUER_LABEL[i]).join(', ')}
-      </p>
-
-      <span
-        className="group/refresh absolute right-4 bottom-4 grid place-items-center w-7 h-7 rounded-full text-fg-3 cursor-default outline-none hover:text-fg hover:bg-hair focus-visible:text-fg focus-visible:bg-hair max-tablet:right-3 max-tablet:bottom-3"
-        tabIndex={0}
-        aria-label={`Last refreshed ${shortDate(f.asOf)}`}
-        onClick={(e) => {
-          e.preventDefault()
-          e.stopPropagation()
-        }}
-      >
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="9" />
-          <path d="M12 11v5" />
-          <path d="M12 8h.01" />
-        </svg>
-        <span
-          role="tooltip"
-          className="pointer-events-none absolute bottom-full right-0 mb-2 whitespace-nowrap rounded-[8px] bg-fg px-[10px] py-[6px] text-[12px] font-medium text-on-text opacity-0 translate-y-1 transition-[opacity,transform] duration-150 group-hover/refresh:opacity-100 group-hover/refresh:translate-y-0 group-focus-visible/refresh:opacity-100 group-focus-visible/refresh:translate-y-0"
-        >
-          Last refreshed {shortDate(f.asOf)}
-        </span>
-      </span>
     </a>
   )
 }
