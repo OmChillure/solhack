@@ -47,7 +47,7 @@ export function Announcements({ slides }: { slides: Announcement[] }) {
 
   return (
     <section
-      className="relative"
+      className="relative min-w-0"
       aria-roledescription="carousel"
       aria-label="Announcements"
       onMouseEnter={() => setHover(true)}
@@ -121,13 +121,17 @@ function Slide({ slide, active, label, onPeek, children }: { slide: Announcement
       aria-hidden={!active}
       onClick={onPeek}
     >
-      <div className="relative z-[1] flex flex-col items-start h-full py-8 px-8 max-tablet:p-6">
+      <div className="relative z-[1] flex flex-col items-start h-full max-w-[54%] py-8 pl-8 pr-4 max-tablet:max-w-none max-tablet:p-6 max-tablet:pr-14">
         <h2 className="m-0 text-[28px] font-medium tracking-[-0.02em] leading-tight max-tablet:text-[22px]">{slide.title}</h2>
-        <p className="mt-2 text-[14px] text-white/60 max-w-[460px]">{slide.sub}</p>
+        <p className="mt-2 mb-0 text-[14px] text-white/60 max-w-[460px] max-tablet:mb-4">{slide.sub}</p>
+        {/* On phones and tablets the word roll sits in the flow, between the copy and the button. */}
+        <div className="hidden max-tablet:block relative w-full h-[96px] mb-5">
+          <WordRoll words={slide.words} dot={slide.dot} active={active} compact />
+        </div>
         <button
           type="button"
           tabIndex={active ? 0 : -1}
-          className="mt-auto pt-0 h-9 px-[14px] rounded-[8px] border-0 bg-white/12 text-white text-[13px] font-medium cursor-pointer transition-colors duration-200 hover:bg-white/20 max-tablet:mt-5"
+          className="mt-auto pt-0 h-9 px-[14px] rounded-[8px] border-0 bg-white/12 text-white text-[13px] font-medium cursor-pointer transition-colors duration-200 hover:bg-white/20"
           onClick={(e) => {
             e.stopPropagation()
             slide.cta.onClick()
@@ -143,7 +147,7 @@ function Slide({ slide, active, label, onPeek, children }: { slide: Announcement
 }
 
 /** The rolling word list on the right of a slide: the middle word is lit, its neighbours blur away. */
-function WordRoll({ words, dot, active }: { words: string[]; dot: string; active: boolean }) {
+function WordRoll({ words, dot, active, compact = false }: { words: string[]; dot: string; active: boolean; compact?: boolean }) {
   const [at, setAt] = useState(0)
   useEffect(() => {
     if (!active || matchMedia('(prefers-reduced-motion: reduce)').matches) return
@@ -151,10 +155,13 @@ function WordRoll({ words, dot, active }: { words: string[]; dot: string; active
     return () => clearInterval(t)
   }, [active])
 
-  const ROW = 46
+  const ROW = compact ? 32 : 46
   return (
     <div
-      className="absolute right-[6%] top-0 bottom-0 w-[38%] overflow-hidden pointer-events-none max-tablet:hidden [mask-image:linear-gradient(transparent,#000_30%,#000_70%,transparent)]"
+      className={cx(
+        'absolute overflow-hidden pointer-events-none [mask-image:linear-gradient(transparent,#000_30%,#000_70%,transparent)]',
+        compact ? 'inset-0' : 'right-16 top-0 bottom-0 w-[34%] max-tablet:hidden',
+      )}
       aria-hidden="true"
     >
       {[-2, -1, 0, 1, 2].map((offset) => {
@@ -163,7 +170,10 @@ function WordRoll({ words, dot, active }: { words: string[]; dot: string; active
         return (
           <div
             key={at + offset}
-            className="absolute left-0 right-0 flex items-center gap-3 text-[34px] font-medium tracking-[-0.02em] whitespace-nowrap transition-[transform,opacity,filter] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            className={cx(
+              'absolute left-0 right-0 flex items-center font-medium tracking-[-0.02em] whitespace-nowrap transition-[transform,opacity,filter] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]',
+              compact ? 'gap-2 text-[22px]' : 'gap-3 text-[34px]',
+            )}
             style={{
               top: '50%',
               height: ROW,
@@ -188,7 +198,7 @@ function Ring({ running, paused, onToggle }: { running: boolean; paused: boolean
   return (
     <button
       type="button"
-      className="absolute top-4 right-4 z-[2] grid place-items-center w-8 h-8 p-0 border-0 rounded-full bg-transparent text-white cursor-pointer hover:bg-white/10"
+      className="absolute top-3 right-3 z-[2] grid place-items-center w-8 h-8 p-0 border-0 rounded-full bg-transparent text-white cursor-pointer hover:bg-white/10"
       aria-label={paused ? 'Resume announcements' : 'Pause announcements'}
       onClick={(e) => {
         e.stopPropagation()

@@ -65,7 +65,10 @@ function FundTile({ fund: f, onOpen }: { fund: FundCard; onOpen: (slug: string) 
       </div>
 
       <div className="grid gap-1">
-        <h3 className="text-[17px] font-semibold tracking-[-0.01em]">{f.name}</h3>
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="min-w-0 text-[17px] font-semibold tracking-[-0.01em]">{f.name}</h3>
+          <LogoStack items={f.top} max={4} />
+        </div>
         <p className={cx(muted, 'm-0 text-[13px] leading-snug')}>{f.tagline}</p>
       </div>
 
@@ -88,9 +91,8 @@ function FundTile({ fund: f, onOpen }: { fund: FundCard; onOpen: (slug: string) 
         Via {f.issuers.map((i) => ISSUER_LABEL[i]).join(', ')}
       </p>
 
-      <div className="flex items-center justify-between gap-3 pt-3 border-t border-hair text-[13px] min-h-[34px]">
+      <div className="flex items-center gap-3 text-[13px] min-h-[22px]">
         {move ? <MoveLine m={move} /> : <span className="text-fg-3">No moves since tracking started</span>}
-        <LogoStack items={f.top} max={4} />
       </div>
     </a>
   )
