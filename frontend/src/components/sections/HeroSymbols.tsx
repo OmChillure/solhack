@@ -17,10 +17,13 @@ const SRC = "/hero/nyse-full.webp";
 /** Cell size in px at a 600px-wide box; scales with the box so density stays the same. */
 const CELL = 8;
 /** Where the four brightness bands split (0 = black, 1 = white). */
-const BAND_STOPS = [0, 0.32, 0.55, 0.84, 1];
+const BAND_STOPS = [0, 0.2, 0.4, 0.7, 1];
 /** Band colours, darkest first: deep navy, cobalt, light cobalt, and paper for the lightest. */
-const COLORS = ["#0a1a45", "#163c9a", "#3f6fd6", ""];
+const COLORS = ["#0f2a6b", "#1d5bd8", "#8fb0f5", ""];
 const MASK_SIZE = 32;
+/** Photo zoom: 1 = whole photo; above 1 crops in on the point below (0–1 across and down). */
+const ZOOM = 1.45;
+const FOCUS = { x: 0.56, y: 0.42 };
 
 /** Grey level of each part of the drawn facade (0 black, 1 white): glass dark, lit stone light, shade between. */
 const TONE: Record<Kind, number> = {
@@ -96,7 +99,11 @@ export default function HeroSymbols({ source = "facade" }: { source?: "facade" |
     /** Cover-crops the photo into the box at one pixel per cell and buckets each cell's brightness. */
     const sample = () => {
       const pic: CanvasImageSource | null = drawn ?? (img.complete && img.naturalWidth ? img : null);
-      const pw = drawn ? drawn.width : img.naturalWidth, ph = drawn ? drawn.height : img.naturalHeight;
+      const fw = drawn ? drawn.width : img.naturalWidth, fh = drawn ? drawn.height : img.naturalHeight;
+      // The photo is zoomed in on the columns and pediment; the drawn facade is shown whole.
+      const z = drawn ? 1 : ZOOM;
+      const pw = fw / z, ph = fh / z;
+      const sx = Math.max(0, Math.min(fw - pw, fw * FOCUS.x - pw / 2)), sy = Math.max(0, Math.min(fh - ph, fh * FOCUS.y - ph / 2));
       if (!pic || !w || !h) return;
       cell = Math.max(4, Math.round((CELL * w) / 600));
       cols = Math.floor(w / cell);
@@ -111,7 +118,7 @@ export default function HeroSymbols({ source = "facade" }: { source?: "facade" |
       o.fillStyle = "#fff";
       o.fillRect(0, 0, cols, rows);
       o.imageSmoothingQuality = "high";
-      o.drawImage(pic, 0, 0, pw, ph, (cols - dw) / 2, rows - dh, dw, dh);
+      o.drawImage(pic, drawn ? 0 : sx, drawn ? 0 : sy, pw, ph, (cols - dw) / 2, rows - dh, dw, dh);
       const px = o.getImageData(0, 0, cols, rows).data;
       bands = new Uint8Array(cols * rows);
       for (let i = 0; i < cols * rows; i++) {
@@ -173,7 +180,7 @@ export default function HeroSymbols({ source = "facade" }: { source?: "facade" |
   return (
     <canvas
       ref={ref}
-      className={`block w-full h-full ${source === "photo" ? "[mask-image:linear-gradient(to_right,transparent,#000_12%,#000_88%,transparent),linear-gradient(to_bottom,transparent,#000_10%,#000_90%,transparent)] [mask-composite:intersect]" : ""}`}
+      className={`block w-full h-full ${source === "photo" ? "[mask-image:linear-gradient(to_right,transparent,#000_18%,#000_82%,transparent),linear-gradient(to_bottom,transparent,#000_14%,#000_84%,transparent)] [mask-composite:intersect]" : ""}`}
       role="img"
       aria-label={source === "photo" ? "The front of the New York Stock Exchange rebuilt from small cobalt squares, rings and dots." : "The full front of a Wall Street stock exchange, pediment to steps, built from small cobalt squares, rings and dots."}
     />
