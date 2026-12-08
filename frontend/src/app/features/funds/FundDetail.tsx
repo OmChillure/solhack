@@ -208,8 +208,8 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
                     </td>
                     <td className={num}>
                       <span className="flex items-center gap-3">
-                        <span className="flex-1 min-w-[60px] h-[6px] rounded-full bg-surface-3 overflow-hidden max-tablet:hidden" aria-hidden="true">
-                          <span className="block h-full rounded-full bg-fg-2" style={{ width: `${Math.min(100, (h.weight / (f.holdings[0]?.weight || 1)) * 100)}%` }} />
+                        <span className="flex-1 min-w-[60px] h-[6px] rounded-full bg-surface-3 overflow-hidden max-tablet:hidden" aria-hidden="true" title="Share of the whole fund">
+                          <span className="block h-full rounded-full bg-fg-2" style={{ width: `${Math.min(100, h.weight * 100)}%` }} />
                         </span>
                         <span className="w-[52px] shrink-0 text-right">{pctOf(h.weight)}</span>
                       </span>
