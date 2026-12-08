@@ -6,8 +6,8 @@ import { COLS, ROWS, cellKind, hash, type Kind } from "./HeroFacade";
  * (https://design.how/vault/sandbox). The photo is split into square cells; each cell samples
  * the photo at its centre, its brightness picks one of four bands, and the band stamps its own
  * symbol in its own colour over the page. The darkest band is a navy frame, then a cobalt ring, a
- * light dot, and the brightest stone is left as paper. The whole photo fits the box (nothing cropped),
- * its edges fade into the page, and it reveals top to bottom once.
+ * light dot, and the brightest stone is left as paper. The whole picture fits the box (nothing
+ * cropped), and it reveals top to bottom once.
  *
  * The effect's template is a three.js shader for video; for one still photo the same steps run
  * on a 2D canvas, so the page doesn't load three.js.
@@ -174,7 +174,7 @@ export default function HeroSymbols({ source = "facade" }: { source?: "facade" |
   return (
     <canvas
       ref={ref}
-      className={`block w-full h-full ${source === "photo" ? "[mask-image:radial-gradient(ellipse_70%_75%_at_50%_55%,#000_55%,transparent_100%)]" : ""}`}
+      className="block w-full h-full"
       role="img"
       aria-label={source === "photo" ? "The front of the New York Stock Exchange rebuilt from small cobalt squares, rings and dots." : "The full front of a Wall Street stock exchange, pediment to steps, built from small cobalt squares, rings and dots."}
     />
