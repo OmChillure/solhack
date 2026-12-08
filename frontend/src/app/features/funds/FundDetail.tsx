@@ -85,7 +85,7 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
       <section className="grid grid-cols-[minmax(0,1fr)_340px] gap-8 items-start max-narrow:grid-cols-1" aria-label="Performance">
         <FundChart slug={f.slug} name={f.name} holdings={f.holdings} period={period} onPeriod={setPeriod} />
 
-        <aside className={cx(panel, 'grid gap-5')} aria-label="Buy or sell">
+        <aside className={cx(panel, 'self-stretch flex flex-col gap-5')} aria-label="Buy or sell">
           <div className="grid grid-cols-2 p-1 rounded-full bg-surface-2" role="tablist" aria-label="Buy or sell">
             {(['buy', 'sell'] as const).map((side) => (
               <button
@@ -95,7 +95,7 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
                 aria-selected={tradeSide === side}
                 onClick={() => setTradeSide(side)}
                 className={cx(
-                  'h-9 rounded-full border-0 text-[14px] font-medium capitalize cursor-pointer transition-colors duration-150',
+                  'h-9 rounded-full border-0 text-[14px] font-medium capitalize cursor-pointer transition-colors duration-150 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
                   tradeSide !== side
                     ? 'bg-transparent text-fg-3 hover:text-fg'
                     : side === 'buy'
@@ -125,7 +125,7 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
             type="button"
             aria-disabled="true"
             className={cx(
-              'relative w-full h-12 rounded-full border text-[15px] font-semibold text-white cursor-not-allowed backdrop-blur-md transition-[background,box-shadow] duration-200',
+              'relative mt-auto w-full h-12 rounded-full border text-[15px] font-semibold text-white cursor-not-allowed backdrop-blur-md transition-[background,box-shadow] duration-200',
               tradeSide === 'buy'
                 ? 'border-[color-mix(in_srgb,var(--good)_45%,white)] bg-[linear-gradient(180deg,color-mix(in_srgb,var(--good)_78%,white),color-mix(in_srgb,var(--good)_92%,transparent))] shadow-[inset_0_1px_0_rgba(255,255,255,0.55),0_8px_24px_color-mix(in_srgb,var(--good)_28%,transparent)]'
                 : 'border-[color-mix(in_srgb,var(--bad)_45%,white)] bg-[linear-gradient(180deg,color-mix(in_srgb,var(--bad)_78%,white),color-mix(in_srgb,var(--bad)_92%,transparent))] shadow-[inset_0_1px_0_rgba(255,255,255,0.55),0_8px_24px_color-mix(in_srgb,var(--bad)_28%,transparent)]',
