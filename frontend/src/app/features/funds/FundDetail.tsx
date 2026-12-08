@@ -59,11 +59,11 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
   const isArk = !!src?.fund.startsWith('ARK')
 
   const headline = (
-    <div className="flex items-baseline gap-3">
-      <span className="text-[32px] leading-none font-semibold tracking-[-0.02em] max-phone:text-[28px]">
+    <div className="flex items-baseline gap-2">
+      <span className="text-[24px] leading-none font-semibold tracking-[-0.02em] max-phone:text-[20px]">
         <Change value={headlineValue} />
       </span>
-      <span className="text-[14px] text-fg-3">{{ '1': 'Today', '30': 'Past month', '90': 'Past 3 months', '365': 'Past year' }[period]}</span>
+      <span className="text-[13px] text-fg-3 max-phone:hidden">{{ '1': 'Today', '30': 'Past month', '90': 'Past 3 months', '365': 'Past year' }[period]}</span>
     </div>
   )
 
@@ -85,21 +85,14 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
       <header className="grid">
         <h2 className="m-0 text-[34px] leading-[1.1] font-semibold tracking-[-0.02em] max-phone:text-[28px]">{f.name}</h2>
         <p className={cx(muted, 'm-0 mt-2 text-[15px]')}>{f.tagline}</p>
-        <div className="mt-4 flex flex-wrap gap-[6px]">
-          <span className="h-7 px-[10px] inline-flex items-center rounded-full bg-surface-2 text-[13px] font-medium">{f.holdingsCount} stocks</span>
-          {src && <span className="h-7 px-[10px] inline-flex items-center rounded-full bg-surface-2 text-[13px] font-medium" title={src.name}>Copies {src.fund}</span>}
-        </div>
       </header>
 
       <section className="grid grid-cols-[minmax(0,1fr)_340px] gap-8 items-start max-narrow:grid-cols-1" aria-label="Performance">
         <div className="grid gap-5 min-w-0">
-          {/* On narrow screens the headline sits above the chart instead of in the right column. */}
-          <div className="hidden max-narrow:block">{headline}</div>
-          <FundChart slug={f.slug} name={f.name} holdings={f.holdings} period={period} onPeriod={setPeriod} />
+          <FundChart slug={f.slug} name={f.name} holdings={f.holdings} period={period} onPeriod={setPeriod} headline={headline} />
         </div>
 
         <div className="self-stretch flex flex-col gap-6">
-          <div className="max-narrow:hidden">{headline}</div>
 
           <dl className="m-0 grid text-[14px]">
             {(

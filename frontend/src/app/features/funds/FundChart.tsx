@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type PointerEvent } from 'react'
+import { useId, useMemo, useState, type PointerEvent, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../lib/api'
 import { cx } from '../../components/ui/styles'
@@ -71,7 +71,7 @@ const pct = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toF
  * Today's basket over 3 months or a year, as percent from the start: one accent line over a soft
  * fill, no axes, the period's range top right, a live dot at the end and a crosshair on hover.
  */
-export function FundChart({ slug, name, holdings, period, onPeriod }: { slug: string; name: string; holdings: ChartHolding[]; period: Period; onPeriod: (p: Period) => void }) {
+export function FundChart({ slug, name, holdings, period, onPeriod, headline }: { slug: string; name: string; holdings: ChartHolding[]; period: Period; onPeriod: (p: Period) => void; headline?: ReactNode }) {
   const [hover, setHover] = useState<number | null>(null)
   const chart = useFundChart(slug, period, holdings)
   const gradId = useId()
@@ -103,7 +103,7 @@ export function FundChart({ slug, name, holdings, period, onPeriod }: { slug: st
 
   return (
     <div>
-      <div className="mb-4 flex items-center gap-3">
+      <div className="mb-4 flex items-center justify-between gap-3">
         <div className="flex gap-[6px]" role="tablist" aria-label="Chart period">
           {PERIODS.map((p) => (
             <button
@@ -124,6 +124,7 @@ export function FundChart({ slug, name, holdings, period, onPeriod }: { slug: st
             </button>
           ))}
         </div>
+        {headline}
       </div>
 
       <div className="relative">
