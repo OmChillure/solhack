@@ -21,15 +21,16 @@ const BAND_STOPS = [0, 0.32, 0.56, 0.84, 1];
 /** Band colours, darkest first: deep navy, cobalt, light cobalt, and paper for the lightest. */
 const COLORS = ["#0f2a6b", "#1d5bd8", "#8fb0f5", ""];
 const MASK_SIZE = 32;
-/** Hover shine: cells near the pointer light up bright cobalt and flicker; it fades when the pointer leaves. */
+/**
+ * Sequin hover: the pointer brushes tiles over like a sequin cushion. Brushing right (or down)
+ * flips them to the bright cobalt side, brushing back flips them home; each flip catches a glint.
+ */
 const SHINE = "#1f5fff";
-const SHINE_SOFT = "#7ea4ff";
+const SHINE_SOFT = "#9db9ff";
 const REVEAL_MS = 1400;
-/** Radius of the lit patch, in px. */
-const SHINE_RADIUS = 120;
-const TWINKLES_PER_FRAME = 4;
-const TWINKLE_MS = 600;
-const FADE_MS = 450;
+/** Brush radius in px. */
+const BRUSH = 26;
+const FLIP_MS = 320;
 /** Edge boost for the photo: how far each cell is pushed away from its neighbours' average. */
 const SHARPEN = 1.2;
 /** Photo zoom: 1 = whole photo; above 1 crops in on the point below (0–1 across and down). */
@@ -99,9 +100,9 @@ export default function HeroSymbols({ source = "facade" }: { source?: "facade" |
     if (!cv || !ctx) return;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const stamps = SYMBOLS.map((d, i) => stamp(d, COLORS[i]!));
-    // The shine's stamps: dark cells become solid bright-cobalt squares, light ones rings, paper a soft ring.
+        // The sequins' cobalt side, per band: building tiles turn solid bright cobalt, paper a pale dot.
     const solid: Draw = (g) => { g.beginPath(); g.roundRect(C - 11, C - 11, 22, 22, 3); g.fill(); };
-    const glow = [stamp(solid, SHINE), stamp(solid, SHINE), stamp(SYMBOLS[1]!, SHINE), stamp(SYMBOLS[1]!, SHINE_SOFT)];
+    const glow = [stamp(solid, SHINE), stamp(solid, SHINE), stamp(SYMBOLS[0]!, SHINE), stamp(SYMBOLS[2]!, SHINE_SOFT)];
     const img = new Image();
     img.decoding = "async";
     if (source === "photo") img.src = SRC;
@@ -189,51 +190,86 @@ export default function HeroSymbols({ source = "facade" }: { source?: "facade" |
       bctx.setTransform(cv.width / Math.max(w, 1), 0, 0, cv.height / Math.max(h, 1), 0, 0);
       bctx.clearRect(0, 0, w, h);
       paint(bctx, 1e6);
+      if (side.length !== cols * rows) { side = new Uint8Array(cols * rows); flips = new Map(); }
+      for (let i = 0; i < side.length; i++) if (side[i]) { clearTile(bctx, i); tileAt(bctx, i, 1); }
       baked = true;
     };
 
-    // Pointer over the facade (canvas px), and how lit the patch is (0 to 1, eased in and out).
-    let pointer: { x: number; y: number } | null = null;
-    let lit = 0, lastT = 0;
-    let twinkles: { i: number; at: number }[] = [];
+    // Sequin state per tile: which side is up, and flips in progress (tile index -> start time, target side).
+    let side = new Uint8Array(0);
+    let flips = new Map<number, { at: number; to: number }>();
+    let now = 0;
 
-    /** Bright cobalt around the pointer: a soft patch whose cells flicker, plus quick twinkles inside it. */
-    const shine = (t: number) => {
-      const dt = Math.min(64, t - lastT);
-      lastT = t;
-      lit = Math.max(0, Math.min(1, lit + (pointer ? dt : -dt) / FADE_MS));
-      ctx.clearRect(0, 0, w, h);
-      ctx.drawImage(base, 0, 0, w, h);
-      if (!pointer && lit === 0) { twinkles = []; return false; }
-      const at = pointer ?? last;
+    /** One tile at either side, without its neighbours. */
+    const tileAt = (g: CanvasRenderingContext2D, i: number, up: number, sx = 1) => {
       const ox = (w - cols * cell) / 2, oy = (h - rows * cell) / 2;
-      const rc = Math.ceil(SHINE_RADIUS / cell);
-      const pc = Math.floor((at.x - ox) / cell), pr = Math.floor((at.y - oy) / cell);
-      for (let r = Math.max(0, pr - rc); r <= Math.min(rows - 1, pr + rc); r++)
-        for (let c = Math.max(0, pc - rc); c <= Math.min(cols - 1, pc + rc); c++) {
-          const d = Math.hypot(c - pc, r - pr) / rc;
-          if (d >= 1) continue;
-          const b = bands[r * cols + c]!;
-          // Falloff from the centre, with a per-frame flicker so the patch shimmers.
-          const a = (1 - d) * (1 - d) * lit * (0.55 + Math.random() * 0.45);
-          ctx.globalAlpha = b === 3 ? a * 0.45 : a;
-          ctx.drawImage(glow[b]!, ox + c * cell, oy + r * cell, cell, cell);
-        }
-      if (pointer)
-        for (let k = 0; k < TWINKLES_PER_FRAME; k++) {
-          const ang = Math.random() * Math.PI * 2, dist = Math.sqrt(Math.random()) * rc * 1.4;
-          const c = pc + Math.round(Math.cos(ang) * dist), r = pr + Math.round(Math.sin(ang) * dist);
-          if (c >= 0 && c < cols && r >= 0 && r < rows && bands[r * cols + c] !== 3) twinkles.push({ i: r * cols + c, at: t });
-        }
-      twinkles = twinkles.filter((p) => t - p.at < TWINKLE_MS);
-      for (const p of twinkles) {
-        ctx.globalAlpha = Math.sin((Math.PI * (t - p.at)) / TWINKLE_MS) * lit;
-        ctx.drawImage(glow[bands[p.i]!]!, ox + (p.i % cols) * cell, oy + ((p.i / cols) | 0) * cell, cell, cell);
+      const x = ox + (i % cols) * cell, y = oy + ((i / cols) | 0) * cell;
+      const b = bands[i]!;
+      const img = up ? glow[b]! : b === 3 ? null : stamps[b]!;
+      if (!img) return;
+      const wv = cell * sx;
+      g.drawImage(img, x + (cell - wv) / 2, y, wv, cell);
+    };
+    const clearTile = (g: CanvasRenderingContext2D, i: number) => {
+      const ox = (w - cols * cell) / 2, oy = (h - rows * cell) / 2;
+      g.clearRect(ox + (i % cols) * cell, oy + ((i / cols) | 0) * cell, cell, cell);
+    };
+
+    /** Brushes the tiles under a pointer stroke from (x0, y0) to (x1, y1) toward one side. */
+    const brush = (x0: number, y0: number, x1: number, y1: number) => {
+      const dx = x1 - x0, dy = y1 - y0;
+      if (!dx && !dy) return;
+      const to = (Math.abs(dx) >= Math.abs(dy) ? dx : dy) > 0 ? 1 : 0;
+      const ox = (w - cols * cell) / 2, oy = (h - rows * cell) / 2;
+      const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / (cell / 2)));
+      const rc = BRUSH / cell;
+      for (let k = 0; k <= steps; k++) {
+        const px = x0 + (dx * k) / steps, py = y0 + (dy * k) / steps;
+        const pc = (px - ox) / cell, pr = (py - oy) / cell;
+        for (let r = Math.max(0, Math.floor(pr - rc)); r <= Math.min(rows - 1, Math.ceil(pr + rc)); r++)
+          for (let c = Math.max(0, Math.floor(pc - rc)); c <= Math.min(cols - 1, Math.ceil(pc + rc)); c++) {
+            if (Math.hypot(c + 0.5 - pc, r + 0.5 - pr) > rc) continue;
+            const i = r * cols + c;
+            const f = flips.get(i);
+            if ((f ? f.to : side[i]) === to) continue;
+            // A little jitter so a stroke ripples instead of flipping in lockstep.
+            flips.set(i, { at: now + Math.random() * 60, to });
+          }
       }
-      ctx.globalAlpha = 1;
+    };
+
+    /** Settled facade plus the tiles mid-flip: each squeezes to a sliver, swaps side and opens again. */
+    const shine = (t: number) => {
+      now = t;
+      if (!flips.size) return false;
+      for (const [i, f] of flips) {
+        const p = (t - f.at) / FLIP_MS;
+        if (p < 0) continue;
+        clearTile(ctx, i);
+        if (p >= 1) {
+          side[i] = f.to;
+          flips.delete(i);
+          // Bake the new side into the settled image.
+          clearTile(bctx, i);
+          tileAt(bctx, i, f.to);
+          tileAt(ctx, i, f.to);
+          continue;
+        }
+        const sx = Math.abs(Math.cos(Math.PI * p));
+        tileAt(ctx, i, p < 0.5 ? 1 - f.to : f.to, sx);
+        // The glint: a white flash as the sequin turns edge-on.
+        const glint = Math.max(0, 1 - Math.abs(p - 0.5) * 4);
+        if (glint > 0) {
+          const ox = (w - cols * cell) / 2, oy = (h - rows * cell) / 2;
+          ctx.globalAlpha = glint * 0.9;
+          ctx.fillStyle = "#ffffff";
+          const wv = Math.max(1, cell * 0.35);
+          ctx.fillRect(ox + (i % cols) * cell + (cell - wv) / 2, oy + ((i / cols) | 0) * cell, wv, cell);
+          ctx.globalAlpha = 1;
+        }
+      }
       return true;
     };
-    let last = { x: 0, y: 0 };
 
     /** Draws one frame; returns whether another is needed. */
     const draw = (t: number) => {
@@ -242,7 +278,11 @@ export default function HeroSymbols({ source = "facade" }: { source?: "facade" |
         paint(ctx, t);
         return !still;
       }
-      if (!baked) bake();
+      if (!baked) {
+        bake();
+        ctx.clearRect(0, 0, w, h);
+        ctx.drawImage(base, 0, 0, w, h);
+      }
       return shine(t);
     };
 
@@ -255,6 +295,8 @@ export default function HeroSymbols({ source = "facade" }: { source?: "facade" |
       cv.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       sample();
+      side = new Uint8Array(0);
+      flips = new Map();
       baked = false;
     };
 
@@ -276,13 +318,17 @@ export default function HeroSymbols({ source = "facade" }: { source?: "facade" |
     };
 
     // Hover wakes the loop; it stops by itself once the patch has faded out.
+    let prev: { x: number; y: number } | null = null;
     const onMove = (e: PointerEvent) => {
-      if (e.pointerType !== "mouse") return;
+      if (e.pointerType !== "mouse" || !baked) return;
       const rect = cv.getBoundingClientRect();
-      pointer = last = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+      const p = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+      now = performance.now() - start;
+      if (prev) brush(prev.x, prev.y, p.x, p.y);
+      prev = p;
       resume();
     };
-    const onLeave = () => { pointer = null; resume(); };
+    const onLeave = () => { prev = null; };
     cv.addEventListener("pointermove", onMove);
     cv.addEventListener("pointerleave", onLeave);
 
