@@ -7,6 +7,7 @@ export const PERIODS = [
   { key: '1', label: '24H', long: '24 hours' },
   { key: '30', label: '1M', long: '1 month' },
   { key: '90', label: '3M', long: '3 months' },
+  { key: '365', label: '1Y', long: '1 year' },
 ] as const
 export type Period = (typeof PERIODS)[number]['key']
 
