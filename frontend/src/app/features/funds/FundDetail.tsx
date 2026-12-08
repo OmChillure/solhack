@@ -71,7 +71,7 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
 
   const tradeCard = (
     <aside className={cx(panel, 'flex flex-col gap-5')} aria-label="Buy or sell">
-      <div className="grid grid-cols-2 p-1 rounded-full bg-surface-2" role="tablist" aria-label="Buy or sell">
+      <div className="grid grid-cols-2 border-b border-hair" role="tablist" aria-label="Buy or sell">
         {(['buy', 'sell'] as const).map((side) => (
           <button
             key={side}
@@ -80,12 +80,8 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
             aria-selected={tradeSide === side}
             onClick={() => setTradeSide(side)}
             className={cx(
-              'h-9 rounded-full border-0 text-[14px] font-medium capitalize cursor-pointer transition-colors duration-150 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
-              tradeSide !== side
-                ? 'bg-transparent text-fg-3 hover:text-fg'
-                : side === 'buy'
-                  ? 'bg-[color-mix(in_srgb,var(--good)_14%,var(--surface))] text-good-text'
-                  : 'bg-[color-mix(in_srgb,var(--bad)_14%,var(--surface))] text-bad-text',
+              '-mb-px h-10 border-0 border-b-2 bg-transparent text-[14px] font-medium capitalize cursor-pointer transition-colors duration-150 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+          tradeSide !== side ? 'border-transparent text-fg-3 hover:text-fg' : side === 'buy' ? 'border-good text-good-text font-semibold' : 'border-bad text-bad-text font-semibold',
             )}
           >
             {side}
@@ -138,11 +134,13 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
         <div className="grid gap-5 min-w-0">
         <header className="grid">
           <h2 className="m-0 text-[34px] leading-[1.1] font-semibold tracking-[-0.02em] max-phone:text-[28px]">{f.name}</h2>
-          <p className={cx(muted, 'm-0 mt-2 text-[15px]')}>{f.tagline}</p>
-          <div className="mt-4 flex flex-wrap gap-[6px]">
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <p className={cx(muted, 'm-0 text-[15px]')}>{f.tagline}</p>
+            <div className="flex flex-wrap gap-[6px]">
             <span className={chip}>{f.holdingsCount} stocks</span>
             {src && <span className={chip} title={`${src.name} · ${src.issuer}`}>Copies {src.fund}</span>}
             <span className={chip}>Via {f.issuers.map((i) => ISSUER_LABEL[i]).join(', ')}</span>
+            </div>
           </div>
         </header>
 
