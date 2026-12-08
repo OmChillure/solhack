@@ -22,15 +22,17 @@ const BAND_STOPS = [0, 0.32, 0.56, 0.84, 1];
 const COLORS = ["#0f2a6b", "#1d5bd8", "#8fb0f5", ""];
 const MASK_SIZE = 32;
 /**
- * Sequin hover: the pointer brushes tiles over like a sequin cushion. Brushing right (or down)
- * flips them to the bright cobalt side, brushing back flips them home; each flip catches a glint.
+ * Sequin hover: the pointer brushes tiles over like a sequin cushion. Brushed tiles flip to the
+ * bright cobalt side with a glint, hold for a moment, then flip back home on their own.
  */
 const SHINE = "#1f5fff";
 const SHINE_SOFT = "#9db9ff";
 const REVEAL_MS = 1400;
 /** Brush radius in px. */
-const BRUSH = 26;
-const FLIP_MS = 320;
+const BRUSH = 40;
+const FLIP_MS = 230;
+/** How long a flipped tile shows its cobalt side before flipping back (plus some jitter). */
+const HOLD_MS = 700;
 /** Edge boost for the photo: how far each cell is pushed away from its neighbours' average. */
 const SHARPEN = 1.2;
 /** Photo zoom: 1 = whole photo; above 1 crops in on the point below (0–1 across and down). */
@@ -190,7 +192,7 @@ export default function HeroSymbols({ source = "facade" }: { source?: "facade" |
       bctx.setTransform(cv.width / Math.max(w, 1), 0, 0, cv.height / Math.max(h, 1), 0, 0);
       bctx.clearRect(0, 0, w, h);
       paint(bctx, 1e6);
-      if (side.length !== cols * rows) { side = new Uint8Array(cols * rows); flips = new Map(); }
+      if (side.length !== cols * rows) { side = new Uint8Array(cols * rows); flips = new Map(); holds = new Map(); }
       for (let i = 0; i < side.length; i++) if (side[i]) { clearTile(bctx, i); tileAt(bctx, i, 1); }
       baked = true;
     };
@@ -198,6 +200,8 @@ export default function HeroSymbols({ source = "facade" }: { source?: "facade" |
     // Sequin state per tile: which side is up, and flips in progress (tile index -> start time, target side).
     let side = new Uint8Array(0);
     let flips = new Map<number, { at: number; to: number }>();
+    /** Tiles showing their cobalt side, and when each flips back. */
+    let holds = new Map<number, number>();
     let now = 0;
 
     /** One tile at either side, without its neighbours. */
@@ -219,7 +223,6 @@ export default function HeroSymbols({ source = "facade" }: { source?: "facade" |
     const brush = (x0: number, y0: number, x1: number, y1: number) => {
       const dx = x1 - x0, dy = y1 - y0;
       if (!dx && !dy) return;
-      const to = (Math.abs(dx) >= Math.abs(dy) ? dx : dy) > 0 ? 1 : 0;
       const ox = (w - cols * cell) / 2, oy = (h - rows * cell) / 2;
       const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / (cell / 2)));
       const rc = BRUSH / cell;
@@ -231,9 +234,12 @@ export default function HeroSymbols({ source = "facade" }: { source?: "facade" |
             if (Math.hypot(c + 0.5 - pc, r + 0.5 - pr) > rc) continue;
             const i = r * cols + c;
             const f = flips.get(i);
-            if ((f ? f.to : side[i]) === to) continue;
-            // A little jitter so a stroke ripples instead of flipping in lockstep.
-            flips.set(i, { at: now + Math.random() * 60, to });
+            // Already up or on its way up: keep it up a little longer instead.
+            if (f?.to === 1 || (side[i] && !f)) { holds.set(i, now + HOLD_MS + Math.random() * 300); continue; }
+            if (f) continue;
+            // Jitter so a stroke ripples instead of flipping in lockstep; the centre goes first.
+            const d = Math.hypot(c + 0.5 - pc, r + 0.5 - pr) / rc;
+            flips.set(i, { at: now + d * 50 + Math.random() * 40, to: 1 });
           }
       }
     };
@@ -241,7 +247,9 @@ export default function HeroSymbols({ source = "facade" }: { source?: "facade" |
     /** Settled facade plus the tiles mid-flip: each squeezes to a sliver, swaps side and opens again. */
     const shine = (t: number) => {
       now = t;
-      if (!flips.size) return false;
+      for (const [i, until] of holds)
+        if (t >= until && !flips.has(i)) { holds.delete(i); flips.set(i, { at: t, to: 0 }); }
+      if (!flips.size && !holds.size) return false;
       for (const [i, f] of flips) {
         const p = (t - f.at) / FLIP_MS;
         if (p < 0) continue;
@@ -253,17 +261,19 @@ export default function HeroSymbols({ source = "facade" }: { source?: "facade" |
           clearTile(bctx, i);
           tileAt(bctx, i, f.to);
           tileAt(ctx, i, f.to);
+          if (f.to === 1) holds.set(i, t + HOLD_MS + Math.random() * 300);
           continue;
         }
-        const sx = Math.abs(Math.cos(Math.PI * p));
-        tileAt(ctx, i, p < 0.5 ? 1 - f.to : f.to, sx);
-        // The glint: a white flash as the sequin turns edge-on.
-        const glint = Math.max(0, 1 - Math.abs(p - 0.5) * 4);
+        // Eased so the turn snaps through edge-on. Width stays within the tile's own cell.
+        const e = p < 0.5 ? 2 * p * p : 1 - 2 * (1 - p) * (1 - p);
+        tileAt(ctx, i, e < 0.5 ? 1 - f.to : f.to, Math.abs(Math.cos(Math.PI * e)));
+        // The glint: a bright white flash as the sequin turns edge-on.
+        const glint = Math.max(0, 1 - Math.abs(e - 0.5) * 3);
         if (glint > 0) {
           const ox = (w - cols * cell) / 2, oy = (h - rows * cell) / 2;
-          ctx.globalAlpha = glint * 0.9;
+          ctx.globalAlpha = glint;
           ctx.fillStyle = "#ffffff";
-          const wv = Math.max(1, cell * 0.35);
+          const wv = Math.max(1.5, cell * 0.5);
           ctx.fillRect(ox + (i % cols) * cell + (cell - wv) / 2, oy + ((i / cols) | 0) * cell, wv, cell);
           ctx.globalAlpha = 1;
         }
@@ -297,6 +307,7 @@ export default function HeroSymbols({ source = "facade" }: { source?: "facade" |
       sample();
       side = new Uint8Array(0);
       flips = new Map();
+      holds = new Map();
       baked = false;
     };
 
