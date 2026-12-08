@@ -29,7 +29,7 @@ export default function Masthead() {
             <path className="mast__edge-line" />
             <path className="mast__edge-lit" />
           </svg>
-          <div className="mast__card">
+          <div className="mast__card !pr-[calc((var(--barH)_-_38px)_/_2)]">
             <a
               className="mast__tab !pt-0"
               href="#hero"
@@ -47,7 +47,8 @@ export default function Masthead() {
               <a href="#stocks">Stocks</a>{" "}
               <a href="#how">How it works</a>{" "}
               <a href="#faq">FAQ</a>{" "}
-              <a className="nav-cta" href={APP_URL}>
+              {/* Nested shape: same gap on every side, radius = card radius minus that gap. */}
+              <a className="nav-cta !h-[38px] !rounded-[calc(var(--cardR)_-_(var(--barH)_-_38px)_/_2)]" href={APP_URL}>
                 Launch app
               </a>
             </nav>
