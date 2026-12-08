@@ -23,16 +23,18 @@ const COLORS = ["#0f2a6b", "#1d5bd8", "#8fb0f5", ""];
 const MASK_SIZE = 32;
 /**
  * Sequin hover: the pointer brushes tiles over like a sequin cushion. Brushed tiles flip to the
- * bright cobalt side with a glint, hold for a moment, then flip back home on their own.
+ * brighter side with a small sparkle, hold for a moment, then flip back home on their own.
  */
-const SHINE = "#1f5fff";
-const SHINE_SOFT = "#9db9ff";
+const SHINE = "#4a82ff";
+const SHINE_SOFT = "#b9ceff";
 const REVEAL_MS = 1400;
 /** Brush radius in px. */
-const BRUSH = 40;
-const FLIP_MS = 230;
+const BRUSH = 26;
+const FLIP_MS = 420;
 /** How long a flipped tile shows its cobalt side before flipping back (plus some jitter). */
-const HOLD_MS = 700;
+const HOLD_MS = 500;
+/** Share of brushed tiles that actually flip. */
+const DUST = 0.2;
 /** Edge boost for the photo: how far each cell is pushed away from its neighbours' average. */
 const SHARPEN = 1.2;
 /** Photo zoom: 1 = whole photo; above 1 crops in on the point below (0–1 across and down). */
@@ -102,9 +104,9 @@ export default function HeroSymbols({ source = "facade" }: { source?: "facade" |
     if (!cv || !ctx) return;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const stamps = SYMBOLS.map((d, i) => stamp(d, COLORS[i]!));
-        // The sequins' cobalt side, per band: building tiles turn solid bright cobalt, paper a pale dot.
-    const solid: Draw = (g) => { g.beginPath(); g.roundRect(C - 11, C - 11, 22, 22, 3); g.fill(); };
-    const glow = [stamp(solid, SHINE), stamp(solid, SHINE), stamp(SYMBOLS[0]!, SHINE), stamp(SYMBOLS[2]!, SHINE_SOFT)];
+    // The sequins' bright side: each tile keeps its own mark, one shade brighter; paper gets a speck.
+    const speck: Draw = (g) => { g.beginPath(); g.arc(C, C, 3, 0, Math.PI * 2); g.fill(); };
+    const glow = [stamp(SYMBOLS[0]!, SHINE), stamp(SYMBOLS[1]!, SHINE), stamp(SYMBOLS[2]!, SHINE_SOFT), stamp(speck, SHINE_SOFT)];
     const img = new Image();
     img.decoding = "async";
     if (source === "photo") img.src = SRC;
@@ -235,11 +237,13 @@ export default function HeroSymbols({ source = "facade" }: { source?: "facade" |
             const i = r * cols + c;
             const f = flips.get(i);
             // Already up or on its way up: keep it up a little longer instead.
-            if (f?.to === 1 || (side[i] && !f)) { holds.set(i, now + HOLD_MS + Math.random() * 300); continue; }
+            if (f?.to === 1 || (side[i] && !f)) { holds.set(i, now + HOLD_MS + Math.random() * 200); continue; }
             if (f) continue;
+            // Pixie dust: only a sparse, shifting few of the tiles under the brush turn.
+            if (hash(c, r, (now / 700) | 0) > DUST) continue;
             // Jitter so a stroke ripples instead of flipping in lockstep; the centre goes first.
             const d = Math.hypot(c + 0.5 - pc, r + 0.5 - pr) / rc;
-            flips.set(i, { at: now + d * 50 + Math.random() * 40, to: 1 });
+            flips.set(i, { at: now + d * 90 + Math.random() * 60, to: 1 });
           }
       }
     };
@@ -261,20 +265,20 @@ export default function HeroSymbols({ source = "facade" }: { source?: "facade" |
           clearTile(bctx, i);
           tileAt(bctx, i, f.to);
           tileAt(ctx, i, f.to);
-          if (f.to === 1) holds.set(i, t + HOLD_MS + Math.random() * 300);
+          if (f.to === 1) holds.set(i, t + HOLD_MS + Math.random() * 200);
           continue;
         }
-        // Eased so the turn snaps through edge-on. Width stays within the tile's own cell.
-        const e = p < 0.5 ? 2 * p * p : 1 - 2 * (1 - p) * (1 - p);
+        // Gentle sine ease through edge-on. Width stays within the tile's own cell.
+        const e = (1 - Math.cos(Math.PI * p)) / 2;
         tileAt(ctx, i, e < 0.5 ? 1 - f.to : f.to, Math.abs(Math.cos(Math.PI * e)));
-        // The glint: a bright white flash as the sequin turns edge-on.
-        const glint = Math.max(0, 1 - Math.abs(e - 0.5) * 3);
+        // The glint: a tiny white sparkle as the sequin turns edge-on.
+        const glint = 0.7 * Math.max(0, 1 - Math.abs(e - 0.5) * 4);
         if (glint > 0) {
           const ox = (w - cols * cell) / 2, oy = (h - rows * cell) / 2;
           ctx.globalAlpha = glint;
           ctx.fillStyle = "#ffffff";
-          const wv = Math.max(1.5, cell * 0.5);
-          ctx.fillRect(ox + (i % cols) * cell + (cell - wv) / 2, oy + ((i / cols) | 0) * cell, wv, cell);
+          const sz = Math.max(1, cell * 0.4);
+          ctx.fillRect(ox + (i % cols) * cell + (cell - sz) / 2, oy + ((i / cols) | 0) * cell + (cell - sz) / 2, sz, sz);
           ctx.globalAlpha = 1;
         }
       }
