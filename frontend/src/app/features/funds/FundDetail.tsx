@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AssetIcon, StatTile } from '../../components/ui/bits'
+import { AssetIcon } from '../../components/ui/bits'
 import { BackButton } from '../../components/ui/BackButton'
 import { Change } from '../../components/ui/Change'
 import { ErrorNote } from '../../components/ui/ErrorNote'
@@ -11,7 +11,6 @@ import {
   cx,
   detail as detailPage,
   detailHead,
-  detailSection,
   muted,
   note,
   num,
@@ -23,12 +22,12 @@ import {
   tbl,
   tblWrap,
   thNum,
-  tiles,
 } from '../../components/ui/styles'
-import { timeAgo, usdPrice } from '../../lib/format'
+import { usdPrice } from '../../lib/format'
 import { useFund } from './api'
-import { ISSUER_LABEL, pctOf, shortDate } from './format'
+import { ISSUER_LABEL, pctOf } from './format'
 import { AllocationBar, MoveLine } from './parts'
+import { FundChart } from './FundChart'
 
 const REBALANCE_LABEL = { in: 'Added', out: 'Removed', up: 'Raised', down: 'Cut' } as const
 
@@ -50,8 +49,6 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
   const f = fund.data
   const src = f.sources[0]
   const isArk = !!src?.fund.startsWith('ARK')
-  const scoreHead = `In ${src?.fund}`
-  const scoreTitle = `The stock's weight in ${src?.name}`
 
   return (
     <article className={detailPage}>
@@ -71,31 +68,24 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
         </div>
       )}
 
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="grid gap-1">
-          <div className="flex flex-wrap gap-x-8 gap-y-2">
-            {(
-              [
-                ['1 month', f.change30d],
-                ['3 months', f.change90d],
-                ['6 months', f.change180d],
-                ['1 year', f.change365d],
-              ] as const
-            ).map(([label, v]) => (
-              <div key={label} className="grid gap-[2px]">
-                <span className={cx(muted, small)}>{label}</span>
-                <span className="text-[30px] font-semibold tracking-[-0.02em] max-phone:text-[24px]">
-                  <Change value={v} />
-                </span>
-              </div>
-            ))}
-          </div>
-          <span className={cx(muted, small)} title="What today's basket would have returned over each period, from each stock's daily closing price (Tiingo), or its tokens' price on CoinGecko where Tiingo has none">
-            Today <Change value={f.change24h} /> ·{' '}
-            Holdings as of {shortDate(f.asOf)} · rebuilt {timeAgo(f.builtAt)}
-          </span>
-        </div>
-        <div className="grid justify-items-start gap-1">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+        <dl className="m-0 grid grid-cols-[repeat(3,minmax(0,150px))] gap-x-6 max-phone:grid-cols-3 max-phone:gap-x-4">
+          {(
+            [
+              ['Today', f.change24h],
+              ['3 months', f.change90d],
+              ['1 year', f.change365d],
+            ] as const
+          ).map(([label, v]) => (
+            <div key={label} className="grid gap-1 min-w-0">
+              <dt className={cx(muted, small)}>{label}</dt>
+              <dd className="m-0 text-[28px] leading-none font-semibold tracking-[-0.02em] max-phone:text-[20px]">
+                <Change value={v} />
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <div className="grid justify-items-end gap-1 ml-auto text-right max-phone:ml-0 max-phone:justify-items-start max-phone:text-left">
           <button type="button" className={btn('solid')} disabled title="Buying funds is coming soon">
             Buy this fund
           </button>
@@ -103,118 +93,92 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
         </div>
       </div>
 
-      <div className={tiles}>
-        <StatTile label="Stocks" value={f.holdingsCount} sub={`Up to ${f.maxNames}, none above ${pctOf(f.cap, 0)}`} />
-        <StatTile label="Copies" value={src?.fund} sub={src?.name} />
-        <StatTile label="Holds" value={pctOf(f.copied, 0)} sub={`of ${src?.fund} by weight · ${pctOf(f.coverage, 0)} trades on Solana`} />
-        <StatTile label="Cost to buy" value={f.cost1k === null ? '—' : `${f.cost1k.toFixed(2)}%`} sub="Avg. cost of a $1,000 buy via Jupiter" />
-      </div>
+      <section className={cx(panel, 'grid gap-3')} aria-label="Performance">
+        <FundChart slug={f.slug} name={f.name} />
+      </section>
 
       {/* The allocation stays in view while scrolling the holdings, so a hovered row's share is always visible. */}
       <div className="grid gap-5">
-      <section className={cx(panel, 'grid gap-3 sticky top-[76px] z-10')} aria-label="Allocation">
-        <div className={sectionHead}>
-          <h3>Allocation</h3>
-          <span className={cx(muted, small)}>{f.rule}</span>
-        </div>
-        <AllocationBar items={f.holdings} show={7} tall active={active} onActive={setActive} />
-      </section>
+        <section className={cx(panel, 'grid gap-3 sticky top-[76px] z-10')} aria-label="Allocation">
+          <div className={sectionHead}>
+            <h3>Allocation</h3>
+          </div>
+          <AllocationBar items={f.holdings} show={7} tall active={active} onActive={setActive} />
+        </section>
 
-      <section className={detailSection}>
-        <div className={sectionHead}>
-          <h3>Holdings</h3>
-          <span className={cx(muted, small)}>Prices from CoinGecko · returns from Tiingo · every token checked on Jupiter · click a stock to trade it</span>
-        </div>
-        <div className={cx(panelFlush, tblWrap)}>
-          <table className={tbl({ click: true })}>
-            <thead>
-              <tr>
-                <th>Stock</th>
-                <th className={thNum}>Weight</th>
-                <th className={thNum} title={scoreTitle}>
-                  {scoreHead}
-                </th>
-                <th className={thNum}>Price</th>
-                <th className={thNum}>24h</th>
-                <th className={thNum}>1M</th>
-                <th className={thNum}>3M</th>
-                <th className={thNum}>6M</th>
-                <th className={thNum}>1Y</th>
-                <th>Issuer</th>
-                <th className={thNum} title="Cost of a $1,000 buy through Jupiter, price impact and fees included">$1k cost</th>
-                <th>
-                  <span className="sr-only">Token</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {f.holdings.map((h) => (
-                <tr
-                  key={h.mint}
-                  className={cx('transition-colors', active === h.ticker && 'bg-surface-2')}
-                  onPointerEnter={() => setActive(h.ticker)}
-                  onPointerLeave={() => setActive(null)}
-                  onFocus={() => setActive(h.ticker)}
-                  onBlur={() => setActive(null)}
-                  onClick={h.rwaId ? () => onOpenStock(h.rwaId!) : undefined}
-                  onKeyDown={(e) => h.rwaId && (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onOpenStock(h.rwaId))}
-                  tabIndex={h.rwaId ? 0 : undefined}
-                  aria-label={h.rwaId ? `Trade ${h.name}` : undefined}
-                >
-                  <td>
-                    <div className="flex items-center gap-[10px] min-w-[180px]">
-                      <AssetIcon src={h.icon} name={h.ticker} size={26} />
-                      <div className="min-w-0">
-                        <div className={assetName}>{h.name}</div>
-                        <div className={assetSub}>
-                          {h.ticker} · {h.symbol}
+        <details className={cx(panelFlush, 'group/holdings overflow-hidden')}>
+          <summary className="flex items-center justify-between gap-3 px-5 py-4 cursor-pointer list-none select-none [&::-webkit-details-marker]:hidden hover:bg-surface-2">
+            <span className="flex items-center gap-2">
+              <h3 className="m-0 text-[15px] font-semibold">Holdings</h3>
+              <span className="min-w-[24px] h-[22px] px-[7px] grid place-items-center rounded-full bg-surface-3 text-[12px] font-medium tabular-nums text-fg-2">{f.holdings.length}</span>
+            </span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-fg-3 transition-transform duration-200 group-open/holdings:rotate-180" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </summary>
+          <div className={cx(tblWrap, 'border-t border-hair')}>
+            <table className={tbl({ click: true })}>
+              <thead>
+                <tr>
+                  <th>Stock</th>
+                  <th className={cx(thNum, 'w-[40%]')}>Weight</th>
+                  <th className={thNum}>Price</th>
+                  <th className={thNum}>Today</th>
+                  <th className={thNum}>3M</th>
+                  <th className={thNum}>1Y</th>
+                  <th>Issuer</th>
+                </tr>
+              </thead>
+              <tbody>
+                {f.holdings.map((h) => (
+                  <tr
+                    key={h.mint}
+                    className={cx('transition-colors', active === h.ticker && 'bg-surface-2')}
+                    onPointerEnter={() => setActive(h.ticker)}
+                    onPointerLeave={() => setActive(null)}
+                    onFocus={() => setActive(h.ticker)}
+                    onBlur={() => setActive(null)}
+                    onClick={h.rwaId ? () => onOpenStock(h.rwaId!) : undefined}
+                    onKeyDown={(e) => h.rwaId && (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onOpenStock(h.rwaId))}
+                    tabIndex={h.rwaId ? 0 : undefined}
+                    aria-label={h.rwaId ? `Trade ${h.name}` : undefined}
+                  >
+                    <td>
+                      <div className="flex items-center gap-[10px] min-w-[180px]">
+                        <AssetIcon src={h.icon} name={h.ticker} size={26} />
+                        <div className="min-w-0">
+                          <div className={assetName}>{h.name}</div>
+                          <div className={assetSub}>{h.ticker}</div>
                         </div>
                       </div>
-                    </div>
-                  </td>
-                  <td className={num}>
-                    <span className="inline-flex items-center gap-2 justify-end">
-                      <span className="w-14 h-1 rounded-full bg-surface-3 overflow-hidden max-tablet:hidden" aria-hidden="true">
-                        <span className="block h-full rounded-full bg-fg-2" style={{ width: `${Math.min(100, (h.weight / (f.holdings[0]?.weight || 1)) * 100)}%` }} />
+                    </td>
+                    <td className={num}>
+                      <span className="flex items-center gap-3">
+                        <span className="flex-1 min-w-[60px] h-[6px] rounded-full bg-surface-3 overflow-hidden max-tablet:hidden" aria-hidden="true">
+                          <span className="block h-full rounded-full bg-fg-2" style={{ width: `${Math.min(100, (h.weight / (f.holdings[0]?.weight || 1)) * 100)}%` }} />
+                        </span>
+                        <span className="w-[52px] shrink-0 text-right">{pctOf(h.weight)}</span>
                       </span>
-                      {pctOf(h.weight)}
-                    </span>
-                  </td>
-                  <td className={cx(num, muted)}>
-                    {h.sourceWeight === null ? '—' : `${h.sourceWeight.toFixed(2)}%`}
-                  </td>
-                  <td className={num}>{usdPrice(h.price)}</td>
-                  <td className={num}>
-                    <Change value={h.change24h} />
-                  </td>
-                  <td className={num}>
-                    <Change value={h.change30d} />
-                  </td>
-                  <td className={num}>
-                    <Change value={h.change90d} />
-                  </td>
-                  <td className={num}>
-                    <Change value={h.change180d} />
-                  </td>
-                  <td className={num}>
-                    <Change value={h.change365d} />
-                  </td>
-                  <td className="whitespace-nowrap">
-                    <span className={badge()}>{ISSUER_LABEL[h.issuer]}</span>
-                  </td>
-                  <td className={cx(num, muted)}>{h.cost1k === null ? '—' : `${h.cost1k.toFixed(2)}%`}</td>
-                  <td className="text-right">
-                    <a className="text-[12px] text-accent-text no-underline hover:underline" href={`https://solscan.io/token/${h.mint}`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
-                      Solscan ↗
-                    </a>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
+                    </td>
+                    <td className={num}>{usdPrice(h.price)}</td>
+                    <td className={num}>
+                      <Change value={h.change24h} />
+                    </td>
+                    <td className={num}>
+                      <Change value={h.change90d} />
+                    </td>
+                    <td className={num}>
+                      <Change value={h.change365d} />
+                    </td>
+                    <td className="whitespace-nowrap">
+                      <span className={badge()}>{ISSUER_LABEL[h.issuer]}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
       </div>
 
       <div className="grid grid-cols-2 gap-5 max-narrow:grid-cols-1">
