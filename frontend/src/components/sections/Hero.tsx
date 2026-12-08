@@ -54,7 +54,7 @@ export default function Hero() {
         {ART === "symbols" || ART === "symbolsPhoto" ? (
           // The full drawn facade (or the full-height NYSE photo), in symbols, in the right half beside the copy.
           <div className="min-w-0 self-start pt-0 -mt-6 max-[1023px]:mt-0 max-[1023px]:pt-10 max-[1023px]:self-stretch">
-            <div className={`w-full mx-auto ${ART === "symbols" ? "aspect-[48/38] max-w-[560px] max-[1023px]:max-w-[420px]" : "aspect-[726/824] max-w-[520px] max-[1023px]:max-w-[380px]"}`}>
+            <div className={`w-full mx-auto ${ART === "symbols" ? "aspect-[48/38] max-w-[560px] max-[1023px]:max-w-[420px]" : "aspect-[726/824] max-w-[640px] max-[1023px]:max-w-[420px]"}`}>
               <HeroSymbols source={ART === "symbols" ? "facade" : "photo"} />
             </div>
           </div>

@@ -15,15 +15,18 @@ import { COLS, ROWS, cellKind, hash, type Kind } from "./HeroFacade";
 
 const SRC = "/hero/nyse-front.webp";
 /** Cell size in px at a 600px-wide box; scales with the box so density stays the same. */
-const CELL = 8;
+const CELL = 5;
 /** Where the four brightness bands split (0 = black, 1 = white). */
-const BAND_STOPS = [0, 0.3, 0.52, 0.8, 1];
+const BAND_STOPS = [0, 0.32, 0.56, 0.84, 1];
 /** Band colours, darkest first: deep navy, cobalt, light cobalt, and paper for the lightest. */
 const COLORS = ["#0f2a6b", "#1d5bd8", "#8fb0f5", ""];
 const MASK_SIZE = 32;
+/** Edge boost for the photo: how far each cell is pushed away from its neighbours' average. */
+const SHARPEN = 1.2;
 /** Photo zoom: 1 = whole photo; above 1 crops in on the point below (0–1 across and down). */
-const ZOOM = 1;
-const FOCUS = { x: 0.56, y: 0.42 };
+const ZOOM = 1.12;
+/** Crops off the glass tower on the left so the facade fills the box. */
+const FOCUS = { x: 0.6, y: 0.44 };
 
 /** Grey level of each part of the drawn facade (0 black, 1 white): glass dark, lit stone light, shade between. */
 const TONE: Record<Kind, number> = {
@@ -121,8 +124,26 @@ export default function HeroSymbols({ source = "facade" }: { source?: "facade" |
       o.drawImage(pic, drawn ? 0 : sx, drawn ? 0 : sy, pw, ph, (cols - dw) / 2, rows - dh, dw, dh);
       const px = o.getImageData(0, 0, cols, rows).data;
       bands = new Uint8Array(cols * rows);
+      const lum = new Float32Array(cols * rows);
+      for (let i = 0; i < cols * rows; i++) lum[i] = (0.2126 * px[i * 4]! + 0.7152 * px[i * 4 + 1]! + 0.0722 * px[i * 4 + 2]!) / 255;
+      // Stretch the photo's own range (1st to 99th percentile), then sharpen against a 3×3 blur so
+      // the column edges and fluting survive at one sample per cell.
+      const sorted = Float32Array.from(lum).sort();
+      const lo = sorted[Math.floor(sorted.length * 0.01)] ?? 0, hi = sorted[Math.floor(sorted.length * 0.99)] ?? 1;
+      for (let i = 0; i < lum.length; i++) lum[i] = Math.min(1, Math.max(0, (lum[i]! - lo) / (hi - lo || 1)));
+      const blur = new Float32Array(lum.length);
+      for (let y = 0; y < rows; y++)
+        for (let x = 0; x < cols; x++) {
+          let t = 0, n = 0;
+          for (let dy = -1; dy <= 1; dy++)
+            for (let dx = -1; dx <= 1; dx++) {
+              const yy = y + dy, xx = x + dx;
+              if (yy >= 0 && yy < rows && xx >= 0 && xx < cols) { t += lum[yy * cols + xx]!; n++; }
+            }
+          blur[y * cols + x] = t / n;
+        }
       for (let i = 0; i < cols * rows; i++) {
-        const l = (0.2126 * px[i * 4]! + 0.7152 * px[i * 4 + 1]! + 0.0722 * px[i * 4 + 2]!) / 255;
+        const l = drawn ? lum[i]! : Math.min(1, Math.max(0, lum[i]! + SHARPEN * (lum[i]! - blur[i]!)));
         let b = 3;
         for (let k = 0; k < 4; k++) if (l >= BAND_STOPS[k]! && l <= BAND_STOPS[k + 1]!) { b = k; break; }
         bands[i] = b;
@@ -180,7 +201,7 @@ export default function HeroSymbols({ source = "facade" }: { source?: "facade" |
   return (
     <canvas
       ref={ref}
-      className={`block w-full h-full ${source === "photo" ? "[mask-image:linear-gradient(to_right,transparent,#000_18%,#000_82%,transparent),linear-gradient(to_bottom,transparent,#000_14%,#000_84%,transparent)] [mask-composite:intersect]" : ""}`}
+      className={`block w-full h-full ${source === "photo" ? "[mask-image:linear-gradient(to_right,transparent,#000_6%,#000_94%,transparent),linear-gradient(to_bottom,transparent,#000_6%,#000_90%,transparent)] [mask-composite:intersect]" : ""}`}
       role="img"
       aria-label={source === "photo" ? "The front of the New York Stock Exchange rebuilt from small cobalt squares, rings and dots." : "The full front of a Wall Street stock exchange, pediment to steps, built from small cobalt squares, rings and dots."}
     />
