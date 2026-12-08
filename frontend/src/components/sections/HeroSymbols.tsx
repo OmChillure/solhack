@@ -21,6 +21,15 @@ const BAND_STOPS = [0, 0.32, 0.56, 0.84, 1];
 /** Band colours, darkest first: deep navy, cobalt, light cobalt, and paper for the lightest. */
 const COLORS = ["#0f2a6b", "#1d5bd8", "#8fb0f5", ""];
 const MASK_SIZE = 32;
+/** Hover shine: cells near the pointer light up bright cobalt and flicker; it fades when the pointer leaves. */
+const SHINE = "#1f5fff";
+const SHINE_SOFT = "#7ea4ff";
+const REVEAL_MS = 1400;
+/** Radius of the lit patch, in px. */
+const SHINE_RADIUS = 120;
+const TWINKLES_PER_FRAME = 4;
+const TWINKLE_MS = 600;
+const FADE_MS = 450;
 /** Edge boost for the photo: how far each cell is pushed away from its neighbours' average. */
 const SHARPEN = 1.2;
 /** Photo zoom: 1 = whole photo; above 1 crops in on the point below (0–1 across and down). */
@@ -90,6 +99,9 @@ export default function HeroSymbols({ source = "facade" }: { source?: "facade" |
     if (!cv || !ctx) return;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const stamps = SYMBOLS.map((d, i) => stamp(d, COLORS[i]!));
+    // The shine's stamps: dark cells become solid bright-cobalt squares, light ones rings, paper a soft ring.
+    const solid: Draw = (g) => { g.beginPath(); g.roundRect(C - 11, C - 11, 22, 22, 3); g.fill(); };
+    const glow = [stamp(solid, SHINE), stamp(solid, SHINE), stamp(SYMBOLS[1]!, SHINE), stamp(SYMBOLS[1]!, SHINE_SOFT)];
     const img = new Image();
     img.decoding = "async";
     if (source === "photo") img.src = SRC;
@@ -150,21 +162,88 @@ export default function HeroSymbols({ source = "facade" }: { source?: "facade" |
       }
     };
 
-    const draw = (t: number) => {
-      ctx.clearRect(0, 0, w, h);
+    /** The settled facade, drawn once into its own canvas so the shine only repaints what moves. */
+    const base = document.createElement("canvas");
+    const bctx = base.getContext("2d")!;
+    let baked = false;
+
+    const paint = (g: CanvasRenderingContext2D, t: number) => {
       const ox = (w - cols * cell) / 2, oy = (h - rows * cell) / 2;
       for (let r = 0; r < rows; r++) {
         // Rows come in top to bottom over about a second.
         const k = still ? 1 : Math.min(1, Math.max(0, (t - r * (900 / Math.max(rows, 1))) / 260));
         if (k <= 0) continue;
-        ctx.globalAlpha = k;
+        g.globalAlpha = k;
         for (let c = 0; c < cols; c++) {
           const b = bands[r * cols + c]!;
           if (b === 3) continue;
-          ctx.drawImage(stamps[b]!, ox + c * cell, oy + r * cell, cell, cell);
+          g.drawImage(stamps[b]!, ox + c * cell, oy + r * cell, cell, cell);
         }
       }
+      g.globalAlpha = 1;
+    };
+
+    const bake = () => {
+      base.width = cv.width;
+      base.height = cv.height;
+      bctx.setTransform(cv.width / Math.max(w, 1), 0, 0, cv.height / Math.max(h, 1), 0, 0);
+      bctx.clearRect(0, 0, w, h);
+      paint(bctx, 1e6);
+      baked = true;
+    };
+
+    // Pointer over the facade (canvas px), and how lit the patch is (0 to 1, eased in and out).
+    let pointer: { x: number; y: number } | null = null;
+    let lit = 0, lastT = 0;
+    let twinkles: { i: number; at: number }[] = [];
+
+    /** Bright cobalt around the pointer: a soft patch whose cells flicker, plus quick twinkles inside it. */
+    const shine = (t: number) => {
+      const dt = Math.min(64, t - lastT);
+      lastT = t;
+      lit = Math.max(0, Math.min(1, lit + (pointer ? dt : -dt) / FADE_MS));
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(base, 0, 0, w, h);
+      if (!pointer && lit === 0) { twinkles = []; return false; }
+      const at = pointer ?? last;
+      const ox = (w - cols * cell) / 2, oy = (h - rows * cell) / 2;
+      const rc = Math.ceil(SHINE_RADIUS / cell);
+      const pc = Math.floor((at.x - ox) / cell), pr = Math.floor((at.y - oy) / cell);
+      for (let r = Math.max(0, pr - rc); r <= Math.min(rows - 1, pr + rc); r++)
+        for (let c = Math.max(0, pc - rc); c <= Math.min(cols - 1, pc + rc); c++) {
+          const d = Math.hypot(c - pc, r - pr) / rc;
+          if (d >= 1) continue;
+          const b = bands[r * cols + c]!;
+          // Falloff from the centre, with a per-frame flicker so the patch shimmers.
+          const a = (1 - d) * (1 - d) * lit * (0.55 + Math.random() * 0.45);
+          ctx.globalAlpha = b === 3 ? a * 0.45 : a;
+          ctx.drawImage(glow[b]!, ox + c * cell, oy + r * cell, cell, cell);
+        }
+      if (pointer)
+        for (let k = 0; k < TWINKLES_PER_FRAME; k++) {
+          const ang = Math.random() * Math.PI * 2, dist = Math.sqrt(Math.random()) * rc * 1.4;
+          const c = pc + Math.round(Math.cos(ang) * dist), r = pr + Math.round(Math.sin(ang) * dist);
+          if (c >= 0 && c < cols && r >= 0 && r < rows && bands[r * cols + c] !== 3) twinkles.push({ i: r * cols + c, at: t });
+        }
+      twinkles = twinkles.filter((p) => t - p.at < TWINKLE_MS);
+      for (const p of twinkles) {
+        ctx.globalAlpha = Math.sin((Math.PI * (t - p.at)) / TWINKLE_MS) * lit;
+        ctx.drawImage(glow[bands[p.i]!]!, ox + (p.i % cols) * cell, oy + ((p.i / cols) | 0) * cell, cell, cell);
+      }
       ctx.globalAlpha = 1;
+      return true;
+    };
+    let last = { x: 0, y: 0 };
+
+    /** Draws one frame; returns whether another is needed. */
+    const draw = (t: number) => {
+      if (still || t < REVEAL_MS) {
+        ctx.clearRect(0, 0, w, h);
+        paint(ctx, t);
+        return !still;
+      }
+      if (!baked) bake();
+      return shine(t);
     };
 
     const layout = () => {
@@ -176,26 +255,45 @@ export default function HeroSymbols({ source = "facade" }: { source?: "facade" |
       cv.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       sample();
+      baked = false;
     };
+
+    // Runs only while the facade is on screen and the tab is visible.
+    let visible = true;
+    const tick = (now: number) => {
+      if (cancelled) return;
+      if (!start) start = now;
+      const more = draw(now - start);
+      raf = more && visible && !document.hidden ? requestAnimationFrame(tick) : 0;
+    };
+    const resume = () => { if (!raf && !still && !cancelled && visible && !document.hidden) raf = requestAnimationFrame(tick); };
 
     const run = () => {
       if (cancelled) return;
       layout();
       if (still) { draw(0); return; }
-      const tick = (now: number) => {
-        if (!start) start = now;
-        const t = now - start;
-        draw(t);
-        if (t < 1400) raf = requestAnimationFrame(tick);
-      };
-      raf = requestAnimationFrame(tick);
+      resume();
     };
 
-    const ro = new ResizeObserver(() => { layout(); draw(still ? 0 : 1e6); });
+    // Hover wakes the loop; it stops by itself once the patch has faded out.
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse") return;
+      const rect = cv.getBoundingClientRect();
+      pointer = last = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+      resume();
+    };
+    const onLeave = () => { pointer = null; resume(); };
+    cv.addEventListener("pointermove", onMove);
+    cv.addEventListener("pointerleave", onLeave);
+
+    const io = new IntersectionObserver(([e]) => { visible = !!e?.isIntersecting; resume(); });
+    io.observe(cv);
+    document.addEventListener("visibilitychange", resume);
+    const ro = new ResizeObserver(() => { layout(); if (still) draw(0); else resume(); });
     if (drawn) run();
     else img.decode().then(run, run);
     ro.observe(cv);
-    return () => { cancelled = true; cancelAnimationFrame(raf); ro.disconnect(); };
+    return () => { cancelled = true; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); document.removeEventListener("visibilitychange", resume); cv.removeEventListener("pointermove", onMove); cv.removeEventListener("pointerleave", onLeave); };
   }, [source]);
 
   return (
