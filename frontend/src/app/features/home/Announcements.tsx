@@ -112,7 +112,7 @@ function Slide({ slide, active, label, onPeek, children }: { slide: Announcement
   return (
     <article
       className={cx(
-        'relative flex-none w-[calc(100%-48px)] h-[184px] rounded-[20px] overflow-hidden text-white max-tablet:h-auto max-tablet:min-h-[184px]',
+        'relative flex-none w-[calc(100%-48px)] min-h-[184px] rounded-[20px] overflow-hidden text-white',
         onPeek && 'cursor-pointer',
       )}
       style={{ background: slide.bg }}
@@ -121,9 +121,9 @@ function Slide({ slide, active, label, onPeek, children }: { slide: Announcement
       aria-hidden={!active}
       onClick={onPeek}
     >
-      <div className="relative z-[1] flex flex-col items-start h-full max-w-[54%] py-8 pl-8 pr-4 max-tablet:max-w-none max-tablet:p-6 max-tablet:pr-14">
-        <h2 className="m-0 text-[28px] font-medium tracking-[-0.02em] leading-tight max-tablet:text-[22px]">{slide.title}</h2>
-        <p className="mt-2 mb-0 text-[14px] text-white/60 max-w-[460px] max-tablet:mb-4">{slide.sub}</p>
+      <div className="relative z-[1] flex flex-col items-start h-full min-h-[184px] max-w-[54%] py-8 pl-8 pr-4 max-tablet:max-w-none max-tablet:p-6 max-tablet:pr-14">
+        <h2 className="mt-auto mb-0 text-[28px] font-medium tracking-[-0.02em] leading-tight max-tablet:text-[22px]">{slide.title}</h2>
+        <p className="mt-2 mb-0 text-[14px] text-white/60 max-w-[460px] max-tablet:mb-0">{slide.sub}</p>
         {/* On phones and tablets the word roll sits in the flow, between the copy and the button. */}
         <div className="hidden max-tablet:block relative w-full h-[96px] mb-5">
           <WordRoll words={slide.words} dot={slide.dot} active={active} compact />
@@ -131,7 +131,7 @@ function Slide({ slide, active, label, onPeek, children }: { slide: Announcement
         <button
           type="button"
           tabIndex={active ? 0 : -1}
-          className="mt-auto pt-0 h-9 px-[14px] rounded-[8px] border-0 bg-white/12 text-white text-[13px] font-medium cursor-pointer transition-colors duration-200 hover:bg-white/20"
+          className="mt-4 h-9 px-[14px] rounded-[8px] border-0 bg-white/12 text-white text-[13px] font-medium cursor-pointer transition-colors duration-200 hover:bg-white/20"
           onClick={(e) => {
             e.stopPropagation()
             slide.cta.onClick()

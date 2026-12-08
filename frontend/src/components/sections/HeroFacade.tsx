@@ -248,7 +248,7 @@ export default function HeroFacade({ variant = "tiles" }: { variant?: "tiles" | 
       tilt.style.height = `${ROWS * cell}px`;
     };
 
-    const drawBg = (t: number) => {
+    const drawBg = (_t: number) => {
       bx.clearRect(0, 0, w, h);
       bx.textAlign = "center";
       bx.textBaseline = "middle";
