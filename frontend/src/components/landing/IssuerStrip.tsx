@@ -12,13 +12,7 @@ const PASS = Array.from({ length: Math.max(1, Math.ceil(12 / BRANDS.length)) }, 
 export function IssuerStrip() {
   return (
     <section id="issuers" aria-label="Fund managers and token issuers" className="relative border-y border-hair overflow-hidden">
-      <Column className="pt-[66px] pb-10 tablet:pt-12 phone:pb-[26px]">
-        <Reveal y={20} as="p" className="m-0 text-center font-text text-[16px] leading-[1.4] tracking-[-0.01em] text-ink-2">
-          Funds from Wall Street's biggest managers, built from tokens by the leading issuers
-        </Reveal>
-      </Column>
-
-      <div className="group relative w-full pt-2 pb-[66px] tablet:pb-12">
+      <div className="group relative w-full pt-[66px] tablet:pt-12">
         <ul
           className="m-0 p-0 flex w-max items-center gap-16 list-none animate-[landing-ticker_60s_linear_infinite] group-hover:[animation-play-state:paused] motion-reduce:animate-none phone:gap-12"
           aria-label={BRANDS.map((b) => b.name).join(", ")}
@@ -30,6 +24,12 @@ export function IssuerStrip() {
           ))}
         </ul>
       </div>
+
+      <Column className="pt-8 pb-[66px] tablet:pb-12 phone:pt-[22px]">
+        <Reveal y={20} as="p" className="m-0 text-center font-text text-[16px] leading-[1.4] tracking-[-0.01em] text-ink-2">
+          Funds from Wall Street's biggest managers, built from tokens by the leading issuers
+        </Reveal>
+      </Column>
     </section>
   );
 }

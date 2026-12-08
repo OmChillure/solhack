@@ -1,11 +1,22 @@
 import { FUNDS_URL } from "../../config/links";
-import HeroMap from "./HeroMap";
+import HeroFacade from "./HeroFacade";
+import HeroSymbols from "./HeroSymbols";
+
+/** "pixels" = the second card's pixel blocks, flat and small, in the background; "asciiDense" = the first card's mixed characters; "ascii" = the dark card's ASCII facade, flat and small, in the background; "facade" = the cobalt tile facade. */
+type Art = "symbols" | "symbolsPhoto" | "ascii" | "asciiDense" | "pixels" | "facade";
+const DEFAULT_ART: Art = "symbols";
+/** For comparing in dev: ?hero=symbols, ?hero=symbolsPhoto, ?hero=pixels, ?hero=asciiDense, ?hero=ascii or ?hero=facade overrides the default. */
+const ART: Art = (() => {
+  const q = import.meta.env.DEV && typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("hero") : null;
+  return q === "symbols" || q === "symbolsPhoto" || q === "ascii" || q === "asciiDense" || q === "pixels" || q === "facade" ? q : DEFAULT_ART;
+})();
 
 export default function Hero() {
   return (
-    <div className="relative pt-24 max-[1023px]:pt-[84px] bg-[#fafafb] text-(--ink) [font-family:Geist,'Geist_Sans','Inter_Tight',sans-serif] antialiased [--ink:#111113] [--muted:#52525a] [--quiet:#6b6b74] [--line:rgba(17,17,19,0.14)]">
+    <div className="relative overflow-hidden pt-24 max-[1023px]:pt-[84px] bg-[#fafafb] text-(--ink) [font-family:Geist,'Geist_Sans','Inter_Tight',sans-serif] antialiased [--ink:#111113] [--muted:#52525a] [--quiet:#6b6b74] [--line:rgba(17,17,19,0.14)]">
+      {ART !== "symbols" && ART !== "symbolsPhoto" && <HeroFacade variant={ART === "facade" ? "tiles" : ART} />}
       <section
-        className="grid grid-cols-[minmax(420px,520px)_minmax(0,1fr)] gap-x-[clamp(48px,5vw,88px)] items-stretch w-full h-[732px] min-h-0 m-0 pt-0 pb-0 pr-[clamp(24px,3vw,48px)] pl-[clamp(32px,4vw,72px)] overflow-visible max-[1023px]:flex max-[1023px]:flex-col max-[1023px]:h-auto max-[1023px]:pt-3 max-[1023px]:px-5 max-[1023px]:pb-2"
+        className="relative z-10 grid grid-cols-[minmax(420px,520px)_minmax(0,1fr)] gap-x-[clamp(48px,5vw,88px)] items-stretch w-full h-auto min-h-0 pb-16 m-0 pt-0 pb-0 pr-[clamp(24px,3vw,48px)] pl-[clamp(32px,4vw,72px)] overflow-visible max-[1023px]:flex max-[1023px]:flex-col max-[1023px]:h-auto max-[1023px]:pt-3 max-[1023px]:px-5 max-[1023px]:pb-10"
         id="hero"
         aria-labelledby="weir-title"
       >
@@ -37,13 +48,13 @@ export default function Hero() {
               </svg>
             </a>
           </div>
-          <div className="grid grid-cols-[max-content_max-content] gap-x-7 gap-y-5 mt-[54px] max-[599px]:gap-x-[18px] [&_p]:flex [&_p]:items-center [&_p]:gap-2 [&_p]:m-0 [&_p]:text-(--quiet) [&_p]:text-[14px] [&_p]:tracking-normal [&_p]:leading-[20px] [&_p]:max-w-[476px] max-[599px]:[&_p]:text-[16px] max-[599px]:[&_p]:leading-[24px]">
-            <p>Real fund holdings</p>
+          {/* The background facade is drawn into this slot, under the buttons. */}
+          <div data-hero-art className={`mt-12 ${ART === "symbols" || ART === "symbolsPhoto" ? "h-[300px] max-w-[500px] max-[599px]:h-[210px]" : "h-[228px]"}`} aria-hidden={ART !== "symbols" && ART !== "symbolsPhoto"}>
+            {ART === "symbols" && <HeroSymbols source="facade" />}
+            {ART === "symbolsPhoto" && <HeroSymbols source="photo" />}
           </div>
         </div>
-        <div className="relative min-w-0 h-full overflow-hidden max-[1023px]:h-[560px] max-[1023px]:mt-2 max-[599px]:h-[480px]">
-          <HeroMap />
-        </div>
+        <div className="min-w-0 max-[1023px]:hidden" aria-hidden="true" />
       </section>
     </div>
   );
