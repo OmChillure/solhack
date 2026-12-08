@@ -7,7 +7,7 @@ import { COLS, ROWS, cellKind, hash, type Kind } from "./HeroFacade";
  * the photo at its centre, its brightness picks one of four bands, and the band stamps its own
  * symbol in its own colour over the page. The darkest band is a navy frame, then a cobalt ring, a
  * light dot, and the brightest stone is left as paper. The whole picture fits the box (nothing
- * cropped), and it reveals top to bottom once.
+ * cropped), the photo's edges fade into the page with no border, and it reveals top to bottom once.
  *
  * The effect's template is a three.js shader for video; for one still photo the same steps run
  * on a 2D canvas, so the page doesn't load three.js.
@@ -17,9 +17,9 @@ const SRC = "/hero/nyse-full.webp";
 /** Cell size in px at a 600px-wide box; scales with the box so density stays the same. */
 const CELL = 8;
 /** Where the four brightness bands split (0 = black, 1 = white). */
-const BAND_STOPS = [0, 0.2, 0.4, 0.7, 1];
+const BAND_STOPS = [0, 0.32, 0.55, 0.84, 1];
 /** Band colours, darkest first: deep navy, cobalt, light cobalt, and paper for the lightest. */
-const COLORS = ["#0f2a6b", "#1d5bd8", "#8fb0f5", ""];
+const COLORS = ["#0a1a45", "#163c9a", "#3f6fd6", ""];
 const MASK_SIZE = 32;
 
 /** Grey level of each part of the drawn facade (0 black, 1 white): glass dark, lit stone light, shade between. */
@@ -173,7 +173,7 @@ export default function HeroSymbols({ source = "facade" }: { source?: "facade" |
   return (
     <canvas
       ref={ref}
-      className="block w-full h-full"
+      className={`block w-full h-full ${source === "photo" ? "[mask-image:linear-gradient(to_right,transparent,#000_12%,#000_88%,transparent),linear-gradient(to_bottom,transparent,#000_10%,#000_90%,transparent)] [mask-composite:intersect]" : ""}`}
       role="img"
       aria-label={source === "photo" ? "The front of the New York Stock Exchange rebuilt from small cobalt squares, rings and dots." : "The full front of a Wall Street stock exchange, pediment to steps, built from small cobalt squares, rings and dots."}
     />
