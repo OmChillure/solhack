@@ -71,7 +71,7 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
 
   const tradeCard = (
     <aside className={cx(panel, 'flex flex-col gap-5')} aria-label="Buy or sell">
-      <div className="grid grid-cols-2 border-b border-hair" role="tablist" aria-label="Buy or sell">
+      <div className="grid grid-cols-2 gap-2" role="tablist" aria-label="Buy or sell">
         {(['buy', 'sell'] as const).map((side) => (
           <button
             key={side}
@@ -80,8 +80,8 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
             aria-selected={tradeSide === side}
             onClick={() => setTradeSide(side)}
             className={cx(
-              '-mb-px h-10 border-0 border-b-2 bg-transparent text-[14px] font-medium capitalize cursor-pointer transition-colors duration-150 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
-          tradeSide !== side ? 'border-transparent text-fg-3 hover:text-fg' : side === 'buy' ? 'border-good text-good-text font-semibold' : 'border-bad text-bad-text font-semibold',
+              'h-10 rounded-[10px] border-0 text-[14px] font-medium capitalize cursor-pointer transition-colors duration-150 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+          tradeSide !== side ? 'bg-surface-2 text-fg-3 hover:text-fg' : side === 'buy' ? 'bg-good text-white font-semibold' : 'bg-bad text-white font-semibold',
             )}
           >
             {side}
