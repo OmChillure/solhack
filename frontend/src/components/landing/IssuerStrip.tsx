@@ -26,7 +26,7 @@ export function IssuerStrip() {
       </div>
 
       <Column className="pt-8 pb-[66px] tablet:pb-12 phone:pt-[22px]">
-        <Reveal y={20} as="p" className="m-0 text-center font-text text-[16px] leading-[1.4] tracking-[-0.01em] text-ink-2">
+        <Reveal y={20} as="p" className="m-0 text-center font-text text-[16px] leading-[1.4] tracking-[-0.01em] text-ink-2 max-[599px]:text-[14px]">
           Funds from Wall Street's biggest managers, built from tokens by the leading issuers
         </Reveal>
       </Column>

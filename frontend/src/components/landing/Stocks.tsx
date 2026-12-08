@@ -34,7 +34,7 @@ export function Stocks() {
         <Reveal y={24} delay={0.1} className="grid flex-1 grid-cols-2 gap-3.5 w-full max-w-[620px] tablet:max-w-none phone:grid-cols-1">
           {STOCKS.points.map((p) => (
             <div key={p.title} className="flex flex-col gap-3 py-6 px-6 rounded-[4px] bg-white border border-hair">
-              <h3 className="m-0 font-display text-[20px] leading-6 font-medium tracking-[-0.6px] text-ink">{p.title}</h3>
+              <h3 className="m-0 font-display text-[20px] leading-6 max-[599px]:text-[18px] font-medium tracking-[-0.6px] text-ink">{p.title}</h3>
               <p className={cx(body, "m-0")}>{p.text}</p>
             </div>
           ))}

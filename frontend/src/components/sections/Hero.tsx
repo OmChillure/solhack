@@ -20,18 +20,18 @@ export default function Hero() {
         id="hero"
         aria-labelledby="weir-title"
       >
-        <div className="pt-[72px] pb-8 max-[1023px]:pt-2 max-[1023px]:pb-0">
+        <div className="relative z-10 pt-[72px] pb-8 max-[1023px]:pt-2 max-[1023px]:pb-0 max-[1023px]:text-center max-[1023px]:bg-[radial-gradient(ellipse_70%_60%_at_50%_50%,rgba(250,250,251,0.92)_45%,rgba(250,250,251,0)_100%)]">
           <h1
             id="weir-title"
-            className="max-w-[520px] m-0 text-(--ink) [font-family:Manrope,Geist,sans-serif] text-[72px] leading-[72px] font-medium tracking-[-0.03em] max-[1100px]:text-[56px] max-[1100px]:leading-[56px] max-[599px]:text-[44px] max-[599px]:leading-[46px]"
+            className="max-w-[520px] m-0 max-[1023px]:mx-auto text-(--ink) [font-family:Manrope,Geist,sans-serif] text-[72px] leading-[72px] font-medium tracking-[-0.03em] max-[1100px]:text-[56px] max-[1100px]:leading-[56px] max-[599px]:text-[44px] max-[599px]:leading-[46px]"
           >
             <span className="block">Wall Street</span>
             <span className="block">funds onchain.</span>
           </h1>
-          <p className="max-w-[476px] mt-6 mb-0 mx-0 text-(--muted) text-[18px] font-normal tracking-[-0.02em] leading-[28px] max-[599px]:text-[16px] max-[599px]:leading-[24px]">
+          <p className="max-w-[476px] mt-6 mb-0 mx-0 max-[1023px]:mx-auto text-(--muted) text-[18px] font-normal tracking-[-0.02em] leading-[28px] max-[599px]:text-[16px] max-[599px]:leading-[24px]">
             Every trading day, Tape rebuilds funds like the S&P 500, ARK Innovation and BlackRock's Factor Rotation from tokenized stocks on Solana.
           </p>
-          <div className="flex items-center gap-6 mt-8">
+          <div className="flex items-center gap-6 mt-8 max-[1023px]:justify-center">
             <a
               className="inline-flex items-center justify-center h-11 px-[18px] rounded-[999px] bg-[#111113] hover:bg-[#2a2a2e] text-white [font:500_15px/21px_Geist,'Geist_Sans',sans-serif] no-underline"
               href={FUNDS_URL}
@@ -53,7 +53,7 @@ export default function Hero() {
         </div>
         {ART === "symbols" || ART === "symbolsPhoto" ? (
           // The full drawn facade (or the full-height NYSE photo), in symbols, in the right half beside the copy.
-          <div className="min-w-0 self-start pt-0 -mt-6 max-[1023px]:mt-0 max-[1023px]:pt-10 max-[1023px]:self-stretch">
+          <div className="min-w-0 self-start pt-0 -mt-6 max-[1023px]:absolute max-[1023px]:inset-x-0 max-[1023px]:top-0 max-[1023px]:mt-0 max-[1023px]:pt-0 max-[1023px]:opacity-60 max-[1023px]:pointer-events-none max-[1023px]:z-0" aria-hidden="true">
             <div className={`w-full mx-auto ${ART === "symbols" ? "aspect-[48/38] max-w-[560px] max-[1023px]:max-w-[420px]" : "aspect-[726/824] max-w-[640px] max-[1023px]:max-w-[420px]"}`}>
               <HeroSymbols source={ART === "symbols" ? "facade" : "photo"} />
             </div>

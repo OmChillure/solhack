@@ -63,7 +63,7 @@ function Card({ title, text, art, delay, className }: { title: string; text: str
         <Art svg={art} className={cx("uc-root", !still && seen && "uc-run", !still && seen && !inView && "uc-paused")} />
       </div>
       <div className="flex flex-col gap-3.5">
-        <h3 className="m-0 font-display text-[22px] leading-[1.2] font-medium tracking-[-0.66px] text-ink">{title}</h3>
+        <h3 className="m-0 font-display text-[22px] leading-[1.2] max-[599px]:text-[18px] font-medium tracking-[-0.66px] text-ink">{title}</h3>
         <p className={cx(body, "m-0 max-w-[514px]")}>{text}</p>
       </div>
     </Reveal>

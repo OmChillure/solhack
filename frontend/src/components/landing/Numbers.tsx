@@ -34,7 +34,7 @@ function Stat({ value, label, delay }: { value: number; label: string; delay: nu
       className="flex flex-col-reverse items-center justify-center gap-2.5 py-[52px] px-[60px] border-r border-hair last:border-r-0 tablet:[&:nth-child(2n)]:border-r-0 tablet:[&:nth-child(-n+2)]:border-b phone:border-r-0 phone:[&:not(:last-child)]:border-b"
     >
       <dt className={cx(body, "text-center")}>{label}</dt>
-      <dd ref={ref} className="m-0 font-display text-[48px] leading-none font-bold text-ink tabular-nums" aria-label={String(value)}>
+      <dd ref={ref} className="m-0 font-display text-[48px] leading-none max-[599px]:text-[36px] font-bold text-ink tabular-nums" aria-label={String(value)}>
         {shown}
       </dd>
     </Reveal>

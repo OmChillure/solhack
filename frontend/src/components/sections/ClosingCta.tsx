@@ -26,7 +26,7 @@ export default function ClosingCta() {
         <div ref={content} className="flex flex-col items-center gap-8 max-[809px]:gap-6">
           <h2
             id="closing-cta"
-            className="m-0 text-center [font-family:Manrope,sans-serif] text-[56px] font-medium tracking-[-1.4px] leading-[60px] text-[#6b6b74] max-[809px]:text-[44px] max-[809px]:leading-[48px] max-[599px]:text-[34px] max-[599px]:leading-[38px] max-[599px]:tracking-[-0.9px]"
+            className="m-0 text-center [font-family:Manrope,sans-serif] text-[56px] font-medium tracking-[-1.4px] leading-[60px] text-[#6b6b74] max-[809px]:text-[44px] max-[809px]:leading-[48px] max-[599px]:text-[28px] max-[599px]:leading-[34px] max-[599px]:tracking-[-0.9px]"
           >
             <span className="text-[#111113]">Wall Street funds,</span> rebuilt onchain every day.
           </h2>
