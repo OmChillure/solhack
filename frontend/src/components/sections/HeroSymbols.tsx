@@ -13,7 +13,7 @@ import { COLS, ROWS, cellKind, hash, type Kind } from "./HeroFacade";
  * on a 2D canvas, so the page doesn't load three.js.
  */
 
-const SRC = "/hero/nyse.jpg";
+const SRC = "/hero/nyse-full.webp";
 /** Cell size in px at a 600px-wide box; scales with the box so density stays the same. */
 const CELL = 8;
 /** Where the four brightness bands split (0 = black, 1 = white). */
