@@ -6,6 +6,7 @@ import { IssuerStrip } from "./IssuerStrip";
 import { MarketData } from "./MarketData";
 import { Numbers } from "./Numbers";
 import { SiteFooter } from "./SiteFooter";
+import { Stocks } from "./Stocks";
 import { UseCases } from "./UseCases";
 import { Wallets } from "./Wallets";
 
@@ -22,6 +23,7 @@ export default function Landing() {
       <HowItWorks />
       <MarketData />
       <UseCases />
+      <Stocks />
       <Numbers />
       <Wallets />
       <Faq />

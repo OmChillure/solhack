@@ -49,7 +49,7 @@ export function SiteFooter() {
               <a href="#hero" className="font-wordmark text-[26px] leading-none font-extrabold tracking-[-0.02em] [font-synthesis:none] text-[#0a0a0b] no-underline">
                 tape.
               </a>
-              <p className={cx(body, "m-0 max-w-[335px]")}>Every tokenized stock, ETF and commodity, from every issuer and chain, in one table.</p>
+              <p className={cx(body, "m-0 max-w-[335px]")}>Wall Street funds rebuilt from tokenized stocks, and every tokenized stock from every issuer, in one place.</p>
             </div>
 
             <nav

@@ -13,7 +13,8 @@ export default function Drawer() {
     >
       <nav aria-label="Menu">
         <a href="#how">How it works</a>
-        <a href="#use-cases">Use cases</a>
+        <a href="#use-cases">Funds</a>
+        <a href="#stocks">Stocks</a>
         <a href="#wallets">Wallets</a>
         <a href="#faq">FAQ</a>
       </nav>

@@ -1,7 +1,7 @@
 /** Weir hero map: field of chain “masses”, orbital wireframe, and a 12s settle loop. */
 
 export const LOOP = 12;
-export const AMOUNT = 48210;
+export const AMOUNT = 1000;
 export const UNIT = "USD";
 export const SETTLE_SECONDS = 2.4;
 
@@ -17,11 +17,11 @@ const ACCENT: RGB = [36, 104, 240];
 const FLOW: RGB = [127, 178, 255];
 
 const NAMES: Record<string, string> = {
-  treasury: "TABLE",
-  arb: "ONDO",
-  base: "XSTOCK",
-  eth: "SOL",
-  op: "GOLD",
+  treasury: "TAPE FUND",
+  arb: "ARKK",
+  base: "IVV",
+  eth: "XLK",
+  op: "SOXX",
 };
 
 const LATS = [-20, 5, 30, 52];

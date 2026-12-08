@@ -56,7 +56,7 @@ export default function HeroMap() {
       const state = cardAt(time, still);
       const dot = still || state.settled ? "none" : "inline-block";
       const tick = still || state.settled ? "inline-block" : "none";
-      const label = state.settled ? "Marked" : "Comparing…";
+      const label = state.settled ? "Rebuilt" : "Rebuilding…";
       const color = state.settled ? SUCCESS : MUTED;
       const next = `${label}|${state.seconds.toFixed(1)}|${state.amountText}|${state.statusShift.toFixed(2)}|${state.amountShift.toFixed(2)}|${color}|${dot}`;
       if (next === cache) return;
@@ -189,7 +189,7 @@ export default function HeroMap() {
   }, []);
 
   return (
-    <div className="relative w-full h-full overflow-hidden pointer-events-none" ref={rootRef} role="img" aria-label="Animated map of routes settling into one place.">
+    <div className="relative w-full h-full overflow-hidden pointer-events-none" ref={rootRef} role="img" aria-label="Animated map of real funds, such as ARKK, IVV, XLK and SOXX, flowing into one Tape fund.">
       <canvas className="absolute inset-0 block w-full h-full" ref={canvasRef} aria-hidden="true" />
       <div
         className="absolute z-2 box-border py-3 px-[14px] border border-(--line) rounded-[10px] bg-white [box-shadow:0_1px_2px_rgba(17,17,24,0.05),0_2px_6px_rgba(17,17,24,0.04)] tabular-nums"
@@ -206,7 +206,7 @@ export default function HeroMap() {
             <svg className="hidden mr-[6px]" ref={tickRef} width="10" height="10" viewBox="0 0 10 10">
               <path d="M1.5 5.2 4 7.6 8.6 2.6" fill="none" stroke="#12B76A" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
-            <b className="font-medium" ref={labelRef}>Comparing…</b>
+            <b className="font-medium" ref={labelRef}>Rebuilding…</b>
           </span>
           <em className="text-(--quiet) [font-family:'Geist_Mono',ui-monospace,monospace] text-[11px] not-italic font-normal leading-4" ref={secondsRef}>0.0 s</em>
         </div>
@@ -221,9 +221,9 @@ export default function HeroMap() {
           </span>
         </div>
         <p className={cx(cardLine, 'text-(--ink)')}>
-          xStocks <span className="text-[#1d5bd8]">→</span> Ondo <span className="text-[#1d5bd8]">→</span> Best price
+          IVV <span className="text-[#1d5bd8]">→</span> 50 stocks <span className="text-[#1d5bd8]">→</span> 1 basket
         </p>
-        <p className={cx(cardLine, 'text-(--quiet)')}>Live prices · CoinGecko</p>
+        <p className={cx(cardLine, 'text-(--quiet)')}>Holdings · after the US close</p>
       </div>
     </div>
   );

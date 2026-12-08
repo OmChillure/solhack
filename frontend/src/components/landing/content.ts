@@ -1,35 +1,56 @@
 /** Copy for the landing sections below the hero. */
 
-export const ISSUERS = ["xStocks", "Ondo Global Markets", "bStocks", "Robinhood Chain", "Backed Finance", "Paxos Gold", "Tether Gold"];
+export type Brand = {
+  name: string;
+  /** The brand's official lockup (symbol and wordmark together), served from /public/logos. */
+  logo: string;
+  /** Rendered height in px (lockups differ in how much of their box they fill). */
+  height: number;
+};
+
+/**
+ * Fund managers whose funds Tape copies, then the issuers whose stock tokens it buys. Official
+ * lockups only: to add ARK Invest, SPDR, Global X or Securitize, drop its lockup SVG into
+ * public/logos and add a line here.
+ */
+export const BRANDS: Brand[] = [
+  { name: "iShares by BlackRock", logo: "/logos/ishares.svg", height: 24 },
+  { name: "xStocks", logo: "/logos/xstocks.svg", height: 28 },
+  { name: "Ondo", logo: "/logos/ondo.svg", height: 28 },
+  { name: "Backpack", logo: "/logos/backpack.svg", height: 28 },
+];
 
 export const HOW = {
-  lead: "One table",
-  rest: "every issuer and chain",
+  lead: "Wall Street’s portfolios,",
+  rest: "rebuilt from tokens",
   intro:
-    "One share of Tesla now trades as several different tokens, from different issuers, on different chains, at different prices. Tape puts them side by side, with the price, liquidity and risk of each.",
+    "Every evening after the US close, Tape reads the holdings real funds publish, from the S&P 500 to ARK Innovation, finds each stock as a token on Solana, and rebuilds the fund from the tokens you can actually buy.",
   cards: [
-    { title: "Price comparison", text: "Every token for the same asset, the best one marked." },
-    { title: "Risk checks", text: "Holders, mint authority and honeypot flags per token." },
-    { title: "Live candles", text: "Charts from each token's most liquid DEX pool." },
-    { title: "Any currency", text: "Compare in any of 18 currencies, from USD to SOL." },
+    { title: "Copy funds", text: "The S&P 500’s top 50, ARKK, XLK, SOXX and more, weighted like the original." },
+    { title: "Smart money", text: "What ARK, BlackRock and top hedge funds hold, and what they bought this week." },
+    { title: "Daily rebuilds", text: "Holdings refresh after the managers publish, and every change is logged." },
+    { title: "Real buy costs", text: "Each stock’s cost to buy, from a live $1,000 quote through Jupiter." },
   ],
 };
 
 export const DATA = {
-  lead: "Market data you can check",
+  lead: "Fund data you can check",
   rest: "before you buy",
   intro:
-    "Tape reads every tokenized stock, ETF and commodity CoinGecko lists, and puts price, liquidity and risk side by side, so the cheapest token is never the only thing you see.",
+    "Every Tape fund shows where its holdings come from, how closely it tracks the real fund, and what each stock costs to buy, so you know exactly what you are following.",
   steps: [
-    { title: "Live market prices", text: "Prices, market caps and volume from the CoinGecko API, for every token it lists." },
     {
-      title: "On-chain risk checks",
-      text: "Holder count, the top ten holders’ share, live mint or freeze authority, honeypot flags and CoinGecko notices.",
+      title: "Holdings from the source",
+      text: "The daily holdings files of ARK, BlackRock iShares, State Street SPDR and Global X, read straight from the managers.",
     },
-    { title: "Deepest-pool candles", text: "Each token's chart comes from its most liquid DEX pool, so a thin market is easy to spot." },
     {
-      title: "Every issuer and chain",
-      text: "xStocks, Ondo, bStocks, Robinhood Chain and tokenized gold, on Solana, Ethereum, BNB Chain and more.",
+      title: "Tracking you can see",
+      text: "A fund is listed only when at least 70% of its weight trades on Solana, so its returns stay close to the real fund’s.",
+    },
+    { title: "1-year returns", text: "Each fund’s return over the last year, and that of every stock in it, next to the real fund it copies." },
+    {
+      title: "The cheapest token per stock",
+      text: "Each stock is bought through the cheapest of xStocks, Ondo, Backpack and Securitize, and dropped if a $1,000 buy costs over 2%.",
     },
     {
       title: "Non-custodial by design",
@@ -39,29 +60,42 @@ export const DATA = {
 };
 
 export const USE_CASES = {
-  eyebrow: "Use Cases",
-  lead: "Find the best version",
-  rest: "of any real-world asset",
-  intro: "Stocks, ETFs and gold, wrapped by different issuers on different chains. Tape lines them up so you can pick one with your eyes open.",
+  eyebrow: "Funds",
+  lead: "Pick a fund",
+  rest: "the way Wall Street does",
+  intro: "Index funds, star managers, sectors and strategies, each rebuilt from tokenized stocks and refreshed every trading day.",
   cards: [
-    {
-      title: "Tokenized stocks",
-      text: "Every token for the same share, from xStocks to Ondo, with the one that gets you the most for your money marked.",
-    },
-    { title: "Tokenized gold", text: "One ounce of gold, several tokens such as PAXG and XAUT, several prices. See the spread before you buy." },
-    { title: "ETFs", text: "Index funds as tokens, compared the same way as single stocks." },
-    { title: "Risk checks", text: "See who holds a token and what its issuer can still do to it." },
-    { title: "Any currency", text: "Enter an amount in any of 18 currencies and compare in that." },
+    { title: "S&P 500 Top 50", text: "The 50 biggest US companies, weighted by size, copied from BlackRock’s iShares IVV." },
+    { title: "ARK Innovation", text: "Cathie Wood’s flagship ARKK, plus ARK Fintech and ARK Robotics & Autonomy." },
+    { title: "Tech and chips", text: "Tech Leaders from the XLK, and Semiconductors from the SOXX." },
+    { title: "Smart Money", text: "What ARK, BlackRock and top hedge funds hold most, and what they bought last week." },
+    { title: "Strategies", text: "BlackRock’s Factor Rotation and the Momentum Leaders of the MTUM." },
   ],
+};
+
+export const STOCKS = {
+  eyebrow: "Single stocks",
+  lead: "Rather pick",
+  rest: "your own stocks?",
+  intro:
+    "Tesla, Nvidia, Apple and hundreds more trade as tokens from several issuers, on several chains, at several prices. Tape puts every version of the same share side by side and marks the one that gets you the most for your money.",
+  tickers: ["TSLA", "NVDA", "AAPL", "MSFT", "GOOGL", "AMZN", "META", "COIN", "SPY", "QQQ", "GLD"],
+  points: [
+    { title: "Price comparison", text: "Every token for the same share, the best one marked." },
+    { title: "Risk checks", text: "Holders, mint authority and honeypot flags per token." },
+    { title: "Live candles", text: "Charts from each token’s most liquid pool." },
+    { title: "Any currency", text: "Compare in any of 18 currencies, from USD to SOL." },
+  ],
+  cta: "Browse stocks",
 };
 
 export const NUMBERS = {
   lead: "Built on",
-  rest: "live market data",
+  rest: "real fund holdings",
   stats: [
+    { value: 10, label: "funds rebuilt every day" },
+    { value: 4, label: "token issuers compared" },
     { value: 18, label: "currencies to price in" },
-    { value: 6, label: "risk signals per token" },
-    { value: 1, label: "signature to sign in" },
     { value: 0, label: "keys held by Tape" },
   ],
 };
@@ -71,27 +105,27 @@ export const WALLETS = { eyebrow: "Wallets", lead: "Sign in with the wallet", re
 export const FAQ = {
   lead: "Your questions",
   rest: "answered",
-  intro: "Quick answers about comparing tokenized assets with Tape.",
+  intro: "Quick answers about Tape’s funds and tokenized stocks.",
   items: [
     {
-      q: "What is a tokenized stock?",
-      a: "A token on a blockchain that tracks the price of a real share, ETF or commodity, issued by a company that holds the underlying asset or an exposure to it. Different issuers wrap the same stock in different tokens, on different chains, under different terms.",
+      q: "What is a Tape fund?",
+      a: "A basket of tokenized stocks on Solana that copies a real fund. Every evening after the US close, Tape reads the holdings a fund publishes, such as BlackRock’s iShares IVV or ARK’s ARKK, and rebuilds it from the stocks that trade as tokens, weighted like the original. Two funds are Tape’s own: Smart Money Favorites and Smart Money Buys.",
     },
     {
-      q: "Which issuers and chains does Tape cover?",
-      a: "Every tokenized stock, ETF and commodity that CoinGecko lists: xStocks on Solana, Ondo Global Markets, bStocks on BNB Chain, Robinhood Chain stocks, pre-IPO tokens and tokenized gold such as PAXG and XAUT. When a new issuer appears there, it appears in Tape.",
+      q: "Is a Tape fund the same as owning the ETF?",
+      a: "No. You hold the tokenized stocks in the basket, not shares of the ETF, and Tape is not affiliated with ARK, BlackRock, State Street or Global X. A fund is listed only when at least 70% of its weight trades on Solana, so its returns stay close to the real fund’s, but they will not match it exactly.",
     },
     {
-      q: "How does Tape pick “most for your money”?",
-      a: "Enter an amount in any of 18 currencies, from USD and INR to SOL and BTC. Tape converts it at each token's live price and marks the version that gets you the most of the asset. It compares price only, so check the liquidity and risk panel before you trade.",
+      q: "Can I buy a whole fund today?",
+      a: "Buying a fund in one go, with a single USDC deposit split across every stock, is coming soon. Today you can follow every fund’s holdings, changes and returns, and buy any of its stocks on its own.",
     },
     {
-      q: "What do the risk checks look at?",
-      a: "For each token: its trust score, holder count, how much the top ten holders own, whether the mint or freeze authority is still live, honeypot flags, and any notice CoinGecko has published about it. Candles come from the token's most liquid DEX pool, so a thin market is easy to spot.",
+      q: "Can I buy single stocks instead?",
+      a: "Yes. Tape lists every tokenized stock, ETF and commodity CoinGecko tracks, from xStocks, Ondo, Backpack, Securitize and more. Enter an amount in any of 18 currencies and Tape marks the token that gets you the most of the share, with risk checks for each.",
     },
     {
       q: "What do I need to sign in?",
-      a: "A Solana wallet such as Phantom, Solflare or Backpack. You sign one message through Privy to prove you own it: no transaction and no fees. On your profile you can link more wallets, Solana or Ethereum, and an Ethereum address also works on BNB Chain, Base and other EVM chains.",
+      a: "A Solana wallet such as Phantom, Solflare or Backpack. You sign one message through Privy to prove you own it: no transaction and no fees. On your profile you can link more wallets, Solana or Ethereum.",
     },
     {
       q: "Does Tape hold my funds or keys?",

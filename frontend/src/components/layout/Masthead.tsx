@@ -39,6 +39,8 @@ export default function Masthead() {
               </span>
             </a>
             <nav className="navlinks" aria-label="Primary">
+              <a href="#use-cases">Funds</a>{" "}
+              <a href="#stocks">Stocks</a>{" "}
               <a href="#how">How it works</a>{" "}
               <a href="#faq">FAQ</a>{" "}
               <a className="nav-cta" href={APP_URL}>
