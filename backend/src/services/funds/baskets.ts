@@ -1,19 +1,16 @@
 import { pickToken, type IssuerId, type Market, type StockToken } from "./market";
-import { ARK_FUNDS, tickerKey, type Snapshot, type Trade } from "./sources";
+import { tickerKey, type Snapshot, type Trade } from "./sources";
 
 /**
- * Tape's funds: baskets of Solana stock tokens, built only from tokens that can actually be bought.
- *
- *   - "copy": one real fund's biggest holdings, weighted like the fund. Listed when enough of the
- *     fund trades on Solana for the copy to track it.
- *   - "blend": stocks ranked by their average weight across several fund portfolios ("books").
- *   - "buys": stocks ranked by what ARK and BlackRock added over the last week, in dollars.
+ * Tape's funds: copies of real funds in Solana stock tokens, built only from tokens that can actually
+ * be bought. Each copies one fund's biggest holdings, weighted like the fund, and is listed when
+ * enough of the fund trades on Solana for the copy to track it.
  *
  * A stock that can't be bought is simply not in the basket: the next one in line takes its place
  * and the weights are spread over what is held. Everything here is pure: data in, weights out.
  */
 
-export type FundCategory = "baseline" | "manager" | "sector" | "strategy" | "flow";
+export type FundCategory = "baseline" | "manager" | "sector" | "strategy";
 
 interface Base {
   slug: string;
@@ -28,32 +25,13 @@ interface Base {
   cap: number;
 }
 
-export interface CopyFund extends Base {
+export interface FundDef extends Base {
   kind: "copy";
+  /** The real fund it copies ("ARKK"). */
   source: string;
 }
 
-export interface BlendFund extends Base {
-  kind: "blend";
-  /** Portfolios to average; the funds in one book are pooled by dollar value. */
-  books: { label: string; funds: string[] }[];
-}
-
-export interface BuysFund extends Base {
-  kind: "buys";
-  /** Look-back window, in days. */
-  days: number;
-}
-
-export type FundDef = CopyFund | BlendFund | BuysFund;
-
-/** The portfolios a basket ranks by. */
-export const booksOf = (def: CopyFund | BlendFund) => (def.kind === "copy" ? [{ label: def.source, funds: [def.source] }] : def.books);
-
-/** The funds a basket reads, for display. */
-export const sourcesOf = (def: FundDef) => (def.kind === "buys" ? [...ARK_FUNDS, "DYNF"] : booksOf(def).flatMap((b) => b.funds));
-
-const copy = (source: string, maxNames: number, cap: number, rest: Omit<CopyFund, "kind" | "source" | "maxNames" | "cap" | "rule"> & { what: string }): CopyFund => {
+const copy = (source: string, maxNames: number, cap: number, rest: Omit<FundDef, "kind" | "source" | "maxNames" | "cap" | "rule"> & { what: string }): FundDef => {
   const { what, ...base } = rest;
   return {
     ...base,
@@ -70,37 +48,11 @@ export const FUNDS: FundDef[] = [
   copy("IVV", 50, 0.1, { slug: "sp500-top-50", name: "S&P 500 Top 50", category: "baseline", tagline: "The 50 biggest US companies, weighted by size", what: "the S&P 500 (iShares IVV)" }),
   copy("ARKK", 30, 0.15, { slug: "ark-innovation", name: "ARK Innovation", category: "manager", tagline: "Cathie Wood's flagship disruptive-innovation fund", what: "ARK Innovation (ARKK)" }),
   copy("DYNF", 40, 0.1, { slug: "blackrock-rotation", name: "BlackRock Factor Rotation", category: "manager", tagline: "BlackRock's active fund that rotates between investing styles", what: "BlackRock's DYNF" }),
-  {
-    slug: "smart-money",
-    kind: "blend",
-    books: [
-      { label: "ARK Invest", funds: ARK_FUNDS },
-      { label: "BlackRock", funds: ["DYNF"] },
-      { label: "Hedge funds", funds: ["GURU"] },
-    ],
-    name: "Smart Money Favorites",
-    category: "manager",
-    tagline: "What ARK, BlackRock and top hedge funds hold most",
-    rule: "Each stock scores its average weight across three portfolios: ARK's ETFs together, BlackRock's active DYNF, and the hedge funds' picks in GURU. The top 20 that can be bought on Solana, weighted by score, no stock above 10%.",
-    maxNames: 20,
-    cap: 0.1,
-  },
   copy("ARKF", 30, 0.15, { slug: "ark-fintech", name: "ARK Fintech", category: "manager", tagline: "ARK's bets on digital payments, crypto and online finance", what: "ARK Blockchain & Fintech (ARKF)" }),
   copy("ARKQ", 30, 0.15, { slug: "ark-robotics", name: "ARK Robotics & Autonomy", category: "manager", tagline: "Self-driving, robots, drones and space", what: "ARK Autonomous Tech & Robotics (ARKQ)" }),
   copy("XLK", 30, 0.2, { slug: "tech-leaders", name: "Tech Leaders", category: "sector", tagline: "The largest US technology companies", what: "the Technology Select Sector SPDR (XLK)" }),
   copy("SOXX", 30, 0.12, { slug: "semiconductors", name: "Semiconductors", category: "sector", tagline: "Chip makers behind the AI build-out", what: "iShares Semiconductor (SOXX)" }),
   copy("MTUM", 40, 0.1, { slug: "momentum", name: "Momentum Leaders", category: "strategy", tagline: "US stocks with the strongest recent price trends", what: "iShares MSCI USA Momentum (MTUM)" }),
-  {
-    slug: "smart-money-buys",
-    kind: "buys",
-    days: 7,
-    name: "Smart Money Buys",
-    category: "flow",
-    tagline: "What ARK and BlackRock bought in the last week",
-    rule: "Stocks ARK (from its daily trades) and BlackRock's DYNF (from its share counts) added to in the last 7 days. Bought by both ranks first, then by dollars. The top 15 that can be bought on Solana, weighted by dollars, no stock above 15%.",
-    maxNames: 15,
-    cap: 0.15,
-  },
 ];
 
 export const RULES = {
@@ -132,11 +84,11 @@ export interface BasketHolding {
   issuer: IssuerId;
   symbol: string;
   mint: string;
-  coinId: string;
+  coinId: string | null;
   icon: string | null;
   /** Share of the basket, 0–1. */
   weight: number;
-  /** Its weight in the real fund (percent), its blended score, or the dollars bought. */
+  /** Its weight in the real fund, in percent of the fund's stocks. */
   sourceWeight: number | null;
   cost1k: number | null;
 }
@@ -178,88 +130,21 @@ const DAY = 86_400_000;
 export const isStale = (asOf: string, now: Date) => (now.getTime() - Date.parse(asOf)) / DAY > RULES.staleDays;
 
 /**
- * One portfolio from several funds: each fund's weights scaled by its dollar size (shares × price)
- * when every fund has prices, otherwise each fund counts equally. Weights come out in percent.
+ * The fund's stocks by weight, best first, in percent of its stock holdings (a ticker listed twice
+ * counts once). Empty when the fund's data is missing or stale.
  */
-export function pool(snaps: Snapshot[]): Map<string, { ticker: string; name: string; weight: number }> {
-  const size = snaps.map((s) => s.holdings.reduce((a, h) => a + (h.shares ?? 0) * (h.price ?? 0), 0));
-  const bySize = size.every((x) => x > 0);
-  const total = bySize ? size.reduce((a, b) => a + b, 0) : snaps.length;
-  const out = new Map<string, { ticker: string; name: string; weight: number }>();
-  snaps.forEach((s, i) => {
-    const share = (bySize ? size[i]! : 1) / total;
-    const sum = s.holdings.reduce((a, h) => a + h.weight, 0) || 1;
-    for (const h of s.holdings) {
-      const key = tickerKey(h.ticker);
-      const row = out.get(key) ?? { ticker: h.ticker, name: h.name, weight: 0 };
-      row.weight += (h.weight / sum) * 100 * share;
-      out.set(key, row);
-    }
-  });
-  return out;
-}
-
-/**
- * "copy" and "blend" baskets: each stock's average weight across the books (0 where a book doesn't
- * hold it), best first; a copy has one book, so that's the fund's own weight. Stale funds are left
- * out; a book with no fresh fund doesn't count.
- */
-export function rankHoldings(def: CopyFund | BlendFund, snaps: Map<string, Snapshot>, now: Date): { ranked: Candidate[]; asOf: string | null; used: string[] } {
-  const books = booksOf(def)
-    .map((b) => b.funds.flatMap((f) => (snaps.get(f) && !isStale(snaps.get(f)!.asOf, now) ? [snaps.get(f)!] : [])))
-    .filter((b) => b.length > 0);
-  const used = books.flat();
+export function rankHoldings(def: FundDef, snaps: Map<string, Snapshot>, now: Date): { ranked: Candidate[]; asOf: string | null } {
+  const snap = snaps.get(def.source);
+  if (!snap || isStale(snap.asOf, now)) return { ranked: [], asOf: null };
+  const sum = snap.holdings.reduce((a, h) => a + h.weight, 0) || 1;
   const score = new Map<string, Candidate>();
-  for (const book of books) {
-    for (const [key, h] of pool(book)) {
-      const c = score.get(key) ?? { key, ticker: h.ticker, name: h.name, score: 0 };
-      c.score += h.weight / books.length;
-      score.set(key, c);
-    }
+  for (const h of snap.holdings) {
+    const key = tickerKey(h.ticker);
+    const c = score.get(key) ?? { key, ticker: h.ticker, name: h.name, score: 0 };
+    c.score += (h.weight / sum) * 100;
+    score.set(key, c);
   }
-  return {
-    ranked: [...score.values()].sort((a, b) => b.score - a.score),
-    asOf: used.reduce<string | null>((d, s) => (d === null || s.asOf > d ? s.asOf : d), null),
-    used: used.map((s) => s.fund),
-  };
-}
-
-/** Last-known price per ticker key, from any snapshot that has one. */
-export function priceBook(snaps: Iterable<Snapshot>): Map<string, number> {
-  const out = new Map<string, number>();
-  for (const s of snaps) for (const h of s.holdings) if (h.price && !out.has(tickerKey(h.ticker))) out.set(tickerKey(h.ticker), h.price);
-  return out;
-}
-
-/**
- * "buys" baskets: dollars ARK put in over the window (sales count against), plus dollars of shares
- * DYNF added between two snapshots. Bought by both beats bought by one; then more dollars wins.
- */
-export function rankBuys(arkTrades: Trade[], dynfNow: Snapshot | null, dynfBefore: Snapshot | null, prices: Map<string, number>): Candidate[] {
-  const rows = new Map<string, { c: Candidate; ark: number; dynf: number }>();
-  const row = (ticker: string, name: string) => {
-    const key = tickerKey(ticker);
-    const r = rows.get(key) ?? { c: { key, ticker, name, score: 0 }, ark: 0, dynf: 0 };
-    rows.set(key, r);
-    return r;
-  };
-  for (const t of arkTrades) {
-    const price = prices.get(tickerKey(t.ticker));
-    if (price) row(t.ticker, t.name).ark += (t.direction === "buy" ? 1 : -1) * t.shares * price;
-  }
-  if (dynfNow && dynfBefore) {
-    const before = new Map(dynfBefore.holdings.map((h) => [tickerKey(h.ticker), h]));
-    for (const h of dynfNow.holdings) {
-      const added = (h.shares ?? 0) - (before.get(tickerKey(h.ticker))?.shares ?? 0);
-      const price = h.price ?? prices.get(tickerKey(h.ticker));
-      if (added > 0 && price) row(h.ticker, h.name).dynf += added * price;
-    }
-  }
-  return [...rows.values()]
-    .map((r) => ({ ...r.c, score: Math.max(0, r.ark) + r.dynf, both: r.ark > 0 && r.dynf > 0 }))
-    .filter((c) => c.score > 0)
-    .sort((a, b) => Number(b.both) - Number(a.both) || b.score - a.score)
-    .map(({ both: _, ...c }) => c);
+  return { ranked: [...score.values()].sort((a, b) => b.score - a.score), asOf: snap.asOf };
 }
 
 /* ── weights ── */
@@ -289,9 +174,9 @@ export function capWeights(raw: number[], cap: number): number[] {
 
 export interface BuiltBasket {
   holdings: BasketHolding[];
-  /** Share of the ranking (for a copy: of the real fund, by weight) with a Solana token, 0–1. Null for "buys". */
+  /** Share of the real fund (by weight) with a Solana token, 0–1. */
   coverage: number | null;
-  /** Share of the ranking the basket holds, 0–1. Null for "buys". */
+  /** Share of the real fund the basket holds, 0–1. */
   copied: number | null;
   /** Stocks in line that Jupiter hasn't checked yet (the basket may grow once it has). */
   unchecked: number;
@@ -321,7 +206,7 @@ export function fill(def: FundDef, ranked: Candidate[], market: Market): BuiltBa
   }
 
   const total = ranked.reduce((a, c) => a + c.score, 0);
-  const share = (cs: Candidate[]) => (def.kind === "buys" || total <= 0 ? null : cs.reduce((a, c) => a + c.score, 0) / total);
+  const share = (cs: Candidate[]) => (total <= 0 ? null : cs.reduce((a, c) => a + c.score, 0) / total);
   return {
     holdings: picked.map(({ c, t }, i) => ({
       ticker: t.ticker,
@@ -332,7 +217,7 @@ export function fill(def: FundDef, ranked: Candidate[], market: Market): BuiltBa
       coinId: t.coinId,
       icon: t.icon,
       weight: weights[i]!,
-      sourceWeight: def.kind === "buys" ? Math.round(c.score) : c.score,
+      sourceWeight: c.score,
       cost1k: t.cost1k,
     })),
     coverage: share(ranked.filter((c) => market.get(c.key)?.length)),
@@ -346,7 +231,7 @@ export const minHoldings = (def: FundDef) => Math.max(RULES.minNames, Math.ceil(
 /** Why a basket shouldn't be listed, or null when it passes every rule. */
 export function listingProblem(def: FundDef, b: BuiltBasket, asOf: string, now: Date): string | null {
   if (isStale(asOf, now)) return `The source hasn't published new data since ${asOf}`;
-  if (def.kind === "copy" && (b.coverage ?? 0) < RULES.minCoverage)
+  if ((b.coverage ?? 0) < RULES.minCoverage)
     return `Only ${Math.floor((b.coverage ?? 0) * 100)}% of ${def.source} trades on Solana (needs ${Math.round(RULES.minCoverage * 100)}%)`;
   const need = minHoldings(def);
   if (b.holdings.length >= need) return null;

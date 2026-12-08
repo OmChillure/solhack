@@ -1,12 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { deflateRawSync } from "node:zlib";
 import { fundsRepo } from "../src/db/funds";
-import { FUNDS, capWeights, fill, listingProblem, overlap, pool, rankBuys, rankHoldings, rebalance, type BlendFund, type CopyFund } from "../src/services/funds/baskets";
+import { FUNDS, capWeights, fill, listingProblem, overlap, rankHoldings, rebalance } from "../src/services/funds/baskets";
 import { isDue, runFundsIngest } from "../src/services/funds/job";
-import { BuyChecker, changeOver, companyName, fetchUniverse, pickToken, quoteOrder, tickerOf, type StockToken } from "../src/services/funds/market";
-import { cleanTicker, parseArkCsv, parseCsv, parseGlobalXCsv, parseIsharesCsv, parseSpdrXlsx, tickerKey, type Snapshot } from "../src/services/funds/sources";
+import { BuyChecker, changeOver, companyName, fetchUniverse, livePrices, pickToken, quoteOrder, realReturns, tickerOf, type StockToken } from "../src/services/funds/market";
+import { cleanTicker, parseArkCsv, parseCsv, parseIsharesCsv, parseSpdrXlsx, tickerKey, type Snapshot } from "../src/services/funds/sources";
 import { CoinGeckoClient } from "../src/services/coingecko";
 import { JupiterClient } from "../src/services/jupiter";
+import { TiingoClient } from "../src/services/tiingo";
 import { fakeFetch, makeApp, type Route } from "./helpers";
 
 /* ── fixtures: trimmed copies of the real files' layouts ── */
@@ -49,14 +50,6 @@ Ticker,Name,Type,Sector,Asset Class,Market Value,Notional Value,Quantity,Price,L
 "XTSLA","BLK CSH FND TREASURY SL AGENCY","MONEY MARKET","Cash and/or Derivatives","Money Market","5,000","5,000","5,000","1.00","United States","-","USD","1.00","USD","-","0.50","0.50"
 
 "The content contained herein is owned or licensed by BlackRock."`;
-
-const GURU_CSV = `Global X Guru Index ETF
-Fund Holdings Data as of 12/04/2026
-% of Net Assets,Ticker,Name,SEDOL,Market Price ($),Shares Held,Market Value ($)
-0.02,"",OTHER PAYABLE & RECEIVABLES,"",1.0,"11,484.03","11,484.03"
-1.59,NAMS,NEWAMSTERDAM PHARMA CO NV,BP8JSP4,25.3,"36,072.00","912,621.60"
-1.09,NVDA,NVIDIA CORP,2379504,138.81,"4,499.00","624,506.19"
-"The information contained herein may not be reproduced."`;
 
 /** A minimal .xlsx (zip of two XML parts) shaped like SPDR's holdings file. */
 function spdrXlsx(rows: string[][]): Uint8Array {
@@ -212,11 +205,33 @@ const CHARTS: Record<string, Route> = Object.fromEntries(
   ]),
 );
 
+/** An xStock only Jupiter lists (CoinGecko doesn't know it); no test fund holds TMUS. */
+const JUP_ONLY = {
+  id: mintOf("TMUS", XS),
+  symbol: "TMUSx",
+  name: "T-Mobile US xStock",
+  decimals: 8,
+  usdPrice: 230,
+  tags: ["verified", "xstocks"],
+  stats24h: { priceChange: 1.5, buyVolume: 300, sellVolume: 200 },
+};
+
 /** $1,000 buys 10 tokens at $100 (no cost), or 5% fewer for a costly route. Every token has 8 decimals. */
 const JUPITER: Record<string, Route> = {
+  // CoinGecko's xStocks again (kept once), the Jupiter-only one, and verified tokens that aren't stocks.
+  "/tokens/v2/tag": () =>
+    Response.json([
+      ...TOKENS.filter((k) => k.cat === XS).map((k) => ({ id: k.mint, symbol: `${k.t}x`, decimals: 8, tags: ["verified", "xstocks"] })),
+      JUP_ONLY,
+      { id: "So11111111111111111111111111111111111111112", symbol: "SOL", decimals: 9, tags: ["verified"] },
+      { id: "USDYondo111111111111111111111111111111111", symbol: "USDY", decimals: 6, tags: ["verified", "ondo"] },
+    ]),
   "/tokens/v2/search": (url) => {
     const mints = url.searchParams.get("query")!.split(",");
-    return Response.json(TOKENS.filter((k) => mints.includes(k.mint)).map((k) => ({ id: k.mint, symbol: symbolOf(k.t, k.cat), decimals: 8, usdPrice: 100 })));
+    return Response.json([
+      ...TOKENS.filter((k) => mints.includes(k.mint)).map((k) => ({ id: k.mint, symbol: symbolOf(k.t, k.cat), decimals: 8, usdPrice: 100 })),
+      ...(mints.includes(JUP_ONLY.id) ? [JUP_ONLY] : []),
+    ]);
   },
   "/swap/v2/order": (url) => {
     const route = ROUTE.get(url.searchParams.get("outputMint")!);
@@ -236,6 +251,16 @@ const JUPITER: Record<string, Route> = {
     });
   },
 };
+
+/** Tiingo: every fixture stock's closing price over 400 days to NOW, twice the tokens' price (same changes). */
+const TIINGO_LIMIT = () => Response.json({ detail: "Error: You have run over your hourly request allocation." }, { status: 429 });
+const tiingoRoutes = (now: Date): Record<string, Route> =>
+  Object.fromEntries(
+    Object.keys(STOCKS).map((t) => [
+      `/tiingo/daily/${t.toLowerCase().replace(".", "-")}/prices`,
+      () => Response.json(Array.from({ length: 401 }, (_, i) => ({ date: new Date(now.getTime() - (400 - i) * DAY_MS).toISOString(), adjClose: priceDaysAgo(400 - i) * 2 }))),
+    ]),
+  );
 
 const clients = (impl: typeof fetch) => ({
   coingecko: new CoinGeckoClient({ apiKey: "cg", plan: "pro", fetch: impl }),
@@ -328,12 +353,6 @@ describe("funds: parsing issuer files", () => {
     expect(s.holdings.map((h) => h.ticker)).toEqual(["AAPL", "NVDA", "MSFT", "AVGO", "AMD", "PLTR"]);
     expect(s.holdings[0]!.shares).toBe(54_663_941);
   });
-
-  test("Global X CSV: date from the second line, cash rows skipped", () => {
-    const s = parseGlobalXCsv("GURU", GURU_CSV);
-    expect(s.asOf).toBe("2026-12-04");
-    expect(s.holdings.map((h) => h.ticker)).toEqual(["NAMS", "NVDA"]);
-  });
 });
 
 describe("funds: tokens and buy checks", () => {
@@ -344,16 +363,36 @@ describe("funds: tokens and buy checks", () => {
     expect(tickerOf("backpack", "mu")).toBe("MU");
     expect(companyName("NVIDIA xStock")).toBe("NVIDIA");
     expect(companyName("Circle Internet Group (Ondo Tokenized Stock)")).toBe("Circle Internet Group");
+    expect(companyName("Tesla - Backpack Securities")).toBe("Tesla");
   });
 
-  test("universe: the four issuers' Solana tokens from CoinGecko", async () => {
-    const { impl, calls } = fakeFetch(COINGECKO);
-    const { tokens, prices } = await fetchUniverse(new CoinGeckoClient({ apiKey: "k", plan: "pro", fetch: impl }));
-    expect(tokens.length).toBe(TOKENS.length - 1); // NVDA's Ondo token isn't on Solana
+  test("universe: the four issuers' Solana tokens from CoinGecko, plus the ones only Jupiter lists", async () => {
+    const { impl, calls } = fakeFetch({ ...COINGECKO, ...JUPITER });
+    const { tokens, prices } = await fetchUniverse(new CoinGeckoClient({ apiKey: "k", plan: "pro", fetch: impl }), new JupiterClient({ fetch: impl }));
+    expect(tokens.length).toBe(TOKENS.length - 1 + 1); // NVDA's Ondo token isn't on Solana; TMUSx comes from Jupiter
     expect(tokens.find((t) => t.mint === mintOf("NVDA", XS))).toMatchObject({ key: "NVDA", ticker: "NVDA", symbol: "NVDAx", issuer: "xstocks", name: "NVDA Corp", volume24h: 50_000 });
     expect(tokens.find((t) => t.key === "BRKB")).toMatchObject({ ticker: "BRK.B" });
     expect(prices.get(coinId("TSLA", XS))).toMatchObject({ usd: 100, change24h: 2 });
-    expect(calls.length).toBe(5); // coin list, one page per issuer
+    // Only on Jupiter: no CoinGecko id, priced and sized by Jupiter.
+    expect(tokens.find((t) => t.mint === JUP_ONLY.id)).toMatchObject({ key: "TMUS", ticker: "TMUS", symbol: "TMUSx", issuer: "xstocks", coinId: null, name: "T-Mobile US", volume24h: 500 });
+    expect(prices.get(JUP_ONLY.id)).toMatchObject({ usd: 230, change24h: 1.5 });
+    expect(tokens.some((t) => t.symbol === "SOL" || t.symbol === "USDY")).toBe(false); // not stock tokens
+    expect(calls.length).toBe(6); // coin list, one page per issuer, Jupiter's list
+  });
+
+  test("universe: without Jupiter's list the run keeps yesterday's tokens", async () => {
+    const { impl } = fakeFetch({ ...COINGECKO, "/tokens/v2/tag": () => Response.json({ error: "down" }, { status: 503 }) });
+    await expect(fetchUniverse(new CoinGeckoClient({ apiKey: "k", plan: "pro", fetch: impl }), new JupiterClient({ fetch: impl }))).rejects.toThrow();
+  });
+
+  test("live prices: CoinGecko's where it lists the token, Jupiter's otherwise", async () => {
+    const { impl } = fakeFetch({ ...COINGECKO, ...JUPITER });
+    const prices = await livePrices(new CoinGeckoClient({ apiKey: "k", plan: "pro", fetch: impl }), new JupiterClient({ fetch: impl }), [
+      { coinId: coinId("TSLA", XS), mint: mintOf("TSLA", XS) },
+      { coinId: null, mint: JUP_ONLY.id },
+    ]);
+    expect(prices.get(coinId("TSLA", XS))).toMatchObject({ usd: 100, change24h: 2 });
+    expect(prices.get(JUP_ONLY.id)).toMatchObject({ usd: 230, change24h: 1.5 });
   });
 
   test("price change over a period needs history reaching back that far", () => {
@@ -385,16 +424,26 @@ describe("funds: tokens and buy checks", () => {
     expect(order.map((t) => t.issuer)).toEqual(["ondo", "xstocks", "securitize", "backpack"]);
   });
 
-  test("buy cost values what Jupiter delivers at CoinGecko's price; no route or unknown token is null", async () => {
+  test("buy cost is what Jupiter delivers against what was paid, in its dollar values; no route or unknown token is null", async () => {
     const { impl, calls } = fakeFetch(JUPITER);
     const checker = new BuyChecker(new JupiterClient({ fetch: impl }), { gapMs: 0, backoffMs: 0 });
     expect(await checker.cost({ mint: mintOf("TSLA", XS), decimals: 8 }, 100)).toBeCloseTo(0);
     expect(await checker.cost({ mint: mintOf("ROKU", ONDO), decimals: 8 }, 100)).toBeCloseTo(5);
-    // Without a CoinGecko price, Jupiter's own USD value.
-    expect(await checker.cost({ mint: mintOf("ROKU", ONDO), decimals: 8 }, null)).toBeCloseTo(5);
+    // A CoinGecko price per displayed token (an xStock ×10 after a split) doesn't make it look dear.
+    expect(await checker.cost({ mint: mintOf("TSLA", XS), decimals: 8 }, 1_000)).toBeCloseTo(0);
+    expect(await checker.cost({ mint: mintOf("TSLA", XS), decimals: 8 }, 10)).toBeCloseTo(0);
     expect(await checker.cost({ mint: mintOf("ROKU", XS), decimals: 8 }, 100)).toBeNull();
     expect(await checker.cost({ mint: "unknown", decimals: 8 }, 100)).toBeNull();
     expect(calls[0]!.url.searchParams.get("amount")).toBe("1000000000"); // $1,000 of USDC
+  });
+
+  test("buy cost falls back to CoinGecko's price when Jupiter gives no dollar value", async () => {
+    const { impl } = fakeFetch({
+      "/swap/v2/order": () => Response.json({ inAmount: "1000000000", outAmount: String(9.5 * 1e8), otherAmountThreshold: "0", transaction: null, requestId: "r", router: "metis" }),
+    });
+    const checker = new BuyChecker(new JupiterClient({ fetch: impl }), { gapMs: 0, backoffMs: 0 });
+    expect(await checker.cost({ mint: mintOf("TSLA", XS), decimals: 8 }, 100)).toBeCloseTo(5);
+    expect(await checker.cost({ mint: mintOf("TSLA", XS), decimals: 8 }, null)).toBeNull();
   });
 
   test("rate limits: backs off, then gives up for the run", async () => {
@@ -417,50 +466,17 @@ describe("funds: basket rules", () => {
     expect(capWeights([9, 1], 0.2)).toEqual([0.5, 0.5]);
   });
 
-  test("pool: funds in one book count by dollar size", () => {
-    // Fund A is $300 in A1; fund B is $100 split over A1 and B1.
-    const p = pool([snap("A", [["A1", 100, 300]]), snap("B", [["A1", 50, 50], ["B1", 50, 50]])]);
-    expect(p.get("A1")!.weight).toBeCloseTo(87.5);
-    expect(p.get("B1")!.weight).toBeCloseTo(12.5);
-  });
-
-  test("rank: a copy keeps the fund's weights; a blend averages its books (0 where absent), stale funds left out", () => {
-    const copyDef = FUNDS.find((f) => f.slug === "ark-innovation") as CopyFund;
-    const blend = FUNDS.find((f) => f.slug === "smart-money") as BlendFund;
-    const snaps = new Map([
-      ["ARKK", snap("ARKK", [["AAA", 60], ["BBB", 40]])],
-      ["DYNF", snap("DYNF", [["AAA", 30], ["CCC", 70]])],
-    ]);
-    expect(rankHoldings(copyDef, snaps, NOW).ranked.map((c) => [c.key, c.score])).toEqual([
-      ["AAA", 60],
-      ["BBB", 40],
-    ]);
-    const r = rankHoldings(blend, snaps, NOW);
+  test("rank: the fund's stocks by weight, in percent of its stocks; a ticker listed twice counts once; stale data ranks nothing", () => {
+    const def = FUNDS.find((f) => f.slug === "ark-innovation")!;
+    const snaps = new Map([["ARKK", snap("ARKK", [["AAA", 30], ["BBB", 20], ["AAA", 10]])]]);
+    const r = rankHoldings(def, snaps, NOW);
     expect(r.ranked.map((c) => [c.key, c.score])).toEqual([
-      ["AAA", 45],
-      ["CCC", 35],
-      ["BBB", 20],
+      ["AAA", (40 / 60) * 100],
+      ["BBB", (20 / 60) * 100],
     ]);
     expect(r.asOf).toBe("2026-12-04");
-    expect(r.used).toEqual(["ARKK", "DYNF"]);
-    snaps.set("DYNF", snap("DYNF", [["CCC", 100]], "2026-10-01"));
-    expect(rankHoldings(blend, snaps, NOW).ranked.map((c) => c.key)).toEqual(["AAA", "BBB"]);
-  });
-
-  test("buys: bought by ARK and BlackRock beats a bigger buy by one; sells cancel", () => {
-    const trade = (ticker: string, direction: "buy" | "sell", shares: number) => ({ fund: "ARKK", date: "2026-12-04", ticker, name: ticker, direction, shares, etfPercent: 0 });
-    const prices = new Map([
-      ["AAA", 10],
-      ["BBB", 10],
-      ["CCC", 10],
-    ]);
-    const before = snap("DYNF", [["AAA", 1, 100]]);
-    const now = snap("DYNF", [["AAA", 1, 150]]);
-    const ranked = rankBuys([trade("AAA", "buy", 10), trade("BBB", "buy", 1000), trade("CCC", "buy", 50), trade("CCC", "sell", 60)], now, before, prices);
-    expect(ranked.map((c) => [c.key, c.score])).toEqual([
-      ["AAA", 150],
-      ["BBB", 10_000],
-    ]);
+    snaps.set("ARKK", snap("ARKK", [["AAA", 100]], "2026-10-01"));
+    expect(rankHoldings(def, snaps, NOW)).toEqual({ ranked: [], asOf: null });
   });
 
   test("fill: walks the ranking until full; coverage and copied are shares of the fund", () => {
@@ -529,9 +545,9 @@ describe("funds: daily job + public API", () => {
     const report = await runFundsIngest({ db: app.db, ...clients(impl), fetch: impl, now: () => NOW });
 
     expect(report.snapshots.ARKK).toBe("2026-12-04 (14 stocks)");
-    expect(report.snapshots.GURU).toMatch(/^failed/);
+    expect(report.snapshots.DYNF).toMatch(/^failed/); // no fake for it: the run carries on without it
     expect(report.trades).toBe(3);
-    expect(report.tokens).toBe(TOKENS.length - 1);
+    expect(report.tokens).toBe(TOKENS.length - 1 + 1); // plus TMUSx, only on Jupiter
     expect(report.pending).toBe(false);
     // HOOD's xStocks token doesn't trade, so Backpack's was tried first and was enough.
     const quoted = calls.filter((c) => c.url.pathname === "/swap/v2/order").map((c) => c.url.searchParams.get("outputMint"));
@@ -548,7 +564,7 @@ describe("funds: daily job + public API", () => {
 
     // ARKK: 65 of its 70% in stocks trades on Solana (CRSP doesn't); ROKU is too costly, so 57 is held.
     // Returns over the holdings that have a change for the period (TSLA has no 30-day one).
-    expect(bySlug["ark-innovation"]).toMatchObject({ listed: true, kind: "copy", holdingsCount: 12, cost1k: 0, asOf: "2026-12-04", books: ["ARKK"] });
+    expect(bySlug["ark-innovation"]).toMatchObject({ listed: true, kind: "copy", holdingsCount: 12, cost1k: 0, asOf: "2026-12-04" });
     expect(bySlug["ark-innovation"].change24h).toBeCloseTo(2);
     // 1/3/6/12 months from the oldest token's history. SHOP (Securitize only, 60 days of history) has
     // no 3, 6 or 12-month figure; the rest of the basket (over 80% of it) still does. HOOD's history
@@ -561,13 +577,10 @@ describe("funds: daily job + public API", () => {
     expect(bySlug["ark-innovation"].coverage).toBeCloseTo(65 / 70);
     expect(bySlug["ark-innovation"].copied).toBeCloseTo(57 / 70);
     expect(bySlug["ark-innovation"].issuers.sort()).toEqual(["backpack", "securitize", "xstocks"]);
-    // Only ARK's data came in, so Smart Money Favorites holds the same stocks: hidden as a duplicate.
-    expect(bySlug["smart-money"]).toMatchObject({ listed: false, kind: "blend", reason: "Holds mostly the same stocks as ARK Innovation" });
     // BRK.B has a token but no route; five stocks is short of the 20 the S&P basket needs.
     expect(bySlug["sp500-top-50"]).toMatchObject({ listed: false, holdingsCount: 5, coverage: 1 });
     expect(bySlug["sp500-top-50"].reason).toMatch(/Only 5 .*needs 20/);
     expect(bySlug["tech-leaders"].holdingsCount).toBe(6);
-    expect(bySlug["smart-money-buys"]).toMatchObject({ listed: false, holdingsCount: 2, coverage: null, copied: null });
     // No data at all → no card.
     expect(bySlug["blackrock-rotation"]).toBeUndefined();
     const firstHidden = body.funds.findIndex((f: { listed: boolean }) => !f.listed);
@@ -590,11 +603,7 @@ describe("funds: daily job + public API", () => {
       ["PLTR", "add"],
       ["COIN", "trim"],
     ]);
-    const buys = await (await app.call("/api/public/funds/smart-money-buys")).json();
-    expect(buys.holdings.map((h: { ticker: string; sourceWeight: number }) => [h.ticker, h.sourceWeight])).toEqual([
-      ["PLTR", 800_000],
-      ["TSLA", 400_000],
-    ]);
+    expect((await app.call("/api/public/funds/smart-money")).status).toBe(404); // the curated funds are gone
 
     expect((await app.call("/api/public/funds/nope")).status).toBe(404);
     expect((await app.call("/api/public/funds/Bad Slug!")).status).toBe(400);
@@ -623,6 +632,51 @@ describe("funds: daily job + public API", () => {
     expect(basket!.holdings.map((h) => h.ticker)).not.toContain("TSLA");
   });
 
+  test("returns from the stock's closing price (Tiingo): BRK.B as brk-b; unknown or stopped tickers give none", async () => {
+    const { impl, calls } = fakeFetch(tiingoRoutes(NOW));
+    const tiingo = new TiingoClient({ apiKey: "t", fetch: impl });
+    const r = await realReturns(tiingo, "BRK.B", NOW);
+    expect(r).toMatchObject({ source: "stock", coinId: null });
+    expect(r!.change30d).toBeCloseTo(10);
+    expect(r!.change365d).toBeCloseTo(150);
+    expect(calls[0]!.url.pathname).toBe("/tiingo/daily/brk-b/prices");
+    expect(calls[0]!.headers.get("authorization")).toBe("Token t");
+    expect(await realReturns(tiingo, "NOPE", NOW)).toBeNull();
+    expect(await realReturns(tiingo, "BRK.B", new Date(NOW.getTime() + 30 * DAY_MS))).toBeNull(); // its prices stopped a month ago
+  });
+
+  test("Tiingo's request limit and a bad key aren't mistaken for an unknown ticker", async () => {
+    const limit = fakeFetch({ "/tiingo/daily/tsla/prices": () => Response.json({ detail: "Error: You have run over your hourly request allocation." }) });
+    await expect(new TiingoClient({ apiKey: "t", fetch: limit.impl }).daily("TSLA", "2026-01-01")).rejects.toMatchObject({ status: 429 });
+    const bad = fakeFetch({ "/tiingo/daily/tsla/prices": () => Response.json({ detail: "Invalid token." }, { status: 401 }) });
+    await expect(new TiingoClient({ apiKey: "t", fetch: bad.impl }).daily("TSLA", "2026-01-01")).rejects.toMatchObject({ status: 401 });
+  });
+
+  test("with Tiingo, returns come from closing prices; past its limit, the run comes back for the rest", async () => {
+    const { db } = await makeApp();
+    let allowed = 5;
+    const limited = Object.fromEntries(Object.entries(tiingoRoutes(NOW)).map(([path, route]) => [path, (url: URL) => (allowed-- > 0 ? route(url) : TIINGO_LIMIT())]));
+    const run = async (now: Date) => {
+      const { impl } = fakeFetch({ ...ALL, ...limited });
+      return runFundsIngest({ db, ...clients(impl), tiingo: new TiingoClient({ apiKey: "t", fetch: impl }), fetch: impl, now: () => now });
+    };
+
+    expect((await run(NOW)).pending).toBe(true);
+    const first = [...(await fundsRepo(db).returns()).values()];
+    expect(first.filter((r) => r.source === "stock").length).toBe(5);
+    // The rest get stand-ins from their tokens, dated long ago so the next run asks Tiingo first.
+    const standIns = first.filter((r) => r.source === "token");
+    expect(standIns.length).toBe(first.length - 5);
+    expect(standIns.every((r) => r.updatedAt.getTime() === 0)).toBe(true);
+
+    allowed = 100;
+    expect((await run(new Date(NOW.getTime() + 3_600_000))).pending).toBe(false);
+    const after = await fundsRepo(db).returns();
+    expect([...after.values()].every((r) => r.source === "stock")).toBe(true);
+    // SHOP's only token has 60 days of history; its share price gives the whole year.
+    expect(after.get("SHOP")!.change365d).toBeCloseTo(150);
+  });
+
   test("a second day records what changed, without repeating Jupiter checks", async () => {
     const { db } = await makeApp();
     const day1 = fakeFetch(ALL);
@@ -635,6 +689,13 @@ describe("funds: daily job + public API", () => {
     await runFundsIngest({ db, ...clients(day2.impl), fetch: day2.impl, now: () => new Date(NOW.getTime() + 3600_000) });
     expect(day2.calls.filter((c) => c.url.pathname === "/swap/v2/order" || c.url.pathname === "/tokens/v2/search").length).toBe(0);
     expect(day2.calls.filter((c) => c.url.pathname.endsWith("/market_chart")).length).toBe(0); // history refreshes once a day
+
+    // The day after, every token is quoted again: a rebalance trusts only that day's quotes.
+    const day3 = fakeFetch(ALL);
+    await runFundsIngest({ db, ...clients(day3.impl), fetch: day3.impl, now: () => new Date(NOW.getTime() + 25 * 3600_000) });
+    const requoted = day3.calls.filter((c) => c.url.pathname === "/swap/v2/order").map((c) => c.url.searchParams.get("outputMint"));
+    expect(requoted).toContain(mintOf("TSLA", XS));
+    expect(requoted).toContain(mintOf("HOOD", BP));
 
     const latest = await fundsRepo(db).latestBasket("ark-innovation");
     expect(latest!.asOf).toBe("2026-12-07");

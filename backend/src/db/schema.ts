@@ -73,7 +73,7 @@ export const fundTrades = pgTable(
   (t) => [primaryKey({ columns: [t.fund, t.date, t.ticker, t.direction] }), index("fund_trades_date_idx").on(t.date)],
 ).enableRLS();
 
-/** Every Solana stock token from the four issuers (refreshed each run), with the last Jupiter buy check. */
+/** Every Solana stock token from the four issuers (CoinGecko and Jupiter, refreshed each run), with the last Jupiter buy check. */
 export const fundTokens = pgTable(
   "fund_tokens",
   {
@@ -81,11 +81,12 @@ export const fundTokens = pgTable(
     key: text("key").notNull(),
     ticker: text("ticker").notNull(),
     issuer: text("issuer").$type<IssuerId>().notNull(),
-    coinId: text("coin_id").notNull(),
+    /** Null when CoinGecko doesn't list the token (Jupiter prices it). */
+    coinId: text("coin_id"),
     symbol: text("symbol").notNull(),
     name: text("name").notNull(),
     icon: text("icon"),
-    /** 24h trading volume on CoinGecko, in dollars. */
+    /** 24h trading volume, in dollars. */
     volume24h: doublePrecision("volume_24h"),
     /** From Jupiter's token list. */
     decimals: integer("decimals"),
@@ -107,9 +108,9 @@ export const fundBaskets = pgTable(
     builtAt: timestamp("built_at", { withTimezone: true }).notNull().defaultNow(),
     listed: boolean("listed").notNull(),
     reason: text("reason"),
-    /** Share of the ranking (for a copy: of the real fund) with a Solana token, 0–1. Null for "buys". */
+    /** Share of the real fund (by weight) with a Solana token, 0–1. */
     coverage: doublePrecision("coverage"),
-    /** Share of the ranking the basket holds, 0–1. */
+    /** Share of the real fund the basket holds, 0–1. */
     copied: doublePrecision("copied"),
     sourceAsOf: date("source_as_of"),
     holdings: jsonb("holdings").$type<BasketHolding[]>().notNull(),
@@ -120,13 +121,14 @@ export const fundBaskets = pgTable(
 ).enableRLS();
 
 /**
- * A stock's price change over 1, 3, 6 and 12 months, from the daily price history of the oldest of its
- * Solana tokens (every issuer's token tracks the same share). Null where the history is too short.
+ * A stock's price change over 1, 3, 6 and 12 months: from its closing price (Tiingo), or where Tiingo
+ * doesn't have it, from the oldest of its Solana tokens on CoinGecko. Null where the history is too short.
  */
 export const fundReturns = pgTable("fund_returns", {
   key: text("key").primaryKey(),
-  /** The CoinGecko coin the history came from. */
-  coinId: text("coin_id").notNull(),
+  source: text("source").$type<"stock" | "token">().notNull().default("token"),
+  /** The CoinGecko coin a token-based history came from. */
+  coinId: text("coin_id"),
   change30d: doublePrecision("change_30d"),
   change90d: doublePrecision("change_90d"),
   change180d: doublePrecision("change_180d"),

@@ -122,13 +122,12 @@ other side. `LIFI_API_KEY` is optional (a lower rate limit without it). `LIFI_IN
 New York time, after US issuers publish), served without sign-in at `/api/public/funds`. Most copy
 one real fund (the S&P 500's top 50, ARKK, ARKF, ARKQ, DYNF, XLK, SOXX, MTUM); a fund is listed only
 when at least 70% of its weight trades on Solana, so its returns stay close to the real fund's.
-Two are Tape's own: Smart Money Favorites (ARK, BlackRock and GURU's hedge funds averaged) and
-Smart Money Buys (last week's buys by ARK and BlackRock).
 
-- `sources.ts` downloads each source fund's holdings (ARK, BlackRock iShares, State Street SPDR,
-  Global X) and ARK's trades (arkfunds.io).
+- `sources.ts` downloads each source fund's holdings (ARK, BlackRock iShares, State Street SPDR)
+  and ARK's trades (arkfunds.io).
 - `market.ts` lists every Solana stock token from xStocks, Backpack Securities, Securitize and Ondo
-  (CoinGecko categories, a handful of requests) and checks a $1,000 USDC buy of a token through
+  (CoinGecko's categories, plus Jupiter's verified list for the tokens they miss; a token CoinGecko
+  doesn't list at all is priced by Jupiter) and checks a $1,000 USDC buy of a token through
   Jupiter, valuing what it delivers at CoinGecko's price.
 - `baskets.ts` defines the funds and their rules: a copy keeps the fund's weights over the stocks
   that can be bought (cheapest issuer's token, at most 2% cost), a cap per stock, no position under
@@ -137,5 +136,10 @@ Smart Money Buys (last week's buys by ARK and BlackRock).
   best-ranked first, and cached for days (3 for a token that fills, 7 for one that doesn't). When
   Jupiter's rate limit stops the checks, the job comes back an hour later to finish. A
   `JUPITER_API_KEY` doubles the pace. Checks use half of Jupiter's rate limit, so users' swaps keep the other half.
+- Returns over 1, 3, 6 and 12 months come from each held stock's daily closing price on Tiingo
+  (adjusted for splits and dividends), once a day. Tiingo's free plan allows about 50 requests an
+  hour, so a run asks for at most 45 and the hourly retry does the rest. A stock Tiingo doesn't have,
+  or every stock when `TIINGO_API_KEY` is unset, uses its Solana tokens' history on CoinGecko instead,
+  which is often shorter than a year.
 
 `bun run funds:ingest` runs the job once by hand. `FUNDS_SCHEDULE=off` stops the server running it.

@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, lt, lte, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt, notInArray, sql } from "drizzle-orm";
 import type { Database } from "./client";
 import { fundBaskets, fundReturns, fundRuns, fundSnapshots, fundTokens, fundTrades } from "./schema";
 import type { ListedToken, StockToken } from "../services/funds/market";
@@ -37,11 +37,11 @@ export const fundsRepo = (db: Database) => ({
   },
 
   /** The newest snapshot of `fund` dated on or before `onOrBefore`, but strictly before `before`. */
-  async snapshotBefore(fund: string, before: string, onOrBefore = before): Promise<Snapshot | null> {
+  async snapshotBefore(fund: string, before: string): Promise<Snapshot | null> {
     const [row] = await db
       .select()
       .from(fundSnapshots)
-      .where(and(eq(fundSnapshots.fund, fund), lt(fundSnapshots.asOf, before), lte(fundSnapshots.asOf, onOrBefore)))
+      .where(and(eq(fundSnapshots.fund, fund), lt(fundSnapshots.asOf, before)))
       .orderBy(desc(fundSnapshots.asOf))
       .limit(1);
     return row ? toSnapshot(row) : null;
@@ -130,10 +130,10 @@ export const fundsRepo = (db: Database) => ({
     }
   },
 
-  async saveCost(mint: string, cost1k: number | null) {
+  async saveCost(mint: string, cost1k: number | null, checkedAt: Date) {
     await db
       .update(fundTokens)
-      .set({ cost1k, routable: cost1k !== null, checkedAt: sql`now()` })
+      .set({ cost1k, routable: cost1k !== null, checkedAt })
       .where(eq(fundTokens.mint, mint));
   },
 
@@ -143,6 +143,12 @@ export const fundsRepo = (db: Database) => ({
   async returns(): Promise<Map<string, ReturnsRow>> {
     const rows = await db.select().from(fundReturns);
     return new Map(rows.map((r) => [r.key, r]));
+  },
+
+  /** Drops the returns of every stock not in `keep`. */
+  async pruneReturns(keep: string[]) {
+    if (keep.length === 0) return; // nothing held means the run broke, not that every fund emptied
+    await db.delete(fundReturns).where(notInArray(fundReturns.key, keep));
   },
 
   async saveReturns(row: ReturnsRow) {

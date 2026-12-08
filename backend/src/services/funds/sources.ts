@@ -1,8 +1,8 @@
 import { inflateRawSync } from "node:zlib";
 
 /**
- * Where the funds data comes from: every source fund's daily holdings file (ARK, iShares, SPDR,
- * Global X) and ARK's trades, downloaded and parsed into one shape.
+ * Where the funds data comes from: every source fund's daily holdings file (ARK, iShares, SPDR) and
+ * ARK's trades, downloaded and parsed into one shape.
  */
 
 /** One stock in a source fund on one day. `weight` is percent of the fund (0–100). */
@@ -33,7 +33,7 @@ export interface Trade {
   etfPercent: number;
 }
 
-export type SourceKind = "ark" | "ishares" | "spdr" | "globalx";
+export type SourceKind = "ark" | "ishares" | "spdr";
 
 
 /**
@@ -47,7 +47,7 @@ export interface SourceFund {
   issuer: string;
   /** The fund's own page, for people. */
   page: string;
-  /** Download address (Global X adds the date itself). */
+  /** Download address. */
   file: string;
 }
 
@@ -72,11 +72,8 @@ const ishares = (fund: string, name: string, productId: string): SourceFund => (
 
 export const SOURCE_FUNDS: Record<string, SourceFund> = {
   ARKK: ark("ARKK", "ARK Innovation ETF", "ARK_INNOVATION_ETF_ARKK_HOLDINGS", "arkk"),
-  ARKW: ark("ARKW", "ARK Next Generation Internet ETF", "ARK_NEXT_GENERATION_INTERNET_ETF_ARKW_HOLDINGS", "arkw"),
-  ARKG: ark("ARKG", "ARK Genomic Revolution ETF", "ARK_GENOMIC_REVOLUTION_ETF_ARKG_HOLDINGS", "arkg"),
   ARKF: ark("ARKF", "ARK Blockchain & Fintech Innovation ETF", "ARK_BLOCKCHAIN_&_FINTECH_INNOVATION_ETF_ARKF_HOLDINGS", "arkf"),
   ARKQ: ark("ARKQ", "ARK Autonomous Technology & Robotics ETF", "ARK_AUTONOMOUS_TECH._&_ROBOTICS_ETF_ARKQ_HOLDINGS", "arkq"),
-  ARKX: ark("ARKX", "ARK Space & Defense Innovation ETF", "ARK_SPACE_&_DEFENSE_INNOVATION_ETF_ARKX_HOLDINGS", "arkx"),
   DYNF: ishares("DYNF", "iShares U.S. Equity Factor Rotation Active ETF", "307283"),
   MTUM: ishares("MTUM", "iShares MSCI USA Momentum Factor ETF", "251614"),
   QUAL: ishares("QUAL", "iShares MSCI USA Quality Factor ETF", "256101"),
@@ -90,14 +87,6 @@ export const SOURCE_FUNDS: Record<string, SourceFund> = {
     issuer: "State Street SPDR",
     page: "https://www.ssga.com/us/en/intermediary/etfs/technology-select-sector-spdr-fund-xlk",
     file: "https://www.ssga.com/library-content/products/fund-data/etfs/us/holdings-daily-us-en-xlk.xlsx",
-  },
-  GURU: {
-    fund: "GURU",
-    kind: "globalx",
-    name: "Global X Guru Index ETF",
-    issuer: "Global X",
-    page: "https://www.globalxetfs.com/funds/guru/",
-    file: "https://assets.globalxetfs.com/funds/holdings/guru_full-holdings_{date}.csv",
   },
 };
 
@@ -122,7 +111,7 @@ async function getOk(f: typeof fetch, url: string, accept?: string) {
 }
 
 /** Downloads and parses one fund's latest holdings. */
-export async function fetchSnapshot(src: SourceFund, f: typeof fetch, now = new Date()): Promise<Snapshot> {
+export async function fetchSnapshot(src: SourceFund, f: typeof fetch): Promise<Snapshot> {
   switch (src.kind) {
     case "ark": {
       try {
@@ -140,16 +129,6 @@ export async function fetchSnapshot(src: SourceFund, f: typeof fetch, now = new 
       return parseIsharesCsv(src.fund, await (await getOk(f, src.file, "text/csv")).text());
     case "spdr":
       return parseSpdrXlsx(src.fund, new Uint8Array(await (await getOk(f, src.file)).arrayBuffer()));
-    case "globalx": {
-      // The file name carries the holdings date: walk back from today to the last business day.
-      for (let back = 0; back < 8; back++) {
-        const day = isoDate(new Date(now.getTime() - back * 86_400_000)).replaceAll("-", "");
-        const res = await get(f, src.file.replace("{date}", day), "text/csv");
-        if (res.ok) return parseGlobalXCsv(src.fund, await res.text());
-        if (res.status !== 404) throw new SourceError(`Global X answered ${res.status}`);
-      }
-      throw new SourceError("Global X has no holdings file for the last week");
-    }
   }
 }
 
@@ -288,32 +267,6 @@ export function parseSpdrXlsx(fund: string, bytes: Uint8Array): Snapshot {
   }
 
   return finish(fund, "spdr", asOf, holdings);
-}
-
-export function parseGlobalXCsv(fund: string, text: string): Snapshot {
-  const rows = parseCsv(text);
-  const asOf = usDate(/as of\s+(\S+)/i.exec(rows.find((r) => /as of/i.test(r[0] ?? ""))?.[0] ?? "")?.[1]);
-  const head = rows.findIndex((r) => r.includes("Ticker") && r.some((c) => /net assets/i.test(c)));
-  if (head < 0) throw new SourceError(`${fund}: no header row in Global X file`);
-  const col = indexer(rows[head]!);
-  const weightCol = rows[head]!.findIndex((c) => /net assets/i.test(c));
-  const holdings: Holding[] = [];
-
-  for (const r of rows.slice(head + 1)) {
-    const ticker = cleanTicker(r[col("Ticker")]);
-    const weight = number(r[weightCol]);
-    if (!ticker || weight === null || weight <= 0) continue;
-    holdings.push({
-      ticker,
-      name: titleCase(r[col("Name")] ?? ticker),
-      weight,
-      shares: number(r[col("Shares Held")]),
-      price: number(r[col("Market Price ($)")]),
-      sector: null,
-    });
-  }
-
-  return finish(fund, "globalx", asOf, holdings);
 }
 
 function finish(fund: string, source: SourceKind, asOf: string, holdings: Holding[]): Snapshot {

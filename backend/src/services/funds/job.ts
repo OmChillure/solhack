@@ -1,7 +1,9 @@
 import type { Database } from "../../db/client";
+import { HttpError } from "../../lib/errors";
 import { fundsRepo, type BasketInsert, type FundsRepo } from "../../db/funds";
 import type { CoinGeckoClient } from "../coingecko";
 import type { JupiterClient } from "../jupiter";
+import type { TiingoClient } from "../tiingo";
 import {
   FUNDS,
   RULES,
@@ -10,26 +12,23 @@ import {
   isStale,
   listingProblem,
   overlap,
-  priceBook,
-  rankBuys,
   rankHoldings,
   rebalance,
-  sourcesOf,
   tradesToMoves,
-  type Candidate,
   type FundDef,
   type FundMove,
 } from "./baskets";
-import { BuyChecker, coinPrices, fetchUniverse, pickToken, quoteOrder, stockReturns, type Market, type Prices } from "./market";
+import { BuyChecker, fetchUniverse, livePrices, pickToken, priceKey, quoteOrder, realReturns, stockReturns, type Market, type PeriodReturns, type Prices, type StockToken } from "./market";
 import { ARK_FUNDS, SOURCE_FUNDS, fetchArkTrades, fetchSnapshot, isoDate, tickerKey, type Snapshot, type Trade } from "./sources";
 
 /**
  * The funds job, once a day after US issuers publish:
  *   1. download every source fund's holdings and ARK's trades,
- *   2. refresh the list of Solana stock tokens from the four issuers (CoinGecko),
+ *   2. refresh the list of Solana stock tokens from the four issuers (CoinGecko and Jupiter),
  *   3. rank each basket's stocks, then check through Jupiter, best-ranked first, that a $1,000 USDC
- *      buy goes through at a sane cost, until the basket is full (checks are cached for days),
- *   4. build each basket, decide whether it's listed, and record what changed.
+ *      buy goes through at a sane cost, until the basket is full (fresh quotes every day),
+ *   4. build each basket, decide whether it's listed, and record what changed,
+ *   5. work out each held stock's 1, 3, 6 and 12-month returns (Tiingo's closing prices, else its tokens').
  * A source that fails keeps its last good snapshot; the run reports it and carries on. When Jupiter's
  * rate limit stops the checks, the run says so and the schedule comes back an hour later to finish.
  */
@@ -38,6 +37,8 @@ export interface IngestDeps {
   db: Database;
   coingecko: CoinGeckoClient;
   jupiter: JupiterClient;
+  /** Real closing prices for returns; without it, returns come from the tokens' history. */
+  tiingo?: TiingoClient;
   fetch?: typeof fetch;
   now?: () => Date;
   log?: (msg: string) => void;
@@ -51,7 +52,7 @@ export interface IngestReport {
   trades: number | string;
   tokens: number | string;
   quoted: number;
-  /** Jupiter's rate limit stopped the checks: some stocks are still unchecked. */
+  /** Jupiter's or Tiingo's limit stopped the run short: the rest waits for a retry an hour later. */
   pending: boolean;
   baskets: Record<string, string>;
   /** Stocks whose 1/3/6/12-month price history was refreshed. */
@@ -59,10 +60,15 @@ export interface IngestReport {
 }
 
 const DAY = 86_400_000;
-/** How long a buy check stays good: routes that work are re-priced sooner than dead ones. */
-const CHECK_MAX_AGE_MS = { routable: 3 * DAY, dead: 7 * DAY };
+/**
+ * A rebalance re-quotes every token it considers: a check counts only from the same day (the hourly
+ * retries reuse it). An older one stands in only when Jupiter's rate limit stops the re-quoting.
+ */
+const CHECK_MAX_AGE_MS = 20 * 3_600_000;
 /** Price history is refreshed once a day (a little less, so the evening run always does it). */
 const RETURNS_MAX_AGE_MS = 20 * 3_600_000;
+/** Tiingo's free plan allows about 50 requests an hour; a run uses fewer and the hourly retry does the rest. */
+const TIINGO_PER_RUN = 45;
 
 export async function runFundsIngest(deps: IngestDeps): Promise<IngestReport> {
   const repo = fundsRepo(deps.db);
@@ -77,7 +83,7 @@ export async function runFundsIngest(deps: IngestDeps): Promise<IngestReport> {
     await Promise.all(
       Object.values(SOURCE_FUNDS).map(async (src) => {
         try {
-          const snap = await fetchSnapshot(src, f, now);
+          const snap = await fetchSnapshot(src, f);
           await repo.saveSnapshot(snap);
           report.snapshots[src.fund] = `${snap.asOf} (${snap.holdings.length} stocks)`;
         } catch (err) {
@@ -97,7 +103,7 @@ export async function runFundsIngest(deps: IngestDeps): Promise<IngestReport> {
     /* 2 ── the tokens that exist */
     let prices: Prices = new Map();
     try {
-      const universe = await fetchUniverse(deps.coingecko);
+      const universe = await fetchUniverse(deps.coingecko, deps.jupiter);
       await repo.syncTokens(universe.tokens);
       prices = universe.prices;
       report.tokens = universe.tokens.length;
@@ -105,7 +111,7 @@ export async function runFundsIngest(deps: IngestDeps): Promise<IngestReport> {
       report.tokens = `failed: ${message(err)} (using the last list)`;
     }
     const market: Market = await repo.tokens();
-    if (prices.size === 0) prices = await coinPrices(deps.coingecko, [...market.values()].flat().map((t) => t.coinId)).catch(() => new Map());
+    if (prices.size === 0) prices = await livePrices(deps.coingecko, deps.jupiter, [...market.values()].flat()).catch(() => new Map());
     // Decimals, once per token (Jupiter's token list, 100 a request). A token Jupiter doesn't know
     // can't be bought through it.
     const checker = new BuyChecker(deps.jupiter, { gapMs: deps.checkGapMs, backoffMs: deps.checkBackoffMs });
@@ -116,7 +122,7 @@ export async function runFundsIngest(deps: IngestDeps): Promise<IngestReport> {
         for (const t of noDecimals) t.decimals = facts.get(t.mint)?.decimals ?? null;
         await repo.saveDecimals(noDecimals.filter((t) => t.decimals !== null).map((t) => ({ mint: t.mint, decimals: t.decimals! })));
         for (const t of noDecimals.filter((t) => t.decimals === null)) {
-          await repo.saveCost(t.mint, null);
+          await repo.saveCost(t.mint, null, now);
           Object.assign(t, { cost1k: null, routable: false, checkedAt: now });
         }
       } catch (err) {
@@ -128,21 +134,20 @@ export async function runFundsIngest(deps: IngestDeps): Promise<IngestReport> {
 
     /* 3 ── rank; buys are checked best-first, fund by fund, below */
     const ctx = await context(repo, now);
-    const ranked = new Map(FUNDS.map((def) => [def.slug, rank(def, ctx)] as const));
+    const ranked = new Map(FUNDS.map((def) => [def.slug, rankHoldings(def, ctx.snaps, now)] as const));
     const checked = new Set<string>();
 
+    const today = (t: StockToken) => !!t.checkedAt && now.getTime() - t.checkedAt.getTime() < CHECK_MAX_AGE_MS;
     const check = async (key: string) => {
       const tokens = market.get(key);
       if (!tokens || checked.has(key)) return;
       checked.add(key);
       for (const t of quoteOrder(tokens)) {
-        if ("token" in pickToken(tokens, RULES.maxCostPct)) return; // one buyable token is enough
-        const maxAge = t.routable ? CHECK_MAX_AGE_MS.routable : CHECK_MAX_AGE_MS.dead;
-        if (t.checkedAt && now.getTime() - t.checkedAt.getTime() < maxAge) continue;
-        if (checker.exhausted || t.decimals === null) continue;
+        if ("token" in pickToken(tokens.filter(today), RULES.maxCostPct)) return; // one token bought fine today is enough
+        if (today(t) || checker.exhausted || t.decimals === null) continue;
         try {
-          const cost = await checker.cost({ mint: t.mint, decimals: t.decimals }, prices.get(t.coinId)?.usd ?? null);
-          await repo.saveCost(t.mint, cost);
+          const cost = await checker.cost({ mint: t.mint, decimals: t.decimals }, prices.get(priceKey(t))?.usd ?? null);
+          await repo.saveCost(t.mint, cost, now);
           Object.assign(t, { cost1k: cost, routable: cost !== null, checkedAt: now });
           report.quoted++;
         } catch (err) {
@@ -152,7 +157,7 @@ export async function runFundsIngest(deps: IngestDeps): Promise<IngestReport> {
     };
     /* 4 ── baskets, each saved as soon as its stocks are checked (a first run shows funds early) */
     const listed: { name: string; holdings: BasketInsert["holdings"] }[] = [];
-    const held = new Set<string>();
+    const held = new Map<string, string>(); // ticker key → ticker
     for (const def of FUNDS) {
       let ok = 0;
       for (const c of ranked.get(def.slug)?.ranked ?? []) {
@@ -191,7 +196,7 @@ export async function runFundsIngest(deps: IngestDeps): Promise<IngestReport> {
         const prev = await repo.basketBefore(def.slug, row.asOf);
         row.rebalance = prev ? rebalance(prev.holdings, row.holdings!) : [];
         await repo.saveBasket(row);
-        for (const h of built.holdings) held.add(tickerKey(h.ticker));
+        for (const h of built.holdings) held.set(tickerKey(h.ticker), h.ticker);
         report.baskets[def.slug] = `${row.listed ? "listed" : `hidden (${row.reason})`} · ${built.holdings.length} stocks`;
       } catch (err) {
         report.baskets[def.slug] = `failed: ${message(err)}`;
@@ -200,17 +205,43 @@ export async function runFundsIngest(deps: IngestDeps): Promise<IngestReport> {
     }
     report.pending ||= checker.exhausted;
 
-    /* 5 ── 1, 3, 6 and 12-month returns of every stock a basket holds (one CoinGecko chart each) */
+    /* 5 ── 1, 3, 6 and 12-month returns of every stock a basket holds, stalest first */
     try {
       const known = await repo.returns();
-      for (const key of held) {
-        const updated = known.get(key)?.updatedAt;
-        if (updated && now.getTime() - updated.getTime() < RETURNS_MAX_AGE_MS) continue;
-        const r = await stockReturns(deps.coingecko, market.get(key) ?? []);
+      const age = (key: string) => known.get(key)?.updatedAt.getTime() ?? 0;
+      const due = [...held].filter(([key]) => now.getTime() - age(key) >= RETURNS_MAX_AGE_MS).sort(([a], [b]) => age(a) - age(b));
+      let tiingo = deps.tiingo;
+      let tiingoLeft = TIINGO_PER_RUN;
+      for (const [key, ticker] of due) {
+        let r: PeriodReturns | null = null;
+        // Tiingo's turn for this stock comes in a later run (its allowance is used up).
+        let later = false;
+        if (tiingo && tiingoLeft > 0) {
+          tiingoLeft--;
+          try {
+            r = await realReturns(tiingo, ticker, now);
+          } catch (err) {
+            if (err instanceof HttpError && err.status === 429) {
+              tiingoLeft = 0;
+              later = true;
+            } else if (err instanceof HttpError && err.status === 401) {
+              log("Tiingo rejected the API key: returns come from the tokens this run");
+              tiingo = undefined;
+            } else log(`Tiingo ${ticker} failed: ${message(err)}`);
+          }
+        } else if (tiingo) later = true;
+        if (later) {
+          report.pending = true;
+          if (known.has(key)) continue; // keep the last figures until Tiingo answers
+        }
+        r ??= await stockReturns(deps.coingecko, market.get(key) ?? []);
         if (!r) continue;
-        await repo.saveReturns({ key, ...r, updatedAt: now });
+        // A stand-in from the tokens is dated long ago, so the next run asks Tiingo first.
+        await repo.saveReturns({ key, ...r, updatedAt: later ? new Date(0) : now });
         (report.returns as number)++;
       }
+      // Stocks no fund holds any more drop out, once every basket was built (a failed one may still hold them).
+      if (FUNDS.every((d) => /^(listed|hidden)/.test(report.baskets[d.slug] ?? ""))) await repo.pruneReturns([...held.keys()]);
     } catch (err) {
       report.returns = `failed after ${report.returns}: ${message(err)}`;
     }
@@ -225,12 +256,10 @@ export async function runFundsIngest(deps: IngestDeps): Promise<IngestReport> {
   }
 }
 
-/** What the rankings read: the latest holdings, ARK's recent trades and DYNF a week apart. */
+/** What the baskets read: the latest holdings and ARK's recent trades. */
 interface Ctx {
   snaps: Map<string, Snapshot>;
   arkTrades: Trade[];
-  dynfNow: Snapshot | null;
-  dynfBefore: Snapshot | null;
   now: Date;
 }
 
@@ -238,33 +267,21 @@ async function context(repo: FundsRepo, now: Date): Promise<Ctx> {
   const snaps = await repo.latestSnapshots();
   const lastTrade = await repo.lastTradeDate();
   const arkTrades = lastTrade ? await repo.tradesSince(ARK_FUNDS, isoDate(new Date(Date.parse(lastTrade) - 6 * DAY))) : [];
-  const dynfNow = snaps.get("DYNF") ?? null;
-  // DYNF's earlier side: about a week back, or whatever older snapshot exists while history builds.
-  const dynfBefore = dynfNow
-    ? ((await repo.snapshotBefore("DYNF", dynfNow.asOf, isoDate(new Date(Date.parse(dynfNow.asOf) - 5 * DAY)))) ??
-      (await repo.snapshotBefore("DYNF", dynfNow.asOf)))
-    : null;
-  return { snaps, arkTrades, dynfNow, dynfBefore, now };
+  return { snaps, arkTrades, now };
 }
 
-function rank(def: FundDef, ctx: Ctx): { ranked: Candidate[]; asOf: string | null } {
-  if (def.kind !== "buys") return rankHoldings(def, ctx.snaps, ctx.now);
-  const ranked = rankBuys(ctx.arkTrades, ctx.dynfNow, ctx.dynfBefore, priceBook(ctx.snaps.values()));
-  const dates = [...ctx.arkTrades.map((t) => t.date), ...(ctx.dynfBefore && ctx.dynfNow ? [ctx.dynfNow.asOf] : [])];
-  return { ranked, asOf: ranked.length ? dates.reduce((a, b) => (b > a ? b : a)) : null };
-}
-
-/** What the basket's source funds did lately, limited to stocks that have a Solana token. */
+/**
+ * What the real fund did lately, limited to stocks that have a Solana token: ARK's daily trades, or
+ * for the others, the change since their previous holdings file.
+ */
 async function movesFor(def: FundDef, ctx: Ctx, repo: FundsRepo, market: Market): Promise<FundMove[]> {
+  const snap = ctx.snaps.get(def.source);
+  if (!snap || isStale(snap.asOf, ctx.now)) return [];
   const moves: FundMove[] = [];
-  const funds = sourcesOf(def).filter((f) => ctx.snaps.get(f) && !isStale(ctx.snaps.get(f)!.asOf, ctx.now));
-  const ark = funds.filter((f) => ARK_FUNDS.includes(f));
-  const trades = ctx.arkTrades.filter((t) => ark.includes(t.fund) && (def.kind !== "buys" || t.direction === "buy"));
-  moves.push(...tradesToMoves(trades, 200));
-  for (const fund of funds.filter((f) => !ARK_FUNDS.includes(f))) {
-    const snap = ctx.snaps.get(fund)!;
-    const prev = fund === "DYNF" ? ctx.dynfBefore : await repo.snapshotBefore(fund, snap.asOf);
-    if (prev) moves.push(...diffSnapshots(prev, snap).filter((m) => def.kind !== "buys" || m.kind === "new" || m.kind === "add"));
+  if (ARK_FUNDS.includes(def.source)) moves.push(...tradesToMoves(ctx.arkTrades.filter((t) => t.fund === def.source), 200));
+  else {
+    const prev = await repo.snapshotBefore(def.source, snap.asOf);
+    if (prev) moves.push(...diffSnapshots(prev, snap));
   }
   return moves
     .filter((m) => market.has(tickerKey(m.ticker)))

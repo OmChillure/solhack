@@ -65,6 +65,9 @@ export interface JupiterToken {
   decimals: number;
   icon?: string | null;
   usdPrice?: number | null;
+  /** "verified", and the issuer for stock tokens: "xstocks", "ondo", "backpack". */
+  tags?: string[];
+  stats24h?: { priceChange?: number | null; buyVolume?: number | null; sellVolume?: number | null } | null;
 }
 
 export class JupiterClient {
@@ -106,6 +109,11 @@ export class JupiterClient {
       for (const t of rows) out.set(t.id, t);
     }
     return out;
+  }
+
+  /** Every token Jupiter has verified: a few thousand, in one request. */
+  verified(): Promise<JupiterToken[]> {
+    return this.request<JupiterToken[]>("/tokens/v2/tag?query=verified");
   }
 
   private async request<T>(path: string, body?: unknown): Promise<T> {
