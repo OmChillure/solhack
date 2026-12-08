@@ -8,6 +8,8 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   return {
     plugins: [react(), tailwindcss()],
+    // Browser-visible env: VITE_* plus the backend's URL (see src/app/env.ts).
+    envPrefix: ['VITE_', 'BACKEND_API_URL'],
     // Two pages: the marketing site (/) and the signed-in dashboard (/app/).
     build: {
       rolldownOptions: {

@@ -1,4 +1,4 @@
-/** Public (browser) configuration. Only VITE_* vars exist here — never secrets. */
+/** Public (browser) configuration. Only VITE_* vars and BACKEND_API_URL exist here — never secrets. */
 const clean = (v: string | undefined) => (v && v.trim() ? v.trim() : undefined)
 
 export const env = {
@@ -8,5 +8,5 @@ export const env = {
   /** Solana mainnet RPC used for balances and sending swaps. Falls back to the public (rate-limited) endpoint. */
   solanaRpcUrl: clean(import.meta.env.VITE_SOLANA_RPC_URL),
   /** '' = same origin (Vite dev proxy / reverse proxy in prod). */
-  apiUrl: (clean(import.meta.env.VITE_API_URL) ?? '').replace(/\/$/, ''),
+  apiUrl: (clean(import.meta.env.BACKEND_API_URL) ?? '').replace(/\/$/, ''),
 }
