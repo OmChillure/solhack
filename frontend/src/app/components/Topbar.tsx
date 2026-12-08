@@ -64,8 +64,9 @@ export function Topbar({
               key={s.id}
               type="button"
               className={cx(
-                'h-8 py-0 px-[10px] border-0 rounded-[6px] bg-transparent [font:inherit] text-[15px] cursor-pointer whitespace-nowrap hover:text-fg hover:bg-surface-2',
-                on ? 'text-fg font-medium' : 'text-fg-2',
+                'h-8 py-0 px-3 border-0 rounded-full [font:inherit] text-[15px] cursor-pointer whitespace-nowrap outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+                // The current section reads as a filled pill; the others only tint on hover.
+                on ? 'bg-surface-3 text-fg font-medium' : 'bg-transparent text-fg-2 hover:text-fg hover:bg-surface-2',
               )}
               aria-current={on ? 'page' : undefined}
               onClick={() => onNavigate(s.id)}
