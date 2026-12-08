@@ -13,11 +13,11 @@ import { COLS, ROWS, cellKind, hash, type Kind } from "./HeroFacade";
  * on a 2D canvas, so the page doesn't load three.js.
  */
 
-const SRC = "/hero/nyse-full.webp";
+const SRC = "/hero/nyse-front.webp";
 /** Cell size in px at a 600px-wide box; scales with the box so density stays the same. */
 const CELL = 8;
 /** Where the four brightness bands split (0 = black, 1 = white). */
-const BAND_STOPS = [0, 0.2, 0.4, 0.7, 1];
+const BAND_STOPS = [0, 0.3, 0.52, 0.8, 1];
 /** Band colours, darkest first: deep navy, cobalt, light cobalt, and paper for the lightest. */
 const COLORS = ["#0f2a6b", "#1d5bd8", "#8fb0f5", ""];
 const MASK_SIZE = 32;
