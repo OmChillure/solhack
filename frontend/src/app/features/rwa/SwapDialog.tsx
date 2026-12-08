@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { AssetIcon, Segmented } from '../../components/ui/bits'
 import { ErrorNote } from '../../components/ui/ErrorNote'
 import { useConnect } from '../../hooks/useConnect'
-import { executeSwap, useSwapOrder, useTokenPrices, useWalletBalance } from '../../hooks/queries'
+import { executeSwap, useSwapOrder, useTokenPrices, useTokenScale, useWalletBalance } from '../../hooks/queries'
 import { useTapeWallet } from '../../hooks/useTapeWallet'
 import { shortAddr, usdPrice } from '../../lib/format'
 import {
@@ -13,6 +13,10 @@ import {
   fromUnits,
   quoteAssetsFor,
   type QuoteAsset,
+  type Scale,
+  scaleDown,
+  scaleFactor,
+  scaleUp,
   shortUnits,
   SOL_MINT,
   solscanTx,
@@ -20,6 +24,7 @@ import {
   stillGood,
   STABLE_MINTS,
   toUnits,
+  UNSCALED,
   USDC_MINT,
   USDT_MINT,
 } from '../../lib/solana'
@@ -115,6 +120,8 @@ export function SwapDialog({ target, initialSide, onClose }: { target: SwapTarge
   const [quoteMint, setQuoteMint] = useState<string>(USDC_MINT)
   const [amount, setAmount] = useState('')
   const [debounced, setDebounced] = useState('')
+  /** The exact raw amount behind text a Max/% button wrote, so selling everything leaves no dust. */
+  const [exact, setExact] = useState<{ text: string; raw: bigint } | null>(null)
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
 
   useEffect(() => {
@@ -137,14 +144,18 @@ export function SwapDialog({ target, initialSide, onClose }: { target: SwapTarge
   const quoteBal = useWalletBalance(owner, quoteMint)
   const solBal = useWalletBalance(owner, SOL_MINT)
   const market = useTokenPrices([target.coinId], 'usd')
+  // Amounts are shown as wallets show them (raw × the mint's multiplier) but swapped in raw units.
+  const tokenScale = useTokenScale(target.mint).data ?? null
 
   const buying = side === 'buy'
-  const from = buying
-    ? { mint: quoteMint, symbol: quoteAsset.symbol, decimals: quoteAsset.decimals as number | null, balance: quoteBal.data?.amount ?? 0n }
-    : { mint: target.mint, symbol: target.symbol, decimals: tokenBal.data?.decimals ?? null, balance: tokenBal.data?.amount ?? 0n }
-  const to = buying ? { mint: target.mint, symbol: target.symbol } : { mint: quoteMint, symbol: quoteAsset.symbol }
+  const from: { mint: string; symbol: string; decimals: number | null; balance: bigint; scale: Scale | null } = buying
+    ? { mint: quoteMint, symbol: quoteAsset.symbol, decimals: quoteAsset.decimals, balance: quoteBal.data?.amount ?? 0n, scale: UNSCALED }
+    : { mint: target.mint, symbol: target.symbol, decimals: tokenBal.data?.decimals ?? null, balance: tokenBal.data?.amount ?? 0n, scale: tokenScale }
+  const to = buying ? { mint: target.mint, symbol: target.symbol, scale: tokenScale } : { mint: quoteMint, symbol: quoteAsset.symbol, scale: UNSCALED }
 
-  const units = from.decimals == null ? null : toUnits(debounced, from.decimals)
+  const typed = from.decimals == null || !from.scale ? null : toUnits(debounced, from.decimals)
+  const raw = exact && exact.text === debounced ? exact.raw : typed && from.scale ? scaleDown(typed, from.scale) : null
+  const units = raw && raw > 0n ? raw : null
   const canSpend = spendable(from.balance, from.mint === SOL_MINT)
   const tooMuch = units != null && units > canSpend
   // Enough SOL for the swap but not for the network fee on top.
@@ -158,14 +169,18 @@ export function SwapDialog({ target, initialSide, onClose }: { target: SwapTarge
   )
   const q = quote.data
 
-  // The token's USD price: from the live quote when there is one, else CoinGecko.
+  // The token's USD price, per token as wallets count it: from the live quote when there is one,
+  // else CoinGecko. CoinGecko prices a split Ondo token per raw unit (NFLXon at 10× NFLX), so it
+  // is only used where the multiplier is a dividend-sized one.
   const tokenSide = q ? (buying ? q.outputToken : q.inputToken) : null
-  const tokenUsd = tokenSide?.priceUSD ?? market.data?.[0]?.current_price ?? null
+  const cgUsd = tokenScale && Math.abs(scaleFactor(tokenScale) - 1) < 0.2 ? (market.data?.[0]?.current_price ?? null) : null
+  const tokenUsd = tokenSide?.priceUSD ?? cgUsd
 
   const fromBalLoading = buying ? quoteBal.isPending : tokenBal.isPending
-  const fromBalText = fromBalLoading ? '…' : from.decimals == null ? `0 ${from.symbol}` : `${shortUnits(from.balance, from.decimals)} ${from.symbol}`
+  const fromBalText = fromBalLoading ? '…' : from.decimals == null ? `0 ${from.symbol}` : from.scale ? `${shortUnits(scaleUp(from.balance, from.scale), from.decimals)} ${from.symbol}` : '…'
 
   const setText = (text: string) => {
+    setExact(null)
     setAmount(text)
     setDebounced(text)
     if (status.kind !== 'signing') setStatus({ kind: 'idle' })
@@ -173,9 +188,11 @@ export function SwapDialog({ target, initialSide, onClose }: { target: SwapTarge
 
   /** Share of the balance, keeping some SOL back for fees. */
   const setShare = (pct: number) => {
-    if (from.decimals == null) return
+    if (from.decimals == null || !from.scale) return
     const v = (canSpend * BigInt(pct)) / 100n
-    setText(v > 0n ? fromUnits(v, from.decimals) : '')
+    const text = v > 0n ? fromUnits(scaleUp(v, from.scale), from.decimals) : ''
+    setText(text)
+    if (v > 0n) setExact({ text, raw: v })
   }
 
   const switchSide = (s: Side) => {
@@ -204,6 +221,7 @@ export function SwapDialog({ target, initialSide, onClose }: { target: SwapTarge
       setStatus({ kind: 'done', signature })
       setAmount('')
       setDebounced('')
+      setExact(null)
       qc.invalidateQueries({ queryKey: ['wallet', 'balance', owner] })
     } catch (err) {
       setStatus({ kind: 'error', message: swapError(err) })
@@ -212,15 +230,16 @@ export function SwapDialog({ target, initialSide, onClose }: { target: SwapTarge
 
   // ── what the boxes and rate line say ──
   const payUsd = q?.inUsd ?? (buying && STABLE_MINTS.has(quoteMint) && units ? Number(debounced) : !buying && units && tokenUsd ? Number(debounced) * tokenUsd : null)
-  const getText = q ? shortUnits(q.outAmount, q.outputToken.decimals) : units && !tooMuch && quote.isFetching ? '…' : '0'
+  const outScale = to.scale ?? UNSCALED
+  const getText = q ? shortUnits(scaleUp(q.outAmount, outScale), q.outputToken.decimals) : units && !tooMuch && quote.isFetching ? '…' : '0'
 
   /** "$1 ≈ 0.00398 TSLAx" when buying, "1 TSLAx ≈ $251.20" when selling: shown before any amount is typed. */
   const headlineRate = tokenUsd ? (buying ? `$1 ≈ ${sig6(1 / tokenUsd)} ${target.symbol}` : `1 ${target.symbol} ≈ ${usdPrice(tokenUsd)}`) : null
   /** The exact rate this quote gets, in the tokens being swapped. */
   const liveRate = q
     ? (() => {
-        const f = Number(fromUnits(q.inAmount, q.inputToken.decimals))
-        const t = Number(fromUnits(q.outAmount, q.outputToken.decimals))
+        const f = Number(fromUnits(scaleUp(q.inAmount, from.scale ?? UNSCALED), q.inputToken.decimals))
+        const t = Number(fromUnits(scaleUp(q.outAmount, outScale), q.outputToken.decimals))
         return f > 0 ? `1 ${from.symbol} = ${sig6(t / f)} ${to.symbol}` : null
       })()
     : null
@@ -369,7 +388,7 @@ export function SwapDialog({ target, initialSide, onClose }: { target: SwapTarge
                 )}
                 <dt>You get at least</dt>
                 <dd>
-                  {shortUnits(q.minOutAmount, q.outputToken.decimals)} {to.symbol}
+                  {shortUnits(scaleUp(q.minOutAmount, outScale), q.outputToken.decimals)} {to.symbol}
                 </dd>
                 <dt>Fees</dt>
                 <dd>
