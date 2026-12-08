@@ -31,7 +31,7 @@ export default function Masthead() {
           </svg>
           <div className="mast__card !pr-[calc((var(--barH)_-_38px)_/_2)]">
             <a
-              className="mast__tab !pt-0"
+              className="mast__tab !pt-0 !pl-[calc((var(--barH)_-_24px)_/_2)]"
               href="#hero"
               aria-label="Tape, back to top"
             >
