@@ -25,9 +25,9 @@ import {
   thNum,
   tiles,
 } from '../../components/ui/styles'
-import { timeAgo, usdCompact, usdPrice } from '../../lib/format'
+import { timeAgo, usdPrice } from '../../lib/format'
 import { useFund } from './api'
-import { fundType, ISSUER_LABEL, pctOf, shortDate, TYPE_LABEL } from './format'
+import { ISSUER_LABEL, pctOf, shortDate } from './format'
 import { AllocationBar, MoveLine } from './parts'
 
 const REBALANCE_LABEL = { in: 'Added', out: 'Removed', up: 'Raised', down: 'Cut' } as const
@@ -48,10 +48,10 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
     )
 
   const f = fund.data
-  const src = f.kind === 'copy' ? f.sources[0] : undefined
-  const sourceCodes = f.sources.map((s) => s.fund)
-  const scoreHead = f.kind === 'copy' ? `In ${src?.fund}` : f.kind === 'blend' ? 'Score' : 'Bought (7d)'
-  const scoreTitle = f.kind === 'copy' ? `The stock's weight in ${src?.name}` : f.kind === 'blend' ? 'Average weight across the portfolios it is built from' : undefined
+  const src = f.sources[0]
+  const isArk = !!src?.fund.startsWith('ARK')
+  const scoreHead = `In ${src?.fund}`
+  const scoreTitle = `The stock's weight in ${src?.name}`
 
   return (
     <article className={detailPage}>
@@ -59,7 +59,7 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
         <div className="grid gap-1">
           <div className="flex flex-wrap items-center gap-2">
             <h2>{f.name}</h2>
-            <span className={badge()}>{TYPE_LABEL[fundType(f.kind)]}</span>
+            <span className={badge()}>Copy fund</span>
           </div>
           <p className={cx(muted, 'm-0 text-[14px]')}>{f.tagline}</p>
         </div>
@@ -91,9 +91,9 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
               </div>
             ))}
           </div>
-          <span className={cx(muted, small)} title="What today's basket would have returned over each period, from each stock's daily price on CoinGecko">
+          <span className={cx(muted, small)} title="What today's basket would have returned over each period, from each stock's daily closing price (Tiingo), or its tokens' price on CoinGecko where Tiingo has none">
             Today <Change value={f.change24h} /> ·{' '}
-            {f.kind === 'buys' ? 'Trades' : 'Holdings'} as of {shortDate(f.asOf)} · rebuilt {timeAgo(f.builtAt)}
+            Holdings as of {shortDate(f.asOf)} · rebuilt {timeAgo(f.builtAt)}
           </span>
         </div>
         <div className="grid justify-items-end gap-1 max-phone:justify-items-start">
@@ -106,18 +106,8 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
 
       <div className={tiles}>
         <StatTile label="Stocks" value={f.holdingsCount} sub={`Up to ${f.maxNames}, none above ${pctOf(f.cap, 0)}`} />
-        {f.kind === 'copy' ? (
-          <StatTile label="Copies" value={src?.fund} sub={src?.name} />
-        ) : f.kind === 'blend' ? (
-          <StatTile label="Built from" value={f.books.join(' + ')} sub={f.sources.map((s) => s.fund).join(', ')} />
-        ) : (
-          <StatTile label="Built from" value="Last 7 days" sub="Buys by ARK and BlackRock DYNF" />
-        )}
-        {f.kind === 'copy' ? (
-          <StatTile label="Holds" value={pctOf(f.copied, 0)} sub={`of ${src?.fund} by weight · ${pctOf(f.coverage, 0)} trades on Solana`} />
-        ) : (
-          <StatTile label="Issuers" value={f.issuers.length} sub={f.issuers.map((i) => ISSUER_LABEL[i]).join(', ')} />
-        )}
+        <StatTile label="Copies" value={src?.fund} sub={src?.name} />
+        <StatTile label="Holds" value={pctOf(f.copied, 0)} sub={`of ${src?.fund} by weight · ${pctOf(f.coverage, 0)} trades on Solana`} />
         <StatTile label="Cost to buy" value={f.cost1k === null ? '—' : `${f.cost1k.toFixed(2)}%`} sub="Avg. cost of a $1,000 buy via Jupiter" />
       </div>
 
@@ -134,7 +124,7 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
       <section className={detailSection}>
         <div className={sectionHead}>
           <h3>Holdings</h3>
-          <span className={cx(muted, small)}>Prices from CoinGecko · every token checked on Jupiter · click a stock to trade it</span>
+          <span className={cx(muted, small)}>Prices from CoinGecko · returns from Tiingo · every token checked on Jupiter · click a stock to trade it</span>
         </div>
         <div className={cx(panelFlush, tblWrap)}>
           <table className={tbl({ click: true })}>
@@ -192,7 +182,7 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
                     </span>
                   </td>
                   <td className={cx(num, muted)}>
-                    {h.sourceWeight === null ? '—' : f.kind === 'buys' ? usdCompact(h.sourceWeight) : `${h.sourceWeight.toFixed(2)}%`}
+                    {h.sourceWeight === null ? '—' : `${h.sourceWeight.toFixed(2)}%`}
                   </td>
                   <td className={num}>{usdPrice(h.price)}</td>
                   <td className={num}>
@@ -231,10 +221,9 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
       <div className="grid grid-cols-2 gap-5 max-narrow:grid-cols-1">
         <section className={cx(panel, 'grid content-start gap-3')} aria-label="What the source did">
           <div className={sectionHead}>
-            <h3>{f.kind === 'copy' ? `What ${src?.fund} did` : f.kind === 'blend' ? 'What the funds did' : 'Recent buys'}</h3>
+            <h3>What {src?.fund} did</h3>
             <span className={cx(muted, small)}>
-              {sourceCodes.some((c) => c.startsWith('ARK')) ? 'ARK’s daily trades' : 'Changes'}
-              {sourceCodes.some((c) => !c.startsWith('ARK')) ? (sourceCodes.some((c) => c.startsWith('ARK')) ? ' and holdings changes' : ' since the previous holdings') : ''}
+              {isArk ? 'ARK’s daily trades' : 'Changes since the previous holdings'}
             </span>
           </div>
           {f.moves.length === 0 ? (
@@ -243,7 +232,7 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
             <ul className="m-0 p-0 list-none grid">
               {f.moves.slice(0, 12).map((m, i) => (
                 <li key={`${m.fund}-${m.date}-${m.ticker}-${m.kind}-${i}`} className="flex items-baseline justify-between gap-3 py-2 border-t border-hair first:border-t-0 text-[13px]">
-                  <MoveLine m={m} showFund={sourceCodes.length > 1} />
+                  <MoveLine m={m} showFund={false} />
                   <span className={cx(muted, 'tabular-nums text-[12px] whitespace-nowrap')}>
                     {m.percent !== null ? `${m.percent.toFixed(2)}% of fund` : m.shares !== null ? `${Math.abs(m.shares).toLocaleString('en-US')} sh` : ''}
                   </span>

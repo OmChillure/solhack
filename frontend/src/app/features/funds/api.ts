@@ -3,8 +3,8 @@ import { api } from '../../lib/api'
 
 /** Tape funds: response shapes of /api/public/funds and the hooks that load them (no sign-in). */
 
-/** copy: one real fund's weights; blend: several managers' books averaged; buys: what managers bought this week. */
-export type FundKind = 'copy' | 'blend' | 'buys'
+/** Every fund copies one real fund's weights. */
+export type FundKind = 'copy'
 
 export interface FundSource {
   fund: string
@@ -41,9 +41,8 @@ export interface FundCard {
   kind: FundKind
   tagline: string
   rule: string
+  /** The real fund it copies (one). */
   sources: FundSource[]
-  /** The portfolios it is built from ("ARKK"; "ARK Invest", "BlackRock"…). */
-  books: string[]
   asOf: string
   builtAt: string
   listed: boolean
@@ -57,9 +56,9 @@ export interface FundCard {
   change365d: number | null
   /** Weighted cost of a $1,000 Jupiter buy of each token, in percent. */
   cost1k: number | null
-  /** Share of the source's weight that trades on Solana, 0–1 (null for buys). */
+  /** Share of the source's weight that trades on Solana, 0–1. */
   coverage: number | null
-  /** Share of the source's weight this basket holds, 0–1 (null for buys). */
+  /** Share of the source's weight this basket holds, 0–1. */
   copied: number | null
   issuers: IssuerId[]
   top: FundTop[]
@@ -87,8 +86,8 @@ export interface FundsResponse {
 export interface FundHolding extends FundTop {
   name: string
   mint: string
-  coinId: string
-  /** What picked it: weight in the real fund (copy) or average weight (blend), in percent; dollars bought (buys). */
+  coinId: string | null
+  /** Its weight in the real fund, in percent of the fund's stocks. */
   sourceWeight: number | null
   cost1k: number | null
   price: number | null

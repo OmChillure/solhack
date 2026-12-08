@@ -1,9 +1,4 @@
-import type { FundKind, IssuerId } from './api'
-
-/** Copies of real US funds, or baskets Tape curates itself. */
-export type FundType = 'copy' | 'curated'
-export const fundType = (kind: FundKind): FundType => (kind === 'copy' ? 'copy' : 'curated')
-export const TYPE_LABEL: Record<FundType, string> = { copy: 'Copy fund', curated: 'Curated' }
+import type { IssuerId } from './api'
 
 /** A 0–1 share as a percent; — when missing. */
 export const pctOf = (w: number | null | undefined, digits = 1) =>
