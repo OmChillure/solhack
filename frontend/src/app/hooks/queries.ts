@@ -2,7 +2,7 @@ import { usePrivy } from '@privy-io/react-auth'
 import { useEffect } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, qs } from '../lib/api'
-import { getBalance } from '../lib/solana'
+import { getBalance, getScale } from '../lib/solana'
 import type {
   AppUser,
   AssetType,
@@ -330,4 +330,12 @@ export const useWalletBalance = (owner: string | null, mint: string) =>
     enabled: !!owner,
     staleTime: 15_000,
     queryFn: () => getBalance(owner!, mint),
+  })
+
+/** A token's Scaled UI multiplier, read from its mint. It changes only on dividends and splits. */
+export const useTokenScale = (mint: string) =>
+  useQuery({
+    queryKey: ['token', 'scale', mint],
+    staleTime: 60 * 60_000,
+    queryFn: () => getScale(mint),
   })

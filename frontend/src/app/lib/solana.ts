@@ -64,6 +64,51 @@ export async function getBalance(owner: string, mint: string): Promise<Balance |
   return { amount, decimals }
 }
 
+/**
+ * Token-2022 "Scaled UI Amount": wallets show raw ÷ 10^decimals × a multiplier set on the mint.
+ * xStocks and Backpack use it to pay dividends (≈1.02), Ondo to apply splits (NFLXon ×10).
+ * Kept as a fraction so amounts convert exactly.
+ */
+export interface Scale {
+  num: bigint
+  den: bigint
+}
+export const UNSCALED: Scale = { num: 1n, den: 1n }
+
+/** "10.04" → 1004/100. Anything unreadable or zero → unscaled. */
+export function parseScale(text: string): Scale {
+  const m = /^(\d+)(?:\.(\d+))?$/.exec(text.trim())
+  if (!m) return UNSCALED
+  const frac = m[2] ?? ''
+  const num = BigInt(m[1] + frac)
+  return num > 0n ? { num, den: 10n ** BigInt(frac.length) } : UNSCALED
+}
+
+/** The multiplier as a number, for prices. */
+export const scaleFactor = (s: Scale) => Number(s.num) / Number(s.den)
+/** Raw units → the amount a wallet shows, in the same smallest units. */
+export const scaleUp = (raw: bigint | string, s: Scale) => (BigInt(raw) * s.num) / s.den
+/** Shown amount → raw units, rounded down so a sale never asks for more than is held. */
+export const scaleDown = (shown: bigint, s: Scale) => (shown * s.den) / s.num
+
+interface ParsedMint {
+  parsed?: {
+    info?: {
+      extensions?: { extension: string; state?: { multiplier?: string | number; newMultiplier?: string | number; newMultiplierEffectiveTimestamp?: string | number } }[]
+    }
+  }
+}
+
+/** The mint's live multiplier (a scheduled new one counts once its time has come); 1 for SOL and plain tokens. */
+export async function getScale(mint: string): Promise<Scale> {
+  if (mint === SOL_MINT || mint === LIFI_SOL) return UNSCALED
+  const { value } = await rpc.getAccountInfo(address(mint), { encoding: 'jsonParsed' }).send()
+  const cfg = (value?.data as ParsedMint | undefined)?.parsed?.info?.extensions?.find((e) => e.extension === 'scaledUiAmountConfig')?.state
+  if (!cfg) return UNSCALED
+  const switched = cfg.newMultiplier != null && Date.now() / 1000 >= Number(cfg.newMultiplierEffectiveTimestamp ?? Infinity)
+  return parseScale(String((switched ? cfg.newMultiplier : cfg.multiplier) ?? '1'))
+}
+
 /** "1.5" with 6 decimals → 1500000n. Null if it isn't a positive number or has too many decimals. */
 export function toUnits(text: string, decimals: number): bigint | null {
   const m = /^(\d*)(?:\.(\d*))?$/.exec(text.trim())
