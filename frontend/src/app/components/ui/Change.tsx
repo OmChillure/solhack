@@ -8,7 +8,7 @@ export function Change({ value, digits = 2 }: { value: number | string | null | 
   const dir = v > 0 ? 'up' : v < 0 ? 'down' : 'flat'
   return (
     <span className={cx('tabular-nums whitespace-nowrap', dir === 'up' ? 'text-good-text' : dir === 'down' ? 'text-bad-text' : 'text-fg-2')}>
-      <span aria-hidden="true" className="text-[9px]">{dir === 'up' ? '▲' : dir === 'down' ? '▼' : '•'}</span>
+      <span aria-hidden="true" className="inline-block text-[0.6em] align-[0.15em]">{dir === 'up' ? '▲' : dir === 'down' ? '▼' : '•'}</span>
       {dir !== 'flat' && <span className="sr-only">{dir === 'up' ? 'up' : 'down'}</span>} {pct(Math.abs(v), digits).replace('+', '')}
     </span>
   )

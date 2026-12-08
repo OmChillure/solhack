@@ -87,15 +87,24 @@ function FundTile({ fund: f, onOpen }: { fund: FundCard; onOpen: (slug: string) 
       </p>
 
       <span
-        className="absolute right-4 bottom-4 grid place-items-center w-7 h-7 rounded-full text-fg-3 hover:text-fg hover:bg-hair max-tablet:right-3 max-tablet:bottom-3"
-        title={`Last refreshed ${shortDate(f.asOf)}`}
+        className="group/refresh absolute right-4 bottom-4 grid place-items-center w-7 h-7 rounded-full text-fg-3 cursor-default outline-none hover:text-fg hover:bg-hair focus-visible:text-fg focus-visible:bg-hair max-tablet:right-3 max-tablet:bottom-3"
+        tabIndex={0}
         aria-label={`Last refreshed ${shortDate(f.asOf)}`}
-        role="img"
+        onClick={(e) => {
+          e.preventDefault()
+          e.stopPropagation()
+        }}
       >
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M21 12a9 9 0 1 1-2.64-6.36" />
           <path d="M21 3v6h-6" />
         </svg>
+        <span
+          role="tooltip"
+          className="pointer-events-none absolute bottom-full right-0 mb-2 whitespace-nowrap rounded-[8px] bg-fg px-[10px] py-[6px] text-[12px] font-medium text-on-text opacity-0 translate-y-1 transition-[opacity,transform] duration-150 group-hover/refresh:opacity-100 group-hover/refresh:translate-y-0 group-focus-visible/refresh:opacity-100 group-focus-visible/refresh:translate-y-0"
+        >
+          Last refreshed {shortDate(f.asOf)}
+        </span>
       </span>
     </a>
   )

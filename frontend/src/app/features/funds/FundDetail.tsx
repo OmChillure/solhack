@@ -95,7 +95,7 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
             Holdings as of {shortDate(f.asOf)} · rebuilt {timeAgo(f.builtAt)}
           </span>
         </div>
-        <div className="grid justify-items-end gap-1 max-phone:justify-items-start">
+        <div className="grid justify-items-start gap-1">
           <button type="button" className={btn('solid')} disabled title="Buying funds is coming soon">
             Buy this fund
           </button>
