@@ -85,12 +85,9 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
             </div>
           ))}
         </dl>
-        <div className="grid justify-items-end gap-1 ml-auto text-right max-phone:ml-0 max-phone:justify-items-start max-phone:text-left">
-          <button type="button" className={btn('solid')} disabled title="Buying funds is coming soon">
-            Buy this fund
-          </button>
-          <span className={cx(muted, small)}>Coming soon: one USDC deposit, split across every stock</span>
-        </div>
+        <button type="button" className={cx(btn('solid'), 'ml-auto max-phone:ml-0')} disabled>
+          Buy this fund
+        </button>
       </div>
 
       <section className={cx(panel, 'grid gap-3')} aria-label="Performance">
