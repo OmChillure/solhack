@@ -7,7 +7,6 @@ import {
   assetName,
   assetSub,
   badge,
-  btn,
   cx,
   detail as detailPage,
   detailHead,
@@ -97,7 +96,11 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
                 onClick={() => setTradeSide(side)}
                 className={cx(
                   'h-9 rounded-full border-0 text-[14px] font-medium capitalize cursor-pointer transition-colors duration-150',
-                  tradeSide === side ? 'bg-surface text-fg shadow-[0_1px_3px_rgba(0,0,0,0.08)]' : 'bg-transparent text-fg-3 hover:text-fg',
+                  tradeSide !== side
+                    ? 'bg-transparent text-fg-3 hover:text-fg'
+                    : side === 'buy'
+                      ? 'bg-[color-mix(in_srgb,var(--good)_14%,var(--surface))] text-good-text shadow-[inset_0_1px_0_rgba(255,255,255,0.6),0_1px_3px_rgba(0,0,0,0.06)]'
+                      : 'bg-[color-mix(in_srgb,var(--bad)_14%,var(--surface))] text-bad-text shadow-[inset_0_1px_0_rgba(255,255,255,0.6),0_1px_3px_rgba(0,0,0,0.06)]',
                 )}
               >
                 {side}
@@ -117,7 +120,17 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
               <span className="text-[14px] font-medium text-fg-2">USDC</span>
             </span>
           </label>
-          <button type="button" className={cx(btn('solid'), 'w-full h-12 text-[15px]')} disabled>
+          {/* Glass: a translucent tint over a blur, a light top edge, and a soft coloured glow. Not wired to trading yet. */}
+          <button
+            type="button"
+            aria-disabled="true"
+            className={cx(
+              'relative w-full h-12 rounded-full border text-[15px] font-semibold text-white cursor-not-allowed backdrop-blur-md transition-[background,box-shadow] duration-200',
+              tradeSide === 'buy'
+                ? 'border-[color-mix(in_srgb,var(--good)_45%,white)] bg-[linear-gradient(180deg,color-mix(in_srgb,var(--good)_78%,white),color-mix(in_srgb,var(--good)_92%,transparent))] shadow-[inset_0_1px_0_rgba(255,255,255,0.55),0_8px_24px_color-mix(in_srgb,var(--good)_28%,transparent)]'
+                : 'border-[color-mix(in_srgb,var(--bad)_45%,white)] bg-[linear-gradient(180deg,color-mix(in_srgb,var(--bad)_78%,white),color-mix(in_srgb,var(--bad)_92%,transparent))] shadow-[inset_0_1px_0_rgba(255,255,255,0.55),0_8px_24px_color-mix(in_srgb,var(--bad)_28%,transparent)]',
+            )}
+          >
             {tradeSide === 'buy' ? 'Buy this fund' : 'Sell this fund'}
           </button>
         </aside>
