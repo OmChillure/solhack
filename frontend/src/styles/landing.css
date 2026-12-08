@@ -17,13 +17,13 @@
   /* Sections below the hero */
   --font-display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
   --font-text: 'Inter', system-ui, sans-serif;
-  --color-ink: #1a1a1a;
-  --color-ink-2: #4d4d4d;
-  --color-ink-3: #737373;
-  --color-ink-4: #999999;
-  --color-hair: #efefef;
-  --color-hair-2: #e6e6e6;
-  --color-paper: #fcfcfc;
+  --color-ink: #17181b;
+  --color-ink-2: #46474d;
+  --color-ink-3: #6c6d73;
+  --color-ink-4: #9a9ba1;
+  --color-hair: #ededf0;
+  --color-hair-2: #e4e4e8;
+  --color-paper: #fbfbfc;
 }
 
 /* The landing sections have three layouts: desktop from 1440px, tablet from 810px, phone below.

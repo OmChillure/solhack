@@ -15,7 +15,7 @@ export function Numbers() {
           className="text-center text-[56px] leading-[60px] tracking-[-2px] tablet:text-[38px] tablet:leading-[48px] phone:text-[26px] phone:leading-[48px]"
         />
       </div>
-      <dl className="m-0 grid grid-cols-4 gap-0 border-t border-hair tablet:grid-cols-2 phone:grid-cols-1">
+      <dl className="m-0 grid grid-cols-3 gap-0 border-t border-hair phone:grid-cols-1">
         {NUMBERS.stats.map((s, i) => (
           <Stat key={s.label} {...s} delay={i * 0.1} />
         ))}

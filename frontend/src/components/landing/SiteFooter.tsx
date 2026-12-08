@@ -1,4 +1,5 @@
 import { APP_URL } from "../../config/links";
+import { TapeMark } from "../TapeMark";
 import { Frame } from "./primitives";
 import { body, cx } from "./styles";
 
@@ -8,7 +9,7 @@ const MENUS = [
     links: [
       { label: "Home", href: "#hero" },
       { label: "How it works", href: "#how" },
-      { label: "Use cases", href: "#use-cases" },
+      { label: "Funds", href: "#use-cases" },
       { label: "FAQ", href: "#faq" },
     ],
   },
@@ -46,7 +47,8 @@ export function SiteFooter() {
         <div className="flex flex-col gap-16 px-[30px] border-b border-hair tablet:gap-12 phone:px-5">
           <div className="flex items-start justify-between pt-20 tablet:flex-col tablet:gap-10 phone:gap-12 phone:pt-[60px]">
             <div className="flex flex-col gap-6 pl-[13px] max-w-[348px]">
-              <a href="#hero" className="font-wordmark text-[26px] leading-none font-extrabold tracking-[-0.02em] [font-synthesis:none] text-[#0a0a0b] no-underline">
+              <a href="#hero" className="inline-flex items-center gap-[0.24em] font-wordmark text-[26px] leading-none font-extrabold tracking-[-0.03em] [font-synthesis:none] text-[#0a0a0b] no-underline">
+                <TapeMark />
                 tape.
               </a>
               <p className={cx(body, "m-0 max-w-[335px]")}>Wall Street funds rebuilt from tokenized stocks, and every tokenized stock from every issuer, in one place.</p>

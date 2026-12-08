@@ -1,6 +1,7 @@
 import { usePrivy } from '@privy-io/react-auth'
 import { useEffect, useRef, useState } from 'react'
 import { useConnect } from '../hooks/useConnect'
+import { TapeMark } from '../../components/TapeMark'
 import { ThemeToggle } from '../../components/ThemeToggle'
 import { useTheme } from '../../lib/theme'
 import { shortAddr } from '../lib/format'
@@ -33,6 +34,7 @@ export function Topbar({
   profileOpen?: boolean
 }) {
   const { ready, authenticated, connect } = useConnect()
+  const { theme } = useTheme()
   return (
     <header
       className={cx(
@@ -43,7 +45,7 @@ export function Topbar({
       )}
     >
       <a className="flex items-center gap-[10px] font-semibold text-[16px] no-underline max-tablet:text-[0px] max-tablet:gap-0" href="/">
-        <span className="font-wordmark font-extrabold [font-synthesis:none] text-tape-ink tracking-[-0.02em] normal-case leading-none whitespace-nowrap text-[24px]">tape.</span>
+        <span className="flex items-center gap-[0.24em] text-[24px]"><TapeMark color={theme === 'dark' ? '#b4b4ba' : '#3d3e43'} /><span className="font-wordmark font-extrabold [font-synthesis:none] text-tape-ink tracking-[-0.03em] normal-case leading-none whitespace-nowrap text-[24px] max-tablet:hidden">tape.</span></span>
       </a>
       <nav className="flex items-center gap-1 max-phone:order-2 max-phone:basis-full max-phone:-ml-[10px]" aria-label="Main">
         {SECTIONS.map((s) => {

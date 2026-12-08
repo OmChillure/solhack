@@ -15,10 +15,10 @@ export default function Hero() {
             className="max-w-[520px] m-0 text-(--ink) [font-family:Manrope,Geist,sans-serif] text-[72px] leading-[72px] font-medium tracking-[-0.03em] max-[1100px]:text-[56px] max-[1100px]:leading-[56px] max-[599px]:text-[44px] max-[599px]:leading-[46px]"
           >
             <span className="block">Wall Street</span>
-            <span className="block">funds on-chain.</span>
+            <span className="block">funds onchain.</span>
           </h1>
           <p className="max-w-[476px] mt-6 mb-0 mx-0 text-(--muted) text-[18px] font-normal tracking-[-0.02em] leading-[28px] max-[599px]:text-[16px] max-[599px]:leading-[24px]">
-            Tape rebuilds funds like the S&P 500, ARK Innovation and BlackRock’s Factor Rotation from tokenized stocks on Solana, every trading day. Follow the portfolios Wall Street runs, straight from your own wallet.
+            Every trading day, Tape rebuilds funds like the S&P 500, ARK Innovation and BlackRock's Factor Rotation from tokenized stocks on Solana.
           </p>
           <div className="flex items-center gap-6 mt-8">
             <a
@@ -38,10 +38,7 @@ export default function Hero() {
             </a>
           </div>
           <div className="grid grid-cols-[max-content_max-content] gap-x-7 gap-y-5 mt-[54px] max-[599px]:gap-x-[18px] [&_p]:flex [&_p]:items-center [&_p]:gap-2 [&_p]:m-0 [&_p]:text-(--quiet) [&_p]:text-[14px] [&_p]:tracking-normal [&_p]:leading-[20px] [&_p]:max-w-[476px] max-[599px]:[&_p]:text-[16px] max-[599px]:[&_p]:leading-[24px]">
-            <p>10 funds, rebuilt daily</p>
             <p>Real fund holdings</p>
-            <p>Non-custodial</p>
-            <p>Single stocks too</p>
           </div>
         </div>
         <div className="relative min-w-0 h-full overflow-hidden max-[1023px]:h-[560px] max-[1023px]:mt-2 max-[599px]:h-[480px]">

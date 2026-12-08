@@ -80,7 +80,7 @@ export const bigPrice = 'text-[34px] font-semibold tracking-[-0.02em] tabular-nu
 export const note = (kind?: 'plan' | 'error') =>
   cx(
     'm-[12px_16px] py-3 px-[14px] rounded-[10px] text-[13px] leading-normal',
-    kind === 'plan' && 'border border-[rgba(201,162,39,0.35)] bg-[rgba(201,162,39,0.07)]',
+    kind === 'plan' && 'border border-[rgba(61,123,240,0.35)] bg-[rgba(61,123,240,0.07)]',
     kind === 'error' && 'border border-[rgba(220,60,61,0.4)] bg-[rgba(220,60,61,0.08)]',
   )
 
@@ -120,7 +120,7 @@ const badgeBorder: Record<string, string> = {
   stock: 'border-[color-mix(in_srgb,var(--series-1)_55%,transparent)] text-fg-2',
   etf: 'border-[color-mix(in_srgb,var(--series-2)_55%,transparent)] text-fg-2',
   commodity: 'border-[color-mix(in_srgb,var(--series-3)_55%,transparent)] text-fg-2',
-  best: 'border-[rgba(201,162,39,0.45)] text-accent-text',
+  best: 'border-[rgba(61,123,240,0.45)] text-accent-text',
   solana: 'border-[color-mix(in_srgb,#9b7bff_60%,transparent)] text-sol-text',
   ethereum: 'border-[color-mix(in_srgb,#8a92b2_60%,transparent)] text-eth-text',
 }

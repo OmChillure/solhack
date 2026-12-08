@@ -22,7 +22,7 @@ export function HowItWorks() {
             {HOW.cards.map((card, i) => {
               const active = i === 0;
               return (
-                <div key={card.title} className={cx("flex flex-col gap-[18px] py-3.5 px-[18px] rounded-[4px]", active && "bg-white")}>
+                <div key={card.title} className={cx("flex flex-col gap-[18px] py-3.5 px-[18px] rounded-[4px]", active && "bg-white", HOW.cards.length % 2 === 1 && i === HOW.cards.length - 1 && "col-span-2 phone:col-span-1")}>
                   <h3 className={cx("m-0 font-display text-[20px] leading-6 font-medium tracking-[-0.6px]", active ? "text-ink" : "text-ink-4")}>
                     {card.title}
                   </h3>

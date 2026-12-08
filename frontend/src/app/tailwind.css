@@ -72,8 +72,8 @@
   --text: #f4f4f5;
   --text-2: #a1a1aa;
   --text-3: #71717a;
-  --accent: #c9a227;
-  --accent-hi: #dcb434;
+  --accent: #3d7bf0;
+  --accent-hi: #6a9cf5;
   /* data-viz roles (validated: dataviz validator, dark mode, surface #0c0c0f) */
   --series-1: #338ced;
   --series-2: #e76624;
@@ -85,13 +85,13 @@
   --bad-text: #f0696a;
   --accent-text: var(--accent-hi);
   --on-text: #000;
-  --on-accent: #000;
+  --on-accent: #fff;
   --bar-bg: rgba(0, 0, 0, 0.78);
   --shadow: rgba(0, 0, 0, 0.5);
   --sol-text: #c6b4ff;
   --eth-text: #b8bfdc;
   --danger-text: #f0a0a0;
-  --tape-ink: #f6f4f0;
+  --tape-ink: #f4f4f6;
   --sans: 'Inter Tight', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
   --mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
   /* Fund allocation bars: categorical slots in fixed order, checked for colour-blind separation
@@ -116,9 +116,9 @@
   --text: #0a0a0b;
   --text-2: #52525b;
   --text-3: #6b6b74;
-  --accent: #c9a227;
-  --accent-hi: #b8921a;
-  --accent-text: #8a6a00;
+  --accent: #1d5bd8;
+  --accent-hi: #1749b3;
+  --accent-text: #1d5bd8;
   --series-1: #1f6fd1;
   --series-2: #d4581a;
   --series-3: #00876d;

@@ -98,8 +98,8 @@ export function DashboardPage() {
         sub: 'Tape Funds copy real funds (the S&P 500, ARK, BlackRock, sector ETFs) in tokenized stocks on Solana, rebuilt every day.',
         cta: { label: 'See funds', onClick: () => goTo('funds') },
         words: ['S&P 500 Top 50', 'ARK Innovation', 'Semiconductors', 'Tech Leaders', 'Momentum', 'ARK Fintech'],
-        bg: '#15120a',
-        dot: '#c9a227',
+        bg: '#131417',
+        dot: '#b4b4ba',
       },
       {
         id: 'risk',

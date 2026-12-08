@@ -76,7 +76,7 @@ export function Heading({
               {dark || still
                 ? word
                 : [...word].map((ch, i) => (
-                    <span key={i} data-tint={start + step * i} data-tint-end={start + step * (i + 1)} style={{ color: "#999999" }}>
+                    <span key={i} data-tint={start + step * i} data-tint-end={start + step * (i + 1)} style={{ color: "#9a9ba1" }}>
                       {ch}
                     </span>
                   ))}

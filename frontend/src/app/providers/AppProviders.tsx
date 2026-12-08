@@ -21,7 +21,7 @@ export function AppProviders({ privyAppId, children }: { privyAppId: string; chi
         loginMethods: ['google', 'twitter', 'wallet'],
         appearance: {
           theme,
-          accentColor: '#C9A227',
+          accentColor: '#1D5BD8',
           walletChainType: 'solana-only',
           // Google and X as buttons on the first screen; wallets behind "Continue with a wallet".
           showWalletLoginFirst: false,

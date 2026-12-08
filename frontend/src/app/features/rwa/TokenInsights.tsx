@@ -18,7 +18,7 @@ function riskChecks(p: TokenProfile): Check[] {
   const out: Check[] = p.notices.map((text) => ({ level: 'bad', text }))
   const o = p.onchain
 
-  if (!o) return [...out, { level: 'warn', text: 'No on-chain data to check this token.' }]
+  if (!o) return [...out, { level: 'warn', text: 'No onchain data to check this token.' }]
 
   if (yes(o.honeypot)) out.push({ level: 'bad', text: 'Flagged as a possible honeypot: you may not be able to sell.' })
 
@@ -56,7 +56,7 @@ const ICON: Record<Level, string> = { ok: '✓', info: 'i', warn: '!', bad: '✕
 const CHECK_ICON: Record<Level, string> = { ok: 'text-good-text', info: 'text-fg-2', warn: 'text-accent-text', bad: 'text-bad-text' }
 const RISK = {
   low: 'text-good-text border-[color-mix(in_srgb,var(--good)_50%,transparent)]',
-  medium: 'text-accent-text border-[rgba(201,162,39,0.45)]',
+  medium: 'text-accent-text border-[rgba(61,123,240,0.45)]',
   high: 'text-bad-text border-[color-mix(in_srgb,var(--bad)_55%,transparent)]',
 } as const
 const box = 'grid gap-3 content-start py-4 px-[18px] border border-hair rounded-[6px] bg-surface'
