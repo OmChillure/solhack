@@ -31,13 +31,13 @@ export default function Masthead() {
           </svg>
           <div className="mast__card">
             <a
-              className="mast__tab"
+              className="mast__tab !pt-0"
               href="#hero"
               aria-label="Tape, back to top"
             >
               <span className="flex items-center gap-[0.24em] text-[24px]">
                 <TapeMark />
-              <span className="font-wordmark text-[24px] font-extrabold [font-synthesis:none] text-[#0a0a0b] tracking-[-0.03em] normal-case leading-none whitespace-nowrap mr-0">
+              <span className="font-wordmark text-[24px] font-extrabold [font-synthesis:none] text-[#0a0a0b] tracking-[-0.03em] normal-case leading-none whitespace-nowrap mr-0 relative -top-[0.06em]">
                 tape.
               </span>
               </span>
