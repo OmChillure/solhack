@@ -31,6 +31,10 @@ const EnvSchema = z.object({
   // Optional: Jupiter (swaps inside Solana) works without a key at 0.5 requests a second; a free key gives 1.
   JUPITER_API_KEY: optionalString,
 
+  // Optional: Tiingo (real stock closing prices for the funds' 1/3/6/12-month returns). Without it,
+  // returns come from the Solana tokens' own history, which is often shorter than a year.
+  TIINGO_API_KEY: optionalString,
+
   // Optional: LI.FI (cross-chain swaps) works without a key, just under a lower rate limit.
   LIFI_API_KEY: optionalString,
   LIFI_INTEGRATOR: z.string().trim().min(1).default("tape"),
