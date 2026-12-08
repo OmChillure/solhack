@@ -16,7 +16,6 @@ import {
   num,
   panel,
   panelFlush,
-  sectionHead,
   skelBlock,
   small,
   tbl,
@@ -26,7 +25,7 @@ import {
 import { usdPrice } from '../../lib/format'
 import { useFund } from './api'
 import { ISSUER_LABEL, pctOf } from './format'
-import { AllocationBar, MoveLine } from './parts'
+import { MoveLine } from './parts'
 import { FundChart, type Period } from './FundChart'
 
 const REBALANCE_LABEL = { in: 'Added', out: 'Removed', up: 'Raised', down: 'Cut' } as const
@@ -37,6 +36,8 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
   const [active, setActive] = useState<string | null>(null)
   const [period, setPeriod] = useState<Period>('1')
   const [allHoldings, setAllHoldings] = useState(false)
+  const [tradeSide, setTradeSide] = useState<'buy' | 'sell'>('buy')
+  const [tradeAmount, setTradeAmount] = useState('')
 
   if (!fund.data)
     return (
@@ -67,39 +68,62 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
         </div>
       )}
 
-      <section className="grid grid-cols-[minmax(0,1fr)_minmax(0,620px)] gap-12 items-start max-narrow:grid-cols-1 max-narrow:gap-8" aria-label="Performance">
-        <div className="grid">
-          <h2 className="m-0 text-[34px] leading-[1.1] font-semibold tracking-[-0.02em] max-phone:text-[28px]">{f.name}</h2>
-          <p className={cx(muted, 'm-0 mt-2 text-[15px]')}>{f.tagline}</p>
-          <div className="mt-4 flex flex-wrap gap-[6px]">
-            <span className="h-7 px-[10px] inline-flex items-center rounded-full bg-surface-2 text-[13px] font-medium">{f.holdingsCount} stocks</span>
-            {src && <span className="h-7 px-[10px] inline-flex items-center rounded-full bg-surface-2 text-[13px] font-medium" title={src.name}>Copies {src.fund}</span>}
-          </div>
-          <div className="mt-6 flex items-baseline gap-3">
-            <span className="text-[36px] leading-none font-semibold tracking-[-0.02em] max-phone:text-[30px]">
+      <header className="grid">
+        <h2 className="m-0 text-[34px] leading-[1.1] font-semibold tracking-[-0.02em] max-phone:text-[28px]">{f.name}</h2>
+        <p className={cx(muted, 'm-0 mt-2 text-[15px]')}>{f.tagline}</p>
+        <div className="mt-4 flex flex-wrap gap-[6px]">
+          <span className="h-7 px-[10px] inline-flex items-center rounded-full bg-surface-2 text-[13px] font-medium">{f.holdingsCount} stocks</span>
+          {src && <span className="h-7 px-[10px] inline-flex items-center rounded-full bg-surface-2 text-[13px] font-medium" title={src.name}>Copies {src.fund}</span>}
+        </div>
+      </header>
+
+      <section className="grid grid-cols-[minmax(0,1fr)_340px] gap-8 items-start max-narrow:grid-cols-1" aria-label="Performance">
+        <FundChart slug={f.slug} name={f.name} holdings={f.holdings} period={period} onPeriod={setPeriod} />
+
+        <aside className={cx(panel, 'grid gap-5')} aria-label="Buy or sell">
+          <div className="flex items-baseline gap-3">
+            <span className="text-[32px] leading-none font-semibold tracking-[-0.02em]">
               <Change value={f.change24h} />
             </span>
-            <span className="text-[15px] text-fg-3">Today</span>
+            <span className="text-[14px] text-fg-3">Today</span>
           </div>
-          <div className="mt-6 pt-6 border-t border-hair">
-            <button type="button" className={btn('solid')} disabled>
-              Buy this fund
-            </button>
+          <div className="grid grid-cols-2 p-1 rounded-full bg-surface-2" role="tablist" aria-label="Buy or sell">
+            {(['buy', 'sell'] as const).map((side) => (
+              <button
+                key={side}
+                type="button"
+                role="tab"
+                aria-selected={tradeSide === side}
+                onClick={() => setTradeSide(side)}
+                className={cx(
+                  'h-9 rounded-full border-0 text-[14px] font-medium capitalize cursor-pointer transition-colors duration-150',
+                  tradeSide === side ? 'bg-surface text-fg shadow-[0_1px_3px_rgba(0,0,0,0.08)]' : 'bg-transparent text-fg-3 hover:text-fg',
+                )}
+              >
+                {side}
+              </button>
+            ))}
           </div>
-        </div>
-
-        <FundChart slug={f.slug} name={f.name} holdings={f.holdings} period={period} onPeriod={setPeriod} />
+          <label className="grid gap-2">
+            <span className="text-[13px] text-fg-3">Amount</span>
+            <span className="flex items-center h-12 px-4 rounded-[12px] border border-hair bg-surface focus-within:border-hair-strong">
+              <input
+                inputMode="decimal"
+                placeholder="0.00"
+                value={tradeAmount}
+                onChange={(e) => setTradeAmount(e.target.value.replace(/[^0-9.]/g, ''))}
+                className="flex-1 min-w-0 border-0 bg-transparent p-0 text-[20px] font-medium tabular-nums text-fg outline-none placeholder:text-fg-3"
+              />
+              <span className="text-[14px] font-medium text-fg-2">USDC</span>
+            </span>
+          </label>
+          <button type="button" className={cx(btn('solid'), 'w-full h-12 text-[15px]')} disabled>
+            {tradeSide === 'buy' ? 'Buy this fund' : 'Sell this fund'}
+          </button>
+        </aside>
       </section>
 
-      {/* The allocation stays in view while scrolling the holdings, so a hovered row's share is always visible. */}
       <div className="grid gap-5">
-        <section className={cx(panel, 'grid gap-3 sticky top-[76px] z-10')} aria-label="Allocation">
-          <div className={sectionHead}>
-            <h3>Allocation</h3>
-          </div>
-          <AllocationBar items={f.holdings} show={7} tall active={active} onActive={setActive} />
-        </section>
-
         <section className={cx(panelFlush, 'min-w-0 overflow-hidden')} aria-label="Holdings">
           <div className="flex items-center gap-2 px-5 py-4">
             <h3 className="m-0 text-[15px] font-semibold">Holdings</h3>
