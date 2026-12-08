@@ -64,11 +64,28 @@ export const useFundChart = (slug: string, days: Period, holdings: ChartHolding[
         : api<{ points: [number, number][] }>(`/api/public/funds/${slug}/chart?days=${days}`, { anon: true }),
   })
 
+/** Four or five round steps across [lo, hi] for the % axis. */
+function niceTicks(lo: number, hi: number) {
+  const raw = (hi - lo) / 4
+  const mag = 10 ** Math.floor(Math.log10(raw))
+  const step = ([1, 2, 2.5, 5, 10].find((m) => m * mag >= raw) ?? 10) * mag
+  const out: number[] = []
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(6))
+  return { ticks: out, decimals: step < 1 ? (step < 0.1 ? 2 : 1) : 0 }
+}
+
+const xLabel = (t: number, period: Period) =>
+  period === '1'
+    ? new Date(t).toLocaleTimeString('en-US', { hour: 'numeric' })
+    : period === '365'
+      ? new Date(t).toLocaleDateString('en-US', { month: 'short', year: '2-digit' }).replace(' ', " '")
+      : new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+
 const pct = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(2)}%`
 
 /**
  * Today's basket over 3 months or a year, as percent from the start: one accent line over a soft
- * fill, no axes, the period's range top right, a live dot at the end and a crosshair on hover.
+ * fill, a % axis on the right and dates below, a live dot at the end and a crosshair on hover.
  */
 export function FundChart({ slug, name, holdings, period, onPeriod, headline }: { slug: string; name: string; holdings: ChartHolding[]; period: Period; onPeriod: (p: Period) => void; headline?: ReactNode }) {
   const [hover, setHover] = useState<number | null>(null)
@@ -87,8 +104,15 @@ export function FundChart({ slug, name, holdings, period, onPeriod, headline }: 
     const coords = points.map((p, i) => [PAD + i * step, PAD + (H - PAD * 2) * (1 - (p[1] - lo) / span)] as const)
     const line = coords.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ')
     const area = `${line} L${coords.at(-1)![0].toFixed(1)},${H} L${PAD},${H} Z`
-    return { coords, line, area, step, min, max }
-  }, [points])
+    const yOf = (v: number) => PAD + (H - PAD * 2) * (1 - (v - lo) / span)
+    const yt = niceTicks(lo, lo + span)
+    const yTicks = yt.ticks.map((v) => ({ v, y: yOf(v), label: `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(yt.decimals)}%` })).filter((t) => t.y > 6 && t.y < H - 6)
+    const xTicks = [0, 0.25, 0.5, 0.75, 1].map((f) => {
+      const i = Math.round(f * (points.length - 1))
+      return { x: coords[i]![0], label: xLabel(points[i]![0], period), f }
+    })
+    return { coords, line, area, step, min, max, yTicks, xTicks }
+  }, [points, period])
 
   const hp = hover !== null && geo ? { p: points[hover]!, c: geo.coords[hover]! } : null
   const last = geo?.coords.at(-1)
@@ -126,7 +150,8 @@ export function FundChart({ slug, name, holdings, period, onPeriod, headline }: 
         {headline}
       </div>
 
-      <div className="relative">
+      <div className="flex">
+      <div className="relative min-w-0 flex-1">
         {geo ? (
           <svg
             viewBox={`0 0 ${W} ${H}`}
@@ -142,6 +167,9 @@ export function FundChart({ slug, name, holdings, period, onPeriod, headline }: 
                 <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
               </linearGradient>
             </defs>
+            {geo.yTicks.map((t) => (
+              <line key={t.v} x1={0} x2={W} y1={t.y} y2={t.y} stroke="var(--hair)" strokeWidth="1" strokeDasharray={t.v === 0 ? undefined : '2 4'} vectorEffect="non-scaling-stroke" />
+            ))}
             <path d={geo.area} fill={`url(#${gradId})`} />
             <path d={geo.line} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" />
             {last && (
@@ -179,6 +207,25 @@ export function FundChart({ slug, name, holdings, period, onPeriod, headline }: 
             </>
           )}
         </div>
+      </div>
+        <div className="relative w-14 shrink-0" aria-hidden="true">
+          {geo?.yTicks.map((t) => (
+            <span key={t.v} className="absolute right-0 -translate-y-1/2 text-[11px] leading-none text-fg-3 tabular-nums" style={{ top: `${(t.y / H) * 100}%` }}>
+              {t.label}
+            </span>
+          ))}
+        </div>
+      </div>
+      <div className="relative mr-14 mt-2 h-4" aria-hidden="true">
+        {geo?.xTicks.map((t) => (
+          <span
+            key={t.f}
+            className={cx('absolute top-0 whitespace-nowrap text-[11px] leading-none text-fg-3 tabular-nums', t.f === 0 ? '' : t.f === 1 ? '-translate-x-full' : '-translate-x-1/2')}
+            style={{ left: `${(t.x / W) * 100}%` }}
+          >
+            {t.label}
+          </span>
+        ))}
       </div>
       <p className="m-0 mt-3 text-[12px] text-fg-3">Source: CoinGecko API</p>
     </div>
