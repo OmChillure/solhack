@@ -61,7 +61,7 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
   const headline = (
     <div className="flex items-baseline gap-2">
       <span className="text-[24px] leading-none font-semibold tracking-[-0.02em] max-phone:text-[20px]">
-        <Change value={headlineValue} />
+        <Change value={headlineValue} bigArrow />
       </span>
       <span className="text-[13px] text-fg-3 max-phone:hidden">{{ '1': 'Today', '30': 'Past month', '90': 'Past 3 months', '365': 'Past year' }[period]}</span>
     </div>
