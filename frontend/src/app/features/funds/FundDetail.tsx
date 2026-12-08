@@ -110,8 +110,7 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
         type="button"
         aria-disabled="true"
         className={cx(
-          'w-full h-12 rounded-full border-0 text-[15px] font-semibold text-white cursor-not-allowed transition-colors duration-200',
-          tradeSide === 'buy' ? 'bg-good' : 'bg-bad',
+          'w-full h-12 rounded-[10px] border-0 bg-tape-ink text-[15px] font-semibold text-white cursor-not-allowed',
         )}
       >
         {tradeSide === 'buy' ? 'Buy this fund' : 'Sell this fund'}
@@ -135,7 +134,7 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
       )}
 
       {/* One scrolling column on the left; the buy/sell card stays in view on the right. */}
-      <div className="grid grid-cols-[minmax(0,1fr)_340px] gap-8 items-start max-narrow:grid-cols-1">
+      <div className="grid grid-cols-[minmax(0,1fr)_340px] gap-8 items-start max-[1099px]:grid-cols-1">
         <div className="grid gap-5 min-w-0">
         <header className="grid">
           <h2 className="m-0 text-[34px] leading-[1.1] font-semibold tracking-[-0.02em] max-phone:text-[28px]">{f.name}</h2>
@@ -149,7 +148,7 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
 
           <FundChart slug={f.slug} name={f.name} holdings={f.holdings} period={period} onPeriod={setPeriod} headline={headline} />
 
-          <div className="hidden max-narrow:block">{tradeCard}</div>
+          <div className="hidden max-[1099px]:block">{tradeCard}</div>
 
 
         <div className="grid gap-5">
@@ -159,7 +158,7 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
               <span className="min-w-[24px] h-[22px] px-[7px] grid place-items-center rounded-full bg-surface-3 text-[12px] font-medium tabular-nums text-fg-2">{f.holdings.length}</span>
             </div>
             <div className={cx(tblWrap, 'border-t border-hair')}>
-              <table className={tbl({ click: true })}>
+              <table className={cx(tbl({ click: true }), '[&_th]:px-[10px] [&_td]:px-[10px]')}>
                 <thead>
                   <tr>
                     <th>Stock</th>
@@ -169,7 +168,7 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
                     <th className={thNum}>3M</th>
                     <th className={thNum}>1Y</th>
                     <th className={thNum}>Last 7 days</th>
-                    <th>Issuer</th>
+                    <th className="max-[1279px]:hidden">Issuer</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -187,10 +186,10 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
                       aria-label={h.rwaId ? `Trade ${h.name}` : undefined}
                     >
                       <td>
-                        <div className="flex items-center gap-[10px] min-w-[180px]">
+                        <div className="flex items-center gap-[10px]">
                           <AssetIcon src={h.icon} name={h.ticker} size={26} />
-                          <div className="min-w-0">
-                            <div className={assetName}>{h.name}</div>
+                          <div className="min-w-0 max-w-[130px]">
+                            <div className={cx(assetName, 'truncate')} title={h.name}>{h.name}</div>
                             <div className={assetSub}>{h.ticker}</div>
                           </div>
                         </div>
@@ -209,9 +208,9 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
                         <Change value={h.change365d} />
                       </td>
                       <td className={num}>
-                        <Sparkline prices={h.coinId ? sparks.data?.get(h.coinId) : undefined} />
+                        <Sparkline prices={h.coinId ? sparks.data?.get(h.coinId) : undefined} width={84} height={30} />
                       </td>
-                      <td className="whitespace-nowrap">
+                      <td className="whitespace-nowrap max-[1279px]:hidden">
                         <span className={badge()}>{ISSUER_LABEL[h.issuer]}</span>
                       </td>
                     </tr>
@@ -318,7 +317,7 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
 
         </div>
 
-        <div className="sticky top-[76px] max-narrow:hidden">{tradeCard}</div>
+        <div className="sticky top-[76px] max-[1099px]:hidden">{tradeCard}</div>
       </div>
     </article>
   )
