@@ -11,6 +11,13 @@ import { btn, cx } from './ui/styles'
 const menuItem =
   'flex items-center w-full h-[34px] py-0 px-[10px] border-0 rounded-[6px] bg-transparent [font:inherit] text-[14px] text-left no-underline cursor-pointer hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none'
 
+/** A steady colour per address, so the account button reads as "you" at a glance. */
+const avatarColor = (addr: string) => {
+  let h = 0
+  for (const c of addr) h = (h * 31 + c.charCodeAt(0)) % 360
+  return `linear-gradient(135deg, oklch(0.72 0.12 ${h}), oklch(0.55 0.14 ${(h + 40) % 360}))`
+}
+
 export type Section = 'explore' | 'portfolio' | 'tools'
 
 const SECTIONS: { id: Section; label: string }[] = [
@@ -68,7 +75,7 @@ export function Topbar({
       </nav>
       <div className="flex items-center gap-3 ml-auto max-phone:contents">
         {/* Hackathon rule + CoinGecko API terms: every screen showing their data carries this. */}
-        <a className="text-[14px] text-fg-2 no-underline whitespace-nowrap hover:text-fg max-phone:order-3 max-phone:basis-full max-phone:text-[13.5px]" href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">
+        <a className="text-[12px] text-fg-3 no-underline whitespace-nowrap hover:text-fg max-phone:order-3 max-phone:basis-full" href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">
           Data by CoinGecko API
         </a>
         {/* Signed in, the theme switch lives in the wallet menu. */}
@@ -123,18 +130,22 @@ function WalletMenu({ wallet, onOpenProfile, profileOpen }: { wallet: string | n
         ref={button}
         type="button"
         className={cx(
-          'inline-flex items-center gap-2 h-8 py-0 pr-[10px] pl-3 rounded-[6px] border font-mono text-[12px] text-inherit cursor-pointer',
-          profileOpen ? 'border-hair-strong bg-surface-2' : 'border-hair bg-transparent hover:border-hair-strong hover:bg-surface-2 aria-expanded:border-hair-strong aria-expanded:bg-surface-2',
+          'inline-flex items-center gap-2 h-9 py-0 pl-1 pr-3 rounded-full border-0 text-[13px] font-medium text-fg tabular-nums cursor-pointer transition-colors duration-150 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+          profileOpen ? 'bg-surface-3' : 'bg-surface-2 hover:bg-surface-3 aria-expanded:bg-surface-3',
         )}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
-        <i className="w-[7px] h-[7px] rounded-[50%] bg-good" aria-hidden="true" />
+        <span
+          className="w-7 h-7 rounded-full shrink-0"
+          style={{ background: wallet ? avatarColor(wallet) : 'var(--hair-strong)' }}
+          aria-hidden="true"
+        />
         {wallet ? shortAddr(wallet) : 'Account'}
-        <span className="text-[10px] opacity-70" aria-hidden="true">
-          ▾
-        </span>
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className={cx('text-fg-3 transition-transform duration-150', open && 'rotate-180')} aria-hidden="true">
+          <path d="M3 4.5 6 7.5 9 4.5" />
+        </svg>
       </button>
 
       {open && (
