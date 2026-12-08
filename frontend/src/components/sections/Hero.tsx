@@ -16,20 +16,20 @@ export default function Hero() {
     <div className="relative overflow-hidden pt-24 max-[1023px]:pt-[84px] bg-[#fafafb] text-(--ink) [font-family:Geist,'Geist_Sans','Inter_Tight',sans-serif] antialiased [--ink:#111113] [--muted:#52525a] [--quiet:#6b6b74] [--line:rgba(17,17,19,0.14)]">
       {ART !== "symbols" && ART !== "symbolsPhoto" && <HeroFacade variant={ART === "facade" ? "tiles" : ART} />}
       <section
-        className="relative z-10 grid grid-cols-[minmax(420px,520px)_minmax(0,1fr)] gap-x-[clamp(48px,5vw,88px)] items-stretch w-full h-auto min-h-0 pb-16 m-0 pt-0 pr-[clamp(24px,3vw,48px)] pl-[clamp(32px,4vw,72px)] overflow-visible max-[1023px]:flex max-[1023px]:flex-col max-[1023px]:h-auto max-[1023px]:pt-3 max-[1023px]:px-5 max-[1023px]:pb-10"
+        className="relative z-10 grid grid-cols-[minmax(420px,640px)_minmax(0,1fr)] gap-x-[clamp(48px,5vw,88px)] items-stretch w-full h-auto min-h-0 pb-16 m-0 pt-0 pr-[clamp(24px,3vw,48px)] pl-[clamp(32px,4vw,72px)] overflow-visible max-[1023px]:flex max-[1023px]:flex-col max-[1023px]:h-auto max-[1023px]:pt-3 max-[1023px]:px-5 max-[1023px]:pb-10"
         id="hero"
         aria-labelledby="weir-title"
       >
         <div className="relative z-10 pt-[72px] pb-8 max-[1023px]:pt-2 max-[1023px]:pb-0 max-[1023px]:text-center max-[1023px]:bg-[radial-gradient(ellipse_70%_60%_at_50%_50%,rgba(250,250,251,0.92)_45%,rgba(250,250,251,0)_100%)]">
           <h1
             id="weir-title"
-            className="max-w-[520px] m-0 max-[1023px]:mx-auto text-(--ink) [font-family:Manrope,Geist,sans-serif] text-[72px] leading-[72px] font-medium tracking-[-0.03em] max-[1100px]:text-[56px] max-[1100px]:leading-[56px] max-[599px]:text-[44px] max-[599px]:leading-[46px]"
+            className="max-w-[640px] m-0 max-[1023px]:mx-auto text-(--ink) [font-family:Manrope,Geist,sans-serif] text-[60px] leading-[1.05] font-medium tracking-[-0.03em] max-[1100px]:text-[46px] max-[599px]:text-[clamp(26px,8vw,32px)] max-[599px]:leading-[1.12]"
           >
-            <span className="block">Wall Street</span>
-            <span className="block">funds onchain.</span>
+            <span className="block whitespace-nowrap">Wall Street Funds</span>
+            <span className="block">Onchain.</span>
           </h1>
           <p className="max-w-[476px] mt-6 mb-0 mx-0 max-[1023px]:mx-auto text-(--muted) text-[18px] font-normal tracking-[-0.02em] leading-[28px] max-[599px]:text-[16px] max-[599px]:leading-[24px]">
-            Every trading day, Tape rebuilds funds like the S&P 500, ARK Innovation and BlackRock's Factor Rotation from tokenized stocks on Solana.
+            Trade what the big funds hold, from BlackRock and ARK to the S&P 500's top 50.
           </p>
           <div className="flex items-center gap-6 mt-8 max-[1023px]:justify-center">
             <a
