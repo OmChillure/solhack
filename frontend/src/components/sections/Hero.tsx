@@ -16,7 +16,7 @@ export default function Hero() {
     <div className="relative overflow-hidden pt-24 max-[1023px]:pt-[84px] bg-[#fafafb] text-(--ink) [font-family:Geist,'Geist_Sans','Inter_Tight',sans-serif] antialiased [--ink:#111113] [--muted:#52525a] [--quiet:#6b6b74] [--line:rgba(17,17,19,0.14)]">
       {ART !== "symbols" && ART !== "symbolsPhoto" && <HeroFacade variant={ART === "facade" ? "tiles" : ART} />}
       <section
-        className="relative z-10 grid grid-cols-[minmax(420px,640px)_minmax(0,1fr)] gap-x-[clamp(48px,5vw,88px)] items-stretch w-full h-auto min-h-0 pb-16 m-0 pt-0 pr-[clamp(24px,3vw,48px)] pl-[clamp(32px,4vw,72px)] overflow-visible max-[1023px]:flex max-[1023px]:flex-col max-[1023px]:h-auto max-[1023px]:pt-3 max-[1023px]:px-5 max-[1023px]:pb-10"
+        className="relative z-10 grid grid-cols-[minmax(400px,560px)_minmax(0,1fr)] gap-x-[clamp(24px,3vw,48px)] items-stretch w-full h-auto min-h-0 pb-6 m-0 pt-0 pr-[clamp(24px,3vw,48px)] pl-[clamp(32px,4vw,72px)] overflow-visible max-[1023px]:flex max-[1023px]:flex-col max-[1023px]:h-auto max-[1023px]:pt-3 max-[1023px]:px-5 max-[1023px]:pb-10"
         id="hero"
         aria-labelledby="weir-title"
       >
@@ -53,8 +53,8 @@ export default function Hero() {
         </div>
         {ART === "symbols" || ART === "symbolsPhoto" ? (
           // The full drawn facade (or the full-height NYSE photo), in symbols, in the right half beside the copy.
-          <div className="min-w-0 self-start pt-0 -mt-6 max-[1023px]:absolute max-[1023px]:inset-x-0 max-[1023px]:top-0 max-[1023px]:mt-0 max-[1023px]:pt-0 max-[1023px]:opacity-60 max-[1023px]:pointer-events-none max-[1023px]:z-0" aria-hidden="true">
-            <div className={`w-full mx-auto ${ART === "symbols" ? "aspect-[48/38] max-w-[560px] max-[1023px]:max-w-[420px]" : "aspect-[726/824] max-w-[640px] max-[1023px]:max-w-[420px]"}`}>
+          <div className="min-w-0 self-start pt-0 -mt-6 -ml-[clamp(0px,3vw,48px)] max-[1023px]:ml-0 max-[1023px]:absolute max-[1023px]:inset-x-0 max-[1023px]:top-0 max-[1023px]:mt-0 max-[1023px]:pt-0 max-[1023px]:opacity-60 max-[1023px]:pointer-events-none max-[1023px]:z-0" aria-hidden="true">
+            <div className={`w-full mx-auto ${ART === "symbols" ? "aspect-[48/38] max-w-[560px] max-[1023px]:max-w-[420px]" : "aspect-[6/5] max-h-[min(780px,calc(100svh-150px))] max-[1023px]:max-h-none max-[1023px]:aspect-[726/824] max-[1023px]:max-w-[420px]"}`}>
               <HeroSymbols source={ART === "symbols" ? "facade" : "photo"} />
             </div>
           </div>

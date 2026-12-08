@@ -24,9 +24,9 @@ const MASK_SIZE = 32;
 /** Edge boost for the photo: how far each cell is pushed away from its neighbours' average. */
 const SHARPEN = 1.2;
 /** Photo zoom: 1 = whole photo; above 1 crops in on the point below (0–1 across and down). */
-const ZOOM = 1.12;
-/** Crops off the glass tower on the left so the facade fills the box. */
-const FOCUS = { x: 0.6, y: 0.44 };
+const ZOOM = 1;
+/** Where the photo is anchored when it covers a box of another shape (0–1 across and down): right of centre keeps the glass tower out. */
+const FOCUS = { x: 0.7, y: 0.4 };
 
 /** Grey level of each part of the drawn facade (0 black, 1 white): glass dark, lit stone light, shade between. */
 const TONE: Record<Kind, number> = {
@@ -115,13 +115,13 @@ export default function HeroSymbols({ source = "facade" }: { source?: "facade" |
       off.width = cols;
       off.height = rows;
       const o = off.getContext("2d", { willReadFrequently: true })!;
-      // Contain, not cover: the whole photo fits, nothing is cut off. Cells outside it stay paper.
-      const scale = Math.min(cols / pw, rows / ph);
+      // The drawn facade fits whole (contain); the photo covers the box, trimmed around FOCUS.
+      const scale = drawn ? Math.min(cols / pw, rows / ph) : Math.max(cols / pw, rows / ph);
       const dw = pw * scale, dh = ph * scale;
       o.fillStyle = "#fff";
       o.fillRect(0, 0, cols, rows);
       o.imageSmoothingQuality = "high";
-      o.drawImage(pic, drawn ? 0 : sx, drawn ? 0 : sy, pw, ph, (cols - dw) / 2, rows - dh, dw, dh);
+      o.drawImage(pic, drawn ? 0 : sx, drawn ? 0 : sy, pw, ph, drawn ? (cols - dw) / 2 : (cols - dw) * FOCUS.x, drawn ? rows - dh : (rows - dh) * FOCUS.y, dw, dh);
       const px = o.getImageData(0, 0, cols, rows).data;
       bands = new Uint8Array(cols * rows);
       const lum = new Float32Array(cols * rows);
