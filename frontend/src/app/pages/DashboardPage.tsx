@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useMemo } from 'react'
+import { useCallback, useEffect } from 'react'
 import { ConnectError, ConnectGate } from '../components/ConnectGate'
 import { Topbar, type Section } from '../components/Topbar'
 import { ErrorNote } from '../components/ui/ErrorNote'
 import { RwaDetail } from '../features/rwa/RwaDetail'
 import { RwaTable } from '../features/rwa/RwaTable'
 import { CoinDetail } from '../features/tokens/CoinDetail'
-import { Announcements, type Announcement } from '../features/home/Announcements'
 import { FundDetail } from '../features/funds/FundDetail'
 import { FundsView } from '../features/funds/FundsView'
 import { BridgeTool } from '../features/tools/BridgeTool'
@@ -19,17 +18,18 @@ import { useTapeWallet } from '../hooks/useTapeWallet'
 import { useUrlState } from '../hooks/useUrlState'
 import { cx } from '../components/ui/styles'
 
-/** Explore's tabs. `locked`: needs a connected wallet. Funds is the default. */
-const VIEWS = [
-  { id: 'funds', label: 'Funds', locked: false },
-  { id: 'assets', label: 'Assets', locked: false },
-  { id: 'watchlist', label: 'Watchlist', locked: false },
-] as const
-type Tab = (typeof VIEWS)[number]['id']
-/** Not tabs: Portfolio and Tools open from the top nav, Profile from the wallet chip. */
-type Page = 'profile' | 'portfolio' | 'tools'
-type View = Tab | Page
-const PAGES: readonly Page[] = ['profile', 'portfolio', 'tools']
+/** Every page the top nav or the wallet chip opens. Funds is the default. */
+const VIEWS = ['funds', 'assets', 'portfolio', 'tools', 'profile'] as const
+type View = (typeof VIEWS)[number]
+
+/** The one line above Assets (replaces the rotating banner; Funds already opens with its own heading). */
+const TAGLINE = 'Every tokenized stock, from every issuer, in one table.'
+
+const chip = (on: boolean) =>
+  cx(
+    'inline-flex items-center gap-1.5 h-8 px-3 rounded-full border text-[13px] font-medium cursor-pointer whitespace-nowrap',
+    on ? 'border-transparent bg-surface-3 text-fg' : 'border-hair-strong bg-transparent text-fg-2 hover:text-fg',
+  )
 
 export function DashboardPage() {
   const { authenticated, connect } = useConnect()
@@ -39,11 +39,11 @@ export function DashboardPage() {
   const [params, setParams] = useUrlState()
 
   const raw = params.get('view')
-  const view: View = PAGES.find((p) => p === raw) ?? VIEWS.find((v) => v.id === raw)?.id ?? 'funds'
-  const isTab = !PAGES.includes(view as Page)
-  const section: Section | null = view === 'portfolio' ? 'portfolio' : view === 'tools' ? 'tools' : view === 'profile' ? null : 'explore'
+  // Old links: ?view=watchlist is now the Watchlist filter on Assets.
+  const view: View = raw === 'watchlist' ? 'assets' : (VIEWS.find((v) => v === raw) ?? 'funds')
+  const starredOnly = view === 'assets' && (raw === 'watchlist' || params.get('list') === 'watchlist')
   const navigate = useCallback(
-    (s: Section) => setParams({ view: s === 'explore' ? 'funds' : s, open: null, from: null }, true),
+    (s: Section) => setParams({ view: s, list: null, open: null, from: null }, true),
     [setParams],
   )
   // open = "rwa:tesla" | "coin:tesla-xstock" | "fund:ark-innovation"
@@ -59,6 +59,10 @@ export function DashboardPage() {
   const from = params.get('from')
   const close = useCallback(() => setParams({ open: from, from: null }), [setParams, from])
   const assetOpen = !!open && !!openId
+  // An open fund belongs to Funds, an open stock or token to Assets (unless it was opened from a fund).
+  const section: Section | null = assetOpen
+    ? openKind === 'fund' || from?.startsWith('fund:') ? 'funds' : 'assets'
+    : view === 'profile' ? null : view
 
   useEffect(() => {
     window.scrollTo({ top: 0 })
@@ -74,105 +78,21 @@ export function DashboardPage() {
     if (wallet && session.isSuccess && recorded !== wallet) refetchSession()
   }, [wallet, recorded, session.isSuccess, refetchSession])
 
-  const goTo = useCallback(
-    (v: Tab) => {
-      setParams({ view: v, open: null, from: null })
-      document.getElementById('dashboard-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    },
-    [setParams],
-  )
-  const slides = useMemo<Announcement[]>(
-    () => [
-      {
-        id: 'one-table',
-        title: 'Every tokenized stock, one table',
-        sub: 'The same share from every issuer and chain, side by side, with the one that gets you the most marked.',
-        cta: { label: 'Browse assets', onClick: () => goTo('assets') },
-        words: ['Tesla', 'NVIDIA', 'Apple', 'S&P 500', 'Gold', 'Nasdaq 100'],
-        bg: '#0a0a0b',
-        dot: '#3ccf55',
-      },
-      {
-        id: 'funds',
-        title: 'Invest like the smart money',
-        sub: 'Tape Funds copy real funds (the S&P 500, ARK, BlackRock, sector ETFs) in tokenized stocks on Solana, rebuilt every day.',
-        cta: { label: 'See funds', onClick: () => goTo('funds') },
-        words: ['S&P 500 Top 50', 'ARK Innovation', 'Semiconductors', 'Tech Leaders', 'Momentum', 'ARK Fintech'],
-        bg: '#131417',
-        dot: '#b4b4ba',
-      },
-      {
-        id: 'risk',
-        title: 'Check a token before you buy',
-        sub: 'Holders, mint and freeze authority, honeypot flags and liquidity for every token.',
-        cta: authenticated
-          ? { label: 'Open your watchlist', onClick: () => goTo('watchlist') }
-          : { label: 'Sign in', onClick: connect },
-        words: ['Holders', 'Mint authority', 'Liquidity', 'Honeypot', 'Freeze authority'],
-        bg: '#0b1220',
-        dot: '#5b8def',
-      },
-    ],
-    [authenticated, connect, goTo],
-  )
-
   return (
     <div className="w-full max-w-[1600px] min-h-screen mx-auto px-[clamp(16px,2.5vw,40px)] pb-10">
       <Topbar
         wallet={wallet}
-        section={assetOpen ? 'explore' : section}
+        section={section}
         onNavigate={navigate}
         onOpenProfile={() => setParams({ view: 'profile', open: null, from: null })}
         profileOpen={view === 'profile'}
       />
 
-      {!assetOpen && isTab && (
-        <div className="grid gap-5 mt-6">
-          <Announcements slides={slides} />
-          {/* Tabs: no scroll box here, so the active underline can't add a scrollbar. */}
-          <nav id="dashboard-tabs" className="flex flex-wrap gap-1 mt-2 border-b border-hair scroll-mt-20" aria-label="Dashboard sections">
-            {VIEWS.map((v) => {
-              const on = view === v.id
-              const count = v.id === 'watchlist' ? watchlist.data?.items.length : undefined
-              return (
-                <button
-                  key={v.id}
-                  type="button"
-                  className={cx(
-                    'relative inline-flex items-center gap-2 h-12 py-0 px-[14px] border-0 bg-transparent cursor-pointer whitespace-nowrap text-[15px] hover:text-fg max-phone:px-[10px]',
-                    on
-                      ? "text-fg font-medium after:content-[''] after:absolute after:left-[10px] after:right-[10px] after:-bottom-px after:h-[2px] after:rounded-[2px] after:bg-fg"
-                      : 'text-fg-2',
-                  )}
-                  aria-current={on ? 'page' : undefined}
-                  onClick={() => setParams({ view: v.id })}
-                >
-                  {v.label}
-                  {count != null && (
-                    <span className="py-px px-[7px] rounded-full bg-surface-3 text-fg-2 text-[11px] font-medium tabular-nums">{count}</span>
-                  )}
-                  {v.locked && !authenticated && (
-                    <svg
-                      className="inline-block fill-none stroke-current stroke-[1.8] [stroke-linecap:round] opacity-60"
-                      viewBox="0 0 24 24"
-                      width="12"
-                      height="12"
-                      aria-label="(sign in)"
-                      role="img"
-                    >
-                      <rect x="5" y="10.5" width="14" height="10" rx="2.5" />
-                      <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />
-                    </svg>
-                  )}
-                </button>
-              )
-            })}
-          </nav>
-        </div>
+      {!assetOpen && view === 'assets' && (
+        <p className="mt-7 mb-0 text-[15px] text-fg-2 max-tablet:mt-5">{TAGLINE}</p>
       )}
 
-      {/* Asset pages and the non-tab pages have no tabs; their Back button sits beside the heading. */}
-      <main className={cx('grid gap-5 [&>[data-note]]:m-0', assetOpen || !isTab ? 'pt-7 max-tablet:pt-5' : 'pt-5')}>
+      <main className={cx('grid gap-5 [&>[data-note]]:m-0', assetOpen || (view !== 'funds' && view !== 'assets') ? 'pt-7 max-tablet:pt-5' : 'pt-5')}>
         <ConnectError />
         {authenticated && session.isError && <ErrorNote error={session.error} what="Your account" onRetry={() => session.refetch()} />}
 
@@ -192,8 +112,26 @@ export function DashboardPage() {
           <>
             {view === 'assets' && (
               <>
-                <Highlights onOpen={(id) => openAsset('rwa', id)} />
-                <RwaTable onOpen={(id) => openAsset('rwa', id)} />
+                <div className="flex gap-2" role="group" aria-label="Show">
+                  <button type="button" className={chip(!starredOnly)} aria-pressed={!starredOnly} onClick={() => setParams({ view: 'assets', list: null })}>
+                    All assets
+                  </button>
+                  <button type="button" className={chip(starredOnly)} aria-pressed={starredOnly} onClick={() => setParams({ view: 'assets', list: 'watchlist' })}>
+                    <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" className={cx('stroke-[1.6] [stroke-linejoin:round]', starredOnly ? 'fill-current stroke-current' : 'fill-none stroke-current')}>
+                      <path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-2.9-5.4 2.9 1.1-6L3.2 9.6l6.1-.8z" />
+                    </svg>
+                    Watchlist
+                    {watchlist.data && <span className="tabular-nums opacity-70">{watchlist.data.items.length}</span>}
+                  </button>
+                </div>
+                {starredOnly ? (
+                  <WatchlistView onOpenRwa={(id) => openAsset('rwa', id)} onOpenCoin={(id) => openAsset('coin', id)} />
+                ) : (
+                  <>
+                    <Highlights onOpen={(id) => openAsset('rwa', id)} />
+                    <RwaTable onOpen={(id) => openAsset('rwa', id)} />
+                  </>
+                )}
               </>
             )}
             {view === 'funds' && <FundsView onOpen={(slug) => openAsset('fund', slug)} />}
@@ -211,9 +149,6 @@ export function DashboardPage() {
               <ConnectGate what="cross-chain transfers">
                 <BridgeTool />
               </ConnectGate>
-            )}
-            {view === 'watchlist' && (
-              <WatchlistView onOpenRwa={(id) => openAsset('rwa', id)} onOpenCoin={(id) => openAsset('coin', id)} />
             )}
           </>
         )}

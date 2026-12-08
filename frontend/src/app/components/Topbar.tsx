@@ -18,10 +18,12 @@ const avatarColor = (addr: string) => {
   return `linear-gradient(135deg, oklch(0.72 0.12 ${h}), oklch(0.55 0.14 ${(h + 40) % 360}))`
 }
 
-export type Section = 'explore' | 'portfolio' | 'tools'
+export type Section = 'funds' | 'assets' | 'portfolio' | 'tools'
 
+/** The one row of navigation: no second tab row under it. */
 const SECTIONS: { id: Section; label: string }[] = [
-  { id: 'explore', label: 'Explore' },
+  { id: 'funds', label: 'Funds' },
+  { id: 'assets', label: 'Assets' },
   { id: 'portfolio', label: 'Portfolio' },
   { id: 'tools', label: 'Tools' },
 ]
