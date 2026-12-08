@@ -77,9 +77,9 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
         </div>
         <div className="mt-5 flex items-baseline gap-3">
           <span className="text-[32px] leading-none font-semibold tracking-[-0.02em] max-phone:text-[28px]">
-            <Change value={f.change24h} />
+            <Change value={{ '1': f.change24h, '30': f.change30d, '90': f.change90d, '365': f.change365d }[period]} />
           </span>
-          <span className="text-[14px] text-fg-3">Today</span>
+          <span className="text-[14px] text-fg-3">{{ '1': 'Today', '30': 'Past month', '90': 'Past 3 months', '365': 'Past year' }[period]}</span>
         </div>
       </header>
 

@@ -114,7 +114,7 @@ export function FundChart({ slug, name, holdings, period, onPeriod }: { slug: st
                 setHover(null)
               }}
               className={cx(
-                'h-8 px-4 rounded-full border-0 text-[14px] font-medium cursor-pointer transition-colors duration-150',
+                'h-8 px-4 rounded-full border-0 text-[14px] font-medium cursor-pointer transition-colors duration-150 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
                 period === p.key ? 'bg-accent text-white' : 'bg-surface-2 text-fg-3 hover:text-fg',
               )}
             >
