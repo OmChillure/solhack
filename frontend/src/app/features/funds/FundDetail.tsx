@@ -7,6 +7,7 @@ import {
   assetName,
   assetSub,
   badge,
+  btn,
   cx,
   detail as detailPage,
   detailHead,
@@ -34,7 +35,8 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
   const fund = useFund(slug)
   // The holding hovered in the table or the allocation bar; both highlight it.
   const [active, setActive] = useState<string | null>(null)
-  const [period, setPeriod] = useState<Period>('30')
+  const [period, setPeriod] = useState<Period>('1')
+  const [allHoldings, setAllHoldings] = useState(false)
 
   if (!fund.data)
     return (
@@ -51,7 +53,7 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
   const isArk = !!src?.fund.startsWith('ARK')
 
   return (
-    <article className={cx(detailPage, 'pb-20')}>
+    <article className={detailPage}>
       <nav className="text-[14px] text-fg-3" aria-label="Breadcrumb">
         <button type="button" onClick={onBack} className="p-0 border-0 bg-transparent text-fg-3 cursor-pointer hover:text-fg">
           Funds
@@ -65,47 +67,29 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
         </div>
       )}
 
-      <section className="grid grid-cols-[minmax(0,310px)_minmax(0,1fr)] gap-12 items-start max-narrow:grid-cols-1 max-narrow:gap-8" aria-label="Performance">
+      <section className="grid grid-cols-[minmax(0,1fr)_minmax(0,620px)] gap-12 items-start max-narrow:grid-cols-1 max-narrow:gap-8" aria-label="Performance">
         <div className="grid">
           <h2 className="m-0 text-[34px] leading-[1.1] font-semibold tracking-[-0.02em] max-phone:text-[28px]">{f.name}</h2>
-          <div className="mt-3 flex flex-wrap gap-[6px]">
+          <p className={cx(muted, 'm-0 mt-2 text-[15px]')}>{f.tagline}</p>
+          <div className="mt-4 flex flex-wrap gap-[6px]">
             <span className="h-7 px-[10px] inline-flex items-center rounded-full bg-surface-2 text-[13px] font-medium">{f.holdingsCount} stocks</span>
             {src && <span className="h-7 px-[10px] inline-flex items-center rounded-full bg-surface-2 text-[13px] font-medium" title={src.name}>Copies {src.fund}</span>}
           </div>
-          <div className="mt-6 text-[56px] leading-none font-semibold tracking-[-0.03em] max-phone:text-[44px]">
-            <Change value={f.change24h} />
+          <div className="mt-6 flex items-baseline gap-3">
+            <span className="text-[36px] leading-none font-semibold tracking-[-0.02em] max-phone:text-[30px]">
+              <Change value={f.change24h} />
+            </span>
+            <span className="text-[15px] text-fg-3">Today</span>
           </div>
-          <p className="m-0 mt-3 text-[14px] text-fg-2">Today</p>
-          <p className={cx(muted, 'm-0 mt-1 text-[14px]')}>{f.tagline}</p>
-
-          <div className="mt-6 pt-5 border-t border-hair grid gap-2">
-            <div className="flex items-center">
-              {f.holdings.slice(0, 6).map((h, i) => (
-                <span key={h.mint} className={cx('grid place-items-center w-8 h-8 rounded-full bg-surface ring-2 ring-surface overflow-hidden', i > 0 && '-ml-2')} title={h.name}>
-                  <AssetIcon src={h.icon} name={h.ticker} size={32} />
-                </span>
-              ))}
-              {f.holdings.length > 6 && (
-                <span className="-ml-2 grid place-items-center h-8 min-w-8 px-2 rounded-full bg-surface-2 ring-2 ring-surface text-[12px] font-medium text-fg-2 tabular-nums">+{f.holdings.length - 6}</span>
-              )}
-            </div>
-            <span className="text-[13px] text-fg-3">Top holdings</span>
+          <div className="mt-6 pt-6 border-t border-hair">
+            <button type="button" className={btn('solid')} disabled>
+              Buy this fund
+            </button>
           </div>
         </div>
 
-        <FundChart slug={f.slug} name={f.name} period={period} onPeriod={setPeriod} />
+        <FundChart slug={f.slug} name={f.name} holdings={f.holdings} period={period} onPeriod={setPeriod} />
       </section>
-
-      {/* Floats over the page like a trade bar, so buying is always one tap away. */}
-      <div className="fixed left-1/2 bottom-6 z-30 -translate-x-1/2 max-tablet:bottom-[calc(16px+env(safe-area-inset-bottom))]">
-        <button
-          type="button"
-          disabled
-          className="h-12 px-7 rounded-full border-0 bg-tape-ink text-white text-[16px] font-medium shadow-[0_8px_24px_rgba(0,0,0,0.18)] cursor-not-allowed"
-        >
-          Buy this fund
-        </button>
-      </div>
 
       {/* The allocation stays in view while scrolling the holdings, so a hovered row's share is always visible. */}
       <div className="grid gap-5">
@@ -135,7 +119,7 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
                 </tr>
               </thead>
               <tbody>
-                {f.holdings.map((h) => (
+                {(allHoldings ? f.holdings : f.holdings.slice(0, 10)).map((h) => (
                   <tr
                     key={h.mint}
                     className={cx('transition-colors', active === h.ticker && 'bg-surface-2')}
@@ -183,6 +167,17 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
               </tbody>
             </table>
           </div>
+          {f.holdings.length > 10 && (
+            <button
+              type="button"
+              aria-expanded={allHoldings}
+              onClick={() => setAllHoldings((v) => !v)}
+              className="group/more flex w-full items-center justify-center gap-2 h-12 border-0 border-t border-hair bg-transparent text-[13px] font-medium text-fg-2 cursor-pointer hover:bg-surface-2 hover:text-fg"
+            >
+              {allHoldings ? 'Show top 10' : `Show all ${f.holdings.length}`}
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cx('transition-transform duration-200', allHoldings && 'rotate-180')} aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            </button>
+          )}
         </section>
       </div>
 

@@ -4,6 +4,7 @@ import { api } from '../../lib/api'
 import { cx } from '../../components/ui/styles'
 
 export const PERIODS = [
+  { key: '1', label: '24H', long: '24 hours' },
   { key: '30', label: '1M', long: '1 month' },
   { key: '90', label: '3M', long: '3 months' },
 ] as const
@@ -13,11 +14,52 @@ const W = 800
 const H = 260
 const PAD = 8
 
-const useFundChart = (slug: string, days: Period) =>
+const HOUR = 3_600_000
+
+/** Holdings the chart prices: the biggest with a CoinGecko id, until they make up 85% of the basket. */
+function chartHoldings(holdings: ChartHolding[]) {
+  const out: ChartHolding[] = []
+  let w = 0
+  for (const h of [...holdings].filter((h) => h.coinId).sort((a, b) => b.weight - a.weight)) {
+    if (w >= 0.85 || out.length >= 30) break
+    out.push(h)
+    w += h.weight
+  }
+  return out
+}
+
+/**
+ * The basket's last 24 hours from CoinGecko's hourly 7-day sparkline (one public call for every
+ * holding), weighted like the basket, as percent from 24 hours ago.
+ */
+async function dayPoints(holdings: ChartHolding[]): Promise<[number, number][]> {
+  const picked = chartHoldings(holdings)
+  if (!picked.length) return []
+  const rows = await api<{ id: string; last_updated: string; sparkline_in_7d?: { price: number[] } }[]>(
+    `/api/public/coins/markets?vs_currency=usd&sparkline=true&per_page=250&ids=${picked.map((h) => h.coinId).join(',')}`,
+    { anon: true },
+  )
+  const byId = new Map(rows.map((r) => [r.id, r]))
+  const series = picked.flatMap((h) => {
+    const p = byId.get(h.coinId!)?.sparkline_in_7d?.price?.slice(-25) ?? []
+    return p.length === 25 && p[0]! > 0 ? [{ w: h.weight, p }] : []
+  })
+  const w = series.reduce((a, s) => a + s.w, 0)
+  if (!w) return []
+  const end = Math.max(...rows.map((r) => Date.parse(r.last_updated)).filter(Number.isFinite))
+  return Array.from({ length: 25 }, (_, k) => [end - (24 - k) * HOUR, (series.reduce((a, s) => a + s.w * (s.p[k]! / s.p[0]!), 0) / w - 1) * 100])
+}
+
+export type ChartHolding = { coinId: string | null; weight: number }
+
+const useFundChart = (slug: string, days: Period, holdings: ChartHolding[]) =>
   useQuery({
     queryKey: ['funds', slug, 'chart', days],
-    staleTime: 30 * 60_000,
-    queryFn: () => api<{ days: number; points: [number, number][] }>(`/api/public/funds/${slug}/chart?days=${days}`, { anon: true }),
+    staleTime: days === '1' ? 5 * 60_000 : 30 * 60_000,
+    queryFn: async () =>
+      days === '1'
+        ? { points: await dayPoints(holdings) }
+        : api<{ points: [number, number][] }>(`/api/public/funds/${slug}/chart?days=${days}`, { anon: true }),
   })
 
 const pct = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(2)}%`
@@ -26,9 +68,9 @@ const pct = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toF
  * Today's basket over 3 months or a year, as percent from the start: one accent line over a soft
  * fill, no axes, the period's range top right, a live dot at the end and a crosshair on hover.
  */
-export function FundChart({ slug, name, period, onPeriod }: { slug: string; name: string; period: Period; onPeriod: (p: Period) => void }) {
+export function FundChart({ slug, name, holdings, period, onPeriod }: { slug: string; name: string; holdings: ChartHolding[]; period: Period; onPeriod: (p: Period) => void }) {
   const [hover, setHover] = useState<number | null>(null)
-  const chart = useFundChart(slug, period)
+  const chart = useFundChart(slug, period, holdings)
   const gradId = useId()
   const points = chart.data?.points ?? []
 
@@ -129,13 +171,13 @@ export function FundChart({ slug, name, period, onPeriod }: { slug: string; name
             <>
               <p className="m-0 whitespace-nowrap text-[14px] font-medium tabular-nums">{pct(hp.p[1])}</p>
               <p className="m-0 whitespace-nowrap text-[12px] text-fg-3">
-                {new Date(hp.p[0]).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                {period === '1' ? new Date(hp.p[0]).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : new Date(hp.p[0]).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
               </p>
             </>
           )}
         </div>
       </div>
-      <p className="m-0 mt-3 text-right text-[12px] text-fg-3">Today’s basket, from its tokens’ prices</p>
+      <p className="m-0 mt-3 text-right text-[12px] text-fg-3">Source: CoinGecko API</p>
     </div>
   )
 }
