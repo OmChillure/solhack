@@ -26,6 +26,7 @@ import { useFund } from './api'
 import { ISSUER_LABEL, pctOf } from './format'
 import { MoveLine } from './parts'
 import { FundChart, useFundChart, type Period } from './FundChart'
+import { Sparkline, useSparklines } from './Sparkline'
 
 const REBALANCE_LABEL = { in: 'Added', out: 'Removed', up: 'Raised', down: 'Cut' } as const
 
@@ -37,6 +38,7 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
   const [allHoldings, setAllHoldings] = useState(false)
   const [tradeSide, setTradeSide] = useState<'buy' | 'sell'>('buy')
   const [tradeAmount, setTradeAmount] = useState('')
+  const sparks = useSparklines((fund.data?.holdings ?? []).flatMap((h) => (h.coinId ? [h.coinId] : [])))
   const chartForHeadline = useFundChart(slug, period, fund.data?.holdings ?? [])
 
   if (!fund.data)
@@ -175,11 +177,12 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
               <thead>
                 <tr>
                   <th>Stock</th>
-                  <th className={cx(thNum, 'w-[40%]')}>Weight</th>
+                  <th className={thNum}>Weight</th>
                   <th className={thNum}>Price</th>
                   <th className={thNum}>Today</th>
                   <th className={thNum}>3M</th>
                   <th className={thNum}>1Y</th>
+                  <th className={thNum}>Last 7 days</th>
                   <th>Issuer</th>
                 </tr>
               </thead>
@@ -207,12 +210,7 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
                       </div>
                     </td>
                     <td className={num}>
-                      <span className="flex items-center gap-3">
-                        <span className="flex-1 min-w-[60px] h-[6px] rounded-full bg-surface-3 overflow-hidden max-tablet:hidden" aria-hidden="true" title="Share of the whole fund">
-                          <span className="block h-full rounded-full bg-fg-2" style={{ width: `${Math.min(100, h.weight * 100)}%` }} />
-                        </span>
-                        <span className="w-[52px] shrink-0 text-right">{pctOf(h.weight)}</span>
-                      </span>
+                      {pctOf(h.weight)}
                     </td>
                     <td className={num}>{usdPrice(h.price)}</td>
                     <td className={num}>
@@ -223,6 +221,9 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
                     </td>
                     <td className={num}>
                       <Change value={h.change365d} />
+                    </td>
+                    <td className={num}>
+                      <Sparkline prices={h.coinId ? sparks.data?.get(h.coinId) : undefined} />
                     </td>
                     <td className="whitespace-nowrap">
                       <span className={badge()}>{ISSUER_LABEL[h.issuer]}</span>
