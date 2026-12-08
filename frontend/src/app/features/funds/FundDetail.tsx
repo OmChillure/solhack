@@ -133,7 +133,10 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
       <div className="grid grid-cols-[minmax(0,1fr)_340px] gap-8 items-start max-[1099px]:grid-cols-1">
         <div className="grid gap-5 min-w-0">
         <header className="grid">
-          <h2 className="m-0 text-[34px] leading-[1.1] font-semibold tracking-[-0.02em] max-phone:text-[28px]">{f.name}</h2>
+          <div className="flex items-start justify-between gap-4">
+            <h2 className="m-0 text-[34px] leading-[1.1] font-semibold tracking-[-0.02em] max-phone:text-[28px]">{f.name}</h2>
+            <div className="shrink-0 pt-[6px]">{headline}</div>
+          </div>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
             <p className={cx(muted, 'm-0 text-[15px]')}>{f.tagline}</p>
             <div className="flex flex-wrap gap-[6px]">
@@ -144,7 +147,7 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
           </div>
         </header>
 
-          <FundChart slug={f.slug} name={f.name} holdings={f.holdings} period={period} onPeriod={setPeriod} headline={headline} />
+          <FundChart slug={f.slug} name={f.name} holdings={f.holdings} period={period} onPeriod={setPeriod} />
 
           <div className="hidden max-[1099px]:block">{tradeCard}</div>
 
