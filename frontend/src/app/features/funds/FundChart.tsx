@@ -53,9 +53,11 @@ async function dayPoints(holdings: ChartHolding[]): Promise<[number, number][]> 
 
 export type ChartHolding = { coinId: string | null; weight: number }
 
-const useFundChart = (slug: string, days: Period, holdings: ChartHolding[]) =>
+export const useFundChart = (slug: string, days: Period, holdings: ChartHolding[]) =>
   useQuery({
     queryKey: ['funds', slug, 'chart', days],
+    // 24H is built from the holdings, so it waits for them.
+    enabled: days !== '1' || holdings.length > 0,
     staleTime: days === '1' ? 5 * 60_000 : 30 * 60_000,
     queryFn: async () =>
       days === '1'

@@ -25,7 +25,7 @@ import { usdPrice } from '../../lib/format'
 import { useFund } from './api'
 import { ISSUER_LABEL, pctOf } from './format'
 import { MoveLine } from './parts'
-import { FundChart, type Period } from './FundChart'
+import { FundChart, useFundChart, type Period } from './FundChart'
 
 const REBALANCE_LABEL = { in: 'Added', out: 'Removed', up: 'Raised', down: 'Cut' } as const
 
@@ -37,6 +37,7 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
   const [allHoldings, setAllHoldings] = useState(false)
   const [tradeSide, setTradeSide] = useState<'buy' | 'sell'>('buy')
   const [tradeAmount, setTradeAmount] = useState('')
+  const chartForHeadline = useFundChart(slug, period, fund.data?.holdings ?? [])
 
   if (!fund.data)
     return (
@@ -50,7 +51,19 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
 
   const f = fund.data
   const src = f.sources[0]
+  // The period's figure; when the backend has none (too little stock history), where the chart line ends.
+  const chartEnd = chartForHeadline.data?.points.at(-1)?.[1] ?? null
+  const headlineValue = ({ '1': f.change24h, '30': f.change30d, '90': f.change90d, '365': f.change365d }[period]) ?? chartEnd
   const isArk = !!src?.fund.startsWith('ARK')
+
+  const headline = (
+    <div className="flex items-baseline gap-3">
+      <span className="text-[32px] leading-none font-semibold tracking-[-0.02em] max-phone:text-[28px]">
+        <Change value={headlineValue} />
+      </span>
+      <span className="text-[14px] text-fg-3">{{ '1': 'Today', '30': 'Past month', '90': 'Past 3 months', '365': 'Past year' }[period]}</span>
+    </div>
+  )
 
   return (
     <article className={detailPage}>
@@ -74,18 +87,34 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
           <span className="h-7 px-[10px] inline-flex items-center rounded-full bg-surface-2 text-[13px] font-medium">{f.holdingsCount} stocks</span>
           {src && <span className="h-7 px-[10px] inline-flex items-center rounded-full bg-surface-2 text-[13px] font-medium" title={src.name}>Copies {src.fund}</span>}
         </div>
-        <div className="mt-5 flex items-baseline gap-3">
-          <span className="text-[32px] leading-none font-semibold tracking-[-0.02em] max-phone:text-[28px]">
-            <Change value={{ '1': f.change24h, '30': f.change30d, '90': f.change90d, '365': f.change365d }[period]} />
-          </span>
-          <span className="text-[14px] text-fg-3">{{ '1': 'Today', '30': 'Past month', '90': 'Past 3 months', '365': 'Past year' }[period]}</span>
-        </div>
       </header>
 
       <section className="grid grid-cols-[minmax(0,1fr)_340px] gap-8 items-start max-narrow:grid-cols-1" aria-label="Performance">
-        <FundChart slug={f.slug} name={f.name} holdings={f.holdings} period={period} onPeriod={setPeriod} />
+        <div className="grid gap-5 min-w-0">
+          {/* On narrow screens the headline sits above the chart instead of in the right column. */}
+          <div className="hidden max-narrow:block">{headline}</div>
+          <FundChart slug={f.slug} name={f.name} holdings={f.holdings} period={period} onPeriod={setPeriod} />
+        </div>
 
-        <aside className={cx(panel, 'self-end flex flex-col gap-5')} aria-label="Buy or sell">
+        <div className="self-stretch flex flex-col gap-6">
+          <div className="max-narrow:hidden">{headline}</div>
+
+          <dl className="m-0 grid text-[14px]">
+            {(
+              [
+                ['Copies', src ? `${src.fund} · ${src.issuer}` : '—'],
+                ['Stocks', String(f.holdingsCount)],
+                ['Held via', f.issuers.map((i) => ISSUER_LABEL[i]).join(', ')],
+              ] as const
+            ).map(([k, v]) => (
+              <div key={k} className="flex items-baseline justify-between gap-4 py-3 border-t border-hair first:border-t-0 first:pt-0">
+                <dt className="text-fg-3 shrink-0">{k}</dt>
+                <dd className="m-0 text-right font-medium">{v}</dd>
+              </div>
+            ))}
+          </dl>
+
+        <aside className={cx(panel, 'mt-auto flex flex-col gap-5')} aria-label="Buy or sell">
           <div className="grid grid-cols-2 p-1 rounded-full bg-surface-2" role="tablist" aria-label="Buy or sell">
             {(['buy', 'sell'] as const).map((side) => (
               <button
@@ -132,6 +161,7 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
             {tradeSide === 'buy' ? 'Buy this fund' : 'Sell this fund'}
           </button>
         </aside>
+        </div>
       </section>
 
       <div className="grid gap-5">
