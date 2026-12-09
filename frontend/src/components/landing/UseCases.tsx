@@ -1,25 +1,18 @@
-import { useRef } from "react";
-import art1 from "./art/use-case-1.svg?raw";
-import art2 from "./art/use-case-2.svg?raw";
-import art3 from "./art/use-case-3.svg?raw";
-import art4 from "./art/use-case-4.svg?raw";
-import art5 from "./art/use-case-5.svg?raw";
+import type { CSSProperties } from "react";
+import { FUNDS_URL } from "../../config/links";
 import { USE_CASES } from "./content";
-import { reducedMotion, useInView } from "./motion";
-import { Art, Eyebrow, Frame, Heading, Reveal } from "./primitives";
-import { body, cx } from "./styles";
+import { useFunds } from "./live";
+import { Eyebrow, Frame, Heading, Reveal } from "./primitives";
+import { FundCardMini } from "./ProductCards";
 
-const ART = [art1, art2, art3, art4, art5];
-
-/** The funds section: two wide cards over three narrow ones. */
+/** The funds, shown as the app's own fund cards fanned out like a hand of cards. */
 export function UseCases() {
-  const [first, ...rest] = USE_CASES.cards.map((card, i) => ({ ...card, art: ART[i]! }));
-  const wide = [first!, rest[0]!];
-  const narrow = rest.slice(1);
+  const funds = useFunds().slice(0, 5);
+  const mid = (funds.length - 1) / 2;
 
   return (
-    <Frame id="use-cases" label="Use cases" lines="both">
-      <div className="flex flex-col items-center gap-24 py-20 px-[30px] tablet:gap-12 tablet:py-[60px] phone:items-stretch phone:px-3">
+    <Frame id="use-cases" label="Funds" lines="both">
+      <div className="flex flex-col items-center gap-14 py-20 px-[30px] tablet:gap-10 tablet:py-[60px] phone:items-stretch phone:px-3">
         <Reveal y={24} className="flex flex-col items-center gap-2.5">
           <Eyebrow>{USE_CASES.eyebrow}</Eyebrow>
           <Heading
@@ -27,45 +20,41 @@ export function UseCases() {
             rest={USE_CASES.rest}
             className="max-w-[801px] text-center text-[56px] leading-[60px] tracking-[-2px] tablet:text-[51px] phone:text-[28px] phone:leading-9"
           />
-          <p className={cx(body, "m-0 mt-2.5 max-w-[658px] text-center")}>{USE_CASES.intro}</p>
         </Reveal>
 
-        <div className="flex flex-col gap-3.5 w-full">
-          <div className="flex gap-3.5 phone:flex-col">
-            {wide.map((c, i) => (
-              <Card key={c.title} {...c} delay={i * 0.1} className="px-[38px]" />
-            ))}
+        <Reveal y={30} delay={0.1} className="w-full">
+          {/* Fanned on wide screens; a swipeable row on phones. */}
+          <div className="relative w-full max-w-[1100px] h-[320px] mx-auto phone:h-auto phone:flex phone:gap-3 phone:overflow-x-auto phone:snap-x phone:snap-mandatory phone:pb-4 phone:-mx-3 phone:px-3 phone:w-auto">
+            {funds.map((f, i) => {
+              const off = i - mid;
+              const vars = {
+                "--x": `calc(${off} * clamp(96px, 15vw, 200px))`,
+                "--y": `${Math.abs(off) * 22}px`,
+                "--r": `${off * 4.5}deg`,
+                zIndex: 10 - Math.round(Math.abs(off) * 2),
+              } as CSSProperties;
+              return (
+                <a
+                  key={f.slug}
+                  href={`${FUNDS_URL}&open=fund:${f.slug}`}
+                  aria-label={`Open ${f.name}`}
+                  className="absolute left-1/2 top-4 no-underline transition-transform duration-300 ease-out [transform:translateX(calc(-50%_+_var(--x)))_translateY(var(--y))_rotate(var(--r))] hover:!z-30 hover:[transform:translateX(calc(-50%_+_var(--x)))_translateY(calc(var(--y)_-_18px))_rotate(var(--r))] phone:static phone:flex-none phone:snap-center phone:[transform:none] phone:hover:[transform:none]"
+                  style={vars}
+                >
+                  <FundCardMini fund={f} />
+                </a>
+              );
+            })}
           </div>
-          <div className="flex gap-3.5 phone:flex-col">
-            {narrow.map((c, i) => (
-              <Card key={c.title} {...c} delay={i * 0.1} className="px-[30px] tablet:p-5 phone:py-[25px] phone:px-[30px]" />
-            ))}
-          </div>
-        </div>
+        </Reveal>
+
+        <a
+          href={FUNDS_URL}
+          className="inline-flex items-center justify-center h-11 px-[18px] rounded-[999px] bg-[#111113] hover:bg-[#2a2a2e] text-white font-text text-[15px] font-medium no-underline phone:self-center"
+        >
+          See all funds
+        </a>
       </div>
     </Frame>
-  );
-}
-
-function Card({ title, text, art, delay, className }: { title: string; text: string; art: string; delay: number; className?: string }) {
-  const ref = useRef<HTMLDivElement>(null);
-  // the drawing loops only while at least 20% of it is on screen
-  const { inView, seen } = useInView(ref, 0.2);
-  const still = reducedMotion();
-
-  return (
-    <Reveal
-      y={26}
-      delay={delay}
-      className={cx("flex-1 min-w-0 flex flex-col gap-[22px] py-[25px] rounded-[4px] bg-paper border border-hair overflow-clip", className)}
-    >
-      <div ref={ref} className="h-[263px] overflow-clip">
-        <Art svg={art} className={cx("uc-root", !still && seen && "uc-run", !still && seen && !inView && "uc-paused")} />
-      </div>
-      <div className="flex flex-col gap-3.5">
-        <h3 className="m-0 font-display text-[22px] leading-[1.2] max-[599px]:text-[18px] font-medium tracking-[-0.66px] text-ink">{title}</h3>
-        <p className={cx(body, "m-0 max-w-[514px]")}>{text}</p>
-      </div>
-    </Reveal>
   );
 }
