@@ -80,7 +80,7 @@ export const STOCKS = {
   lead: "Rather pick",
   rest: "your own stocks?",
   intro:
-    "Tesla, Nvidia, Apple and hundreds more trade as tokens from several issuers, on several chains, at several prices. Tape puts every version of the same share side by side and marks the one that gets you the most for your money.",
+    "Tesla, Nvidia, Apple and hundreds more stocks and tokenized assets trade onchain. Tape puts every version of the same share side by side and marks the one that gets you the most for your money.",
   tickers: ["TSLA", "NVDA", "AAPL", "MSFT", "GOOGL", "AMZN", "META", "COIN", "SPY", "QQQ", "GLD"],
   points: [
     { title: "Price comparison", text: "Every token for the same share, the best one marked." },
