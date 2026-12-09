@@ -23,12 +23,19 @@ export const BRANDS: Brand[] = [
 export const HOW = {
   lead: "Real funds,",
   rest: "rebuilt from tokens",
-  intro:
-    "Every evening after the US close, Tape reads the holdings each fund publishes, finds every stock as a token on Solana and rebuilds the fund from the tokens you can buy.",
-  cards: [
-    { title: "Copy funds", text: "The S&P 500's top 50, ARKK, XLK, SOXX and more, weighted like the originals." },
-    { title: "Fund managers", text: "Follow what ARK and BlackRock hold, and what they changed in their latest holdings." },
-    { title: "Rebalanced daily", text: "Each fund is rebalanced after its manager publishes new holdings. Every change is logged." },
+  steps: [
+    {
+      title: "Read the holdings",
+      text: "Every evening after the US close, Tape reads the holdings ARK, iShares, SPDR and Global X publish.",
+    },
+    {
+      title: "Match them to tokens",
+      text: "A fund is listed only when at least 70% of its weight trades as tokens on Solana.",
+    },
+    {
+      title: "Buy at the best price",
+      text: "Each stock goes through the cheapest of xStocks, Ondo, Backpack and Securitize.",
+    },
   ],
 };
 
