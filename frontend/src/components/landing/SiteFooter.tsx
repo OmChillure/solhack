@@ -18,7 +18,6 @@ const MENUS = [
     links: [
       { label: "Launch app", href: APP_URL },
       { label: "Watchlist", href: APP_URL },
-      { label: "Wallets", href: "#wallets" },
       { label: "CoinGecko API", href: "https://www.coingecko.com/en/api" },
     ],
   },

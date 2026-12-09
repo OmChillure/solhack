@@ -13,7 +13,6 @@ export default function Drawer() {
     >
       <nav aria-label="Menu">
         <a href="#how">How it works</a>
-        <a href="#wallets">Wallets</a>
         <a href="#faq">FAQ</a>
       </nav>
       <div className="drawer__foot">

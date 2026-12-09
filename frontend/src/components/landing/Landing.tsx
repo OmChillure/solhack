@@ -3,11 +3,9 @@ import ClosingCta from "../sections/ClosingCta";
 import { Faq } from "./Faq";
 import { HowItWorks } from "./HowItWorks";
 import { IssuerStrip } from "./IssuerStrip";
-import { Numbers } from "./Numbers";
 import { SiteFooter } from "./SiteFooter";
 import { Stocks } from "./Stocks";
 import { UseCases } from "./UseCases";
-import { Wallets } from "./Wallets";
 
 /** Everything below the hero. Built on the free "Aoutive" Framer template by Gr8r Studio ("free to remix"). */
 export default function Landing() {
@@ -22,8 +20,6 @@ export default function Landing() {
       <HowItWorks />
       <UseCases />
       <Stocks />
-      <Numbers />
-      <Wallets />
       <Faq />
       <ClosingCta />
       <SiteFooter />
