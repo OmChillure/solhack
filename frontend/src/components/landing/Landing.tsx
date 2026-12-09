@@ -3,7 +3,6 @@ import ClosingCta from "../sections/ClosingCta";
 import { Faq } from "./Faq";
 import { HowItWorks } from "./HowItWorks";
 import { IssuerStrip } from "./IssuerStrip";
-import { MarketData } from "./MarketData";
 import { Numbers } from "./Numbers";
 import { SiteFooter } from "./SiteFooter";
 import { Stocks } from "./Stocks";
@@ -21,7 +20,6 @@ export default function Landing() {
     <div className="landing">
       <IssuerStrip />
       <HowItWorks />
-      <MarketData />
       <UseCases />
       <Stocks />
       <Numbers />
