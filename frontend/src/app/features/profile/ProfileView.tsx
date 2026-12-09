@@ -7,7 +7,7 @@ import { ErrorNote } from '../../components/ui/ErrorNote'
 import { useMe } from '../../hooks/queries'
 import { useTapeWallet } from '../../hooks/useTapeWallet'
 import { timeAgo } from '../../lib/format'
-import { badge, btn, cx, miniBtn, muted, note, panel, small } from '../../components/ui/styles'
+import { badge, btn, cx, muted, note, panel, small } from '../../components/ui/styles'
 
 const CLIENT_NAMES: Record<string, string> = {
   phantom: 'Phantom',
@@ -90,14 +90,18 @@ export function ProfileView({ onBack }: { onBack: () => void }) {
         ) : wallet ? (
           <>
             <div className="flex flex-wrap items-center gap-2 py-[14px] px-4 rounded-[10px] border border-hair bg-surface-2 max-tablet:p-3">
-              <code
-                className="flex-[1_1_280px] min-w-0 font-mono text-[14px] [overflow-wrap:anywhere] max-tablet:basis-full max-tablet:text-[13px]"
-                title={wallet.address}
-              >{wallet.address}</code>
-              <CopyButton text={wallet.address} />
-              <a className={miniBtn} href={`https://solscan.io/account/${wallet.address}`} target="_blank" rel="noreferrer">
-                Solscan ↗
-              </a>
+              <span className="flex items-center gap-1 min-w-0">
+                <a
+                  href={`https://solscan.io/account/${wallet.address}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  title="View on Solscan"
+                  className="min-w-0 font-mono text-[14px] text-fg no-underline [overflow-wrap:anywhere] underline-offset-4 decoration-hair-strong hover:underline hover:text-tape-ink max-tablet:text-[13px]"
+                >
+                  {wallet.address}
+                </a>
+                <CopyButton text={wallet.address} label="Copy address" />
+              </span>
             </div>
             <p className={cx('m-0', muted, small)}>
               Created for you when you signed up{wallet.createdAt ? ` · ${date(wallet.createdAt)}` : ''}. Its key is secured by

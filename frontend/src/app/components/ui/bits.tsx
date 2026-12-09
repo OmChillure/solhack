@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { cx, miniBtn, seg, segBtn, sideBtn, skel, skelLg, tabBtn, tabs } from './styles'
+import { cx, seg, segBtn, sideBtn, skel, skelLg, tabBtn, tabs } from './styles'
 
 export function StatTile({ label, value, sub, loading }: { label: string; value: ReactNode; sub?: ReactNode; loading?: boolean }) {
   return (
@@ -62,16 +62,24 @@ export function CopyButton({ text, label = 'Copy' }: { text: string; label?: str
   return (
     <button
       type="button"
-      className={miniBtn}
+      className={cx(
+        'inline-grid place-items-center w-7 h-7 p-0 rounded-[8px] border-0 bg-transparent cursor-pointer transition-colors',
+        done ? 'text-good-text' : 'text-fg-3 hover:text-fg hover:bg-surface-2',
+      )}
       onClick={async (e) => {
         e.stopPropagation()
         await navigator.clipboard.writeText(text)
         setDone(true)
         setTimeout(() => setDone(false), 1200)
       }}
-      aria-label={`${label} ${text}`}
+      aria-label={done ? 'Copied' : `${label} ${text}`}
+      title={done ? 'Copied' : label}
     >
-      {done ? 'Copied' : label}
+      {done ? (
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>
+      ) : (
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5" /><path d="M15 9V6.5A2.5 2.5 0 0 0 12.5 4h-6A2.5 2.5 0 0 0 4 6.5v6A2.5 2.5 0 0 0 6.5 15H9" /></svg>
+      )}
     </button>
   )
 }

@@ -11,6 +11,7 @@ import { FundsView } from '../features/funds/FundsView'
 import { BridgeTool } from '../features/tools/BridgeTool'
 import { Highlights } from '../features/home/Highlights'
 import { PortfolioView } from '../features/portfolio/PortfolioView'
+import { DEMO_ON } from '../features/portfolio/demo'
 import { ProfileView } from '../features/profile/ProfileView'
 import { WatchlistView } from '../features/watchlist/WatchlistView'
 import { useMergeLocalWatchlist, useSessionSync, useWatchlist } from '../hooks/queries'
@@ -179,11 +180,15 @@ export function DashboardPage() {
                 <ProfileView onBack={() => setParams({ view: null })} />
               </ConnectGate>
             )}
-            {view === 'portfolio' && (
-              <ConnectGate what="your portfolio">
+            {view === 'portfolio' &&
+              // The local demo (?demo=1) previews the page without signing in.
+              (DEMO_ON ? (
                 <PortfolioView onOpenCoin={(id) => openAsset('coin', id)} />
-              </ConnectGate>
-            )}
+              ) : (
+                <ConnectGate what="your portfolio">
+                  <PortfolioView onOpenCoin={(id) => openAsset('coin', id)} />
+                </ConnectGate>
+              ))}
             {view === 'tools' && (
               <ConnectGate what="cross-chain transfers">
                 <BridgeTool />

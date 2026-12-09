@@ -165,7 +165,8 @@ export async function loadPortfolio(
 
 /* ── value over time ── */
 
-export const CHART_DAYS = ["1", "7", "30", "90", "365"] as const;
+/** "max" is the whole history: from when the biggest holdings first have a price. */
+export const CHART_DAYS = ["1", "7", "30", "90", "180", "365", "max"] as const;
 
 const DAY = 86_400_000;
 /** Holdings charted from their own price history; the rest are counted at today's value. */
@@ -193,7 +194,7 @@ export interface ValueHistory {
  * the time, from CoinGecko's price history. Cash and tokens without a history count at today's
  * value. It ends at today's total.
  */
-export async function valueHistory(cg: CoinGeckoClient, p: Portfolio, days: number): Promise<ValueHistory> {
+export async function valueHistory(cg: CoinGeckoClient, p: Portfolio, days: number | "max"): Promise<ValueHistory> {
   const now = Date.now();
   if (p.totalValue <= 0) return { series: [], coverage: 0 };
 
@@ -215,8 +216,10 @@ export async function valueHistory(cg: CoinGeckoClient, p: Portfolio, days: numb
   const flat = p.totalValue - chartedValue;
 
   // Start where the big holdings all have a price; a small new token is held at its first price before that.
-  const start = Math.max(now - days * DAY, ...charted.filter((c) => c.h.value / p.totalValue >= START_WEIGHT).map((c) => c.prices[0]![0]));
-  const step = stepFor(days);
+  const anchors = charted.filter((c) => c.h.value / p.totalValue >= START_WEIGHT).map((c) => c.prices[0]![0]);
+  const start = days === "max" ? (anchors.length ? Math.max(...anchors) : now - 365 * DAY) : Math.max(now - days * DAY, ...anchors);
+  // The whole history is drawn in about 400 daily-or-wider steps.
+  const step = days === "max" ? Math.max(DAY, Math.ceil((now - start) / 400 / DAY) * DAY) : stepFor(days);
   const cursors = charted.map(() => ({ i: 0 }));
   const series: [number, number][] = [];
   for (let t = start; t < now - step / 2; t += step) {

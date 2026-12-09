@@ -105,7 +105,7 @@ function Box({ label, right, children, foot }: { label: string; right?: ReactNod
  * only signs; the backend hands the signed transaction to Jupiter, which adds a market maker's
  * signature when one fills the order and lands it.
  */
-export function SwapDialog({ target, initialSide, onClose }: { target: SwapTarget; initialSide: Side; onClose: () => void }) {
+export function SwapDialog({ target, initialSide, initialAmount = '', onClose }: { target: SwapTarget; initialSide: Side; initialAmount?: string; onClose: () => void }) {
   const titleId = useId()
   const amountRef = useRef<HTMLInputElement>(null)
   const qc = useQueryClient()
@@ -118,8 +118,8 @@ export function SwapDialog({ target, initialSide, onClose }: { target: SwapTarge
 
   const [side, setSide] = useState<Side>(initialSide)
   const [quoteMint, setQuoteMint] = useState<string>(USDC_MINT)
-  const [amount, setAmount] = useState('')
-  const [debounced, setDebounced] = useState('')
+  const [amount, setAmount] = useState(initialAmount)
+  const [debounced, setDebounced] = useState(initialAmount)
   /** The exact raw amount behind text a Max/% button wrote, so selling everything leaves no dust. */
   const [exact, setExact] = useState<{ text: string; raw: bigint } | null>(null)
   const [status, setStatus] = useState<Status>({ kind: 'idle' })

@@ -24,7 +24,8 @@ export const portfolioRoutes = ({ db, coingecko }: AppDeps) => {
     .get("/", async (c) => c.json(await portfolioOf(c.get("auth").privyDid)))
 
     .get("/chart", validate("query", z.object({ days: z.enum(CHART_DAYS).default("30") })), async (c) => {
-      const days = Number(c.req.valid("query").days);
+      const raw = c.req.valid("query").days;
+      const days = raw === "max" ? "max" : Number(raw);
       const portfolio = await portfolioOf(c.get("auth").privyDid);
       return c.json({ days, ...(await valueHistory(coingecko, portfolio, days)) });
     });
