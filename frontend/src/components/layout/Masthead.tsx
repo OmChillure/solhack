@@ -43,8 +43,6 @@ export default function Masthead() {
               </span>
             </a>
             <nav className="navlinks" aria-label="Primary">
-              <a href="#use-cases">Funds</a>{" "}
-              <a href="#stocks">Stocks</a>{" "}
               <a href="#how">How it works</a>{" "}
               <a href="#faq">FAQ</a>{" "}
               {/* Nested shape: same gap on every side, radius = card radius minus that gap. */}
