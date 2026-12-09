@@ -22,7 +22,7 @@ export const BRANDS: Brand[] = [
 
 export const HOW = {
   lead: "Real funds,",
-  rest: "rebuilt from tokens",
+  rest: "rebuilt from onchain assets",
   steps: [
     {
       title: "Read the holdings",
@@ -35,6 +35,10 @@ export const HOW = {
     {
       title: "Buy at the best price",
       text: "Each stock goes through the cheapest of xStocks, Ondo, Backpack and Securitize.",
+    },
+    {
+      title: "Hold it as one fund",
+      text: "The tokens are held at the real fund's weights, so its returns track the original closely.",
     },
   ],
 };

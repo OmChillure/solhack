@@ -101,13 +101,13 @@ export function DashboardPage() {
         dot: '#b4b4ba',
       },
       {
-        id: 'risk',
-        title: 'Check a token before you buy',
-        sub: 'Holders, mint and freeze authority, honeypot flags and liquidity for every token.',
+        id: 'watchlist',
+        title: 'Keep a watchlist',
+        sub: 'Star any stock or token to follow its price. Sign in to keep your list on every device.',
         cta: authenticated
           ? { label: 'Open your watchlist', onClick: () => goTo('assets', 'watchlist') }
           : { label: 'Sign in', onClick: connect },
-        words: ['Holders', 'Mint authority', 'Liquidity', 'Honeypot', 'Freeze authority'],
+        words: ['Microsoft', 'Amazon', 'Coinbase', 'Silver', 'Meta'],
         bg: '#0b1220',
         dot: '#5b8def',
       },

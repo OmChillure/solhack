@@ -4,7 +4,7 @@
  */
 export const SNAPSHOT_AS_OF = "2026-12-07";
 
-export type LandingFund = { slug: string; name: string; tagline: string; holdingsCount: number; change30d: number | null; change90d: number | null; change180d: number | null; change365d: number | null; top: { ticker: string; icon: string | null; weight: number }[] };
+export type LandingFund = { slug: string; name: string; tagline: string; holdingsCount: number; change30d: number | null; change90d: number | null; change180d: number | null; change365d: number | null; top: { ticker: string; symbol: string; icon: string | null; weight: number }[] };
 export type LandingAsset = { id: string; name: string; symbol: string; type: string; image: string | null; price: number | null; change24h: number | null; change7d: number | null; spark: number[] };
 
 export const FUNDS_SNAPSHOT: LandingFund[] = [
@@ -20,26 +20,31 @@ export const FUNDS_SNAPSHOT: LandingFund[] = [
     "top": [
       {
         "ticker": "AAPL",
+        "symbol": "AAPLx",
         "icon": "https://coin-images.coingecko.com/coins/images/55586/large/Ticker_AAPL__Company_Name_Apple_Inc.__size_200x200_2x.png?1746807196",
         "weight": 0.1
       },
       {
         "ticker": "MSFT",
+        "symbol": "MSFTon",
         "icon": "https://coin-images.coingecko.com/coins/images/68625/large/msfton_160x160.png?1756130286",
         "weight": 0.0915
       },
       {
         "ticker": "NVDA",
+        "symbol": "NVDAx",
         "icon": "https://coin-images.coingecko.com/coins/images/55633/large/Ticker_NVDA__Company_Name_NVIDIA_Corp__size_200x200_2x.png?1746862704",
         "weight": 0.0851
       },
       {
         "ticker": "GOOGL",
+        "symbol": "GOOGLon",
         "icon": "https://coin-images.coingecko.com/coins/images/68606/large/googlon_160x160.png?1756130033",
         "weight": 0.0816
       },
       {
         "ticker": "AMZN",
+        "symbol": "AMZNx",
         "icon": "https://coin-images.coingecko.com/coins/images/55590/large/Ticker_AMZN__Company_Name_Amazon.com_Inc.__size_200x200_2x.png?1746809003",
         "weight": 0.0674
       }
@@ -57,26 +62,31 @@ export const FUNDS_SNAPSHOT: LandingFund[] = [
     "top": [
       {
         "ticker": "TSLA",
+        "symbol": "TSLAx",
         "icon": "https://coin-images.coingecko.com/coins/images/55638/large/Ticker_TSLA__Company_Name_Tesla_Inc.__size_200x200_2x.png?1746863299",
         "weight": 0.15
       },
       {
         "ticker": "SPCX",
+        "symbol": "SPCX",
         "icon": "https://coin-images.coingecko.com/coins/images/102173747/large/HbrI04tM_400x400.jpg?1781237061",
         "weight": 0.1249
       },
       {
         "ticker": "CRCL",
+        "symbol": "CRCLx",
         "icon": "https://coin-images.coingecko.com/coins/images/66918/large/CRCLx.png?1751052233",
         "weight": 0.0505
       },
       {
         "ticker": "TWST",
+        "symbol": "TWSTon",
         "icon": "https://coin-images.coingecko.com/coins/images/102179923/large/twston.png?1793357468",
         "weight": 0.0473
       },
       {
         "ticker": "COIN",
+        "symbol": "COINx",
         "icon": "https://coin-images.coingecko.com/coins/images/55602/large/Ticker_COIN__Company_Name_Coinbase__size_200x200_2x.png?1746858187",
         "weight": 0.0464
       }
@@ -94,26 +104,31 @@ export const FUNDS_SNAPSHOT: LandingFund[] = [
     "top": [
       {
         "ticker": "AAPL",
+        "symbol": "AAPLx",
         "icon": "https://coin-images.coingecko.com/coins/images/55586/large/Ticker_AAPL__Company_Name_Apple_Inc.__size_200x200_2x.png?1746807196",
         "weight": 0.1
       },
       {
         "ticker": "NVDA",
+        "symbol": "NVDAx",
         "icon": "https://coin-images.coingecko.com/coins/images/55633/large/Ticker_NVDA__Company_Name_NVIDIA_Corp__size_200x200_2x.png?1746862704",
         "weight": 0.0715
       },
       {
         "ticker": "AMZN",
+        "symbol": "AMZNx",
         "icon": "https://coin-images.coingecko.com/coins/images/55590/large/Ticker_AMZN__Company_Name_Amazon.com_Inc.__size_200x200_2x.png?1746809003",
         "weight": 0.0626
       },
       {
         "ticker": "MSFT",
+        "symbol": "MSFTon",
         "icon": "https://coin-images.coingecko.com/coins/images/68625/large/msfton_160x160.png?1756130286",
         "weight": 0.0616
       },
       {
         "ticker": "GOOGL",
+        "symbol": "GOOGLon",
         "icon": "https://coin-images.coingecko.com/coins/images/68606/large/googlon_160x160.png?1756130033",
         "weight": 0.0579
       }
@@ -131,26 +146,31 @@ export const FUNDS_SNAPSHOT: LandingFund[] = [
     "top": [
       {
         "ticker": "XYZ",
+        "symbol": "XYZon",
         "icon": "https://coin-images.coingecko.com/coins/images/71412/large/xyzon_160x160.png?1767879216",
         "weight": 0.1295
       },
       {
         "ticker": "SHOP",
+        "symbol": "SHOPon",
         "icon": "https://coin-images.coingecko.com/coins/images/68584/large/shopon_160x160.png?1756129783",
         "weight": 0.1256
       },
       {
         "ticker": "META",
+        "symbol": "METAx",
         "icon": "https://coin-images.coingecko.com/coins/images/55628/large/Ticker_META__Company_Name_Meta_Platforms_Inc.__size_200x200_2x.png?1746862467",
         "weight": 0.0758
       },
       {
         "ticker": "AMZN",
+        "symbol": "AMZNx",
         "icon": "https://coin-images.coingecko.com/coins/images/55590/large/Ticker_AMZN__Company_Name_Amazon.com_Inc.__size_200x200_2x.png?1746809003",
         "weight": 0.0656
       },
       {
         "ticker": "HOOD",
+        "symbol": "HOODx",
         "icon": "https://coin-images.coingecko.com/coins/images/55613/large/Ticker_HOOD__Company_Name_Robinhood__size_200x200_2x.png?1746858880",
         "weight": 0.0624
       }
@@ -168,26 +188,31 @@ export const FUNDS_SNAPSHOT: LandingFund[] = [
     "top": [
       {
         "ticker": "TSLA",
+        "symbol": "TSLAx",
         "icon": "https://coin-images.coingecko.com/coins/images/55638/large/Ticker_TSLA__Company_Name_Tesla_Inc.__size_200x200_2x.png?1746863299",
         "weight": 0.15
       },
       {
         "ticker": "SPCX",
+        "symbol": "SPCX",
         "icon": "https://coin-images.coingecko.com/coins/images/102173747/large/HbrI04tM_400x400.jpg?1781237061",
         "weight": 0.1244
       },
       {
         "ticker": "KTOS",
+        "symbol": "KTOSx",
         "icon": "https://xstocks-metadata.backed.fi/logos/tokens/KTOSx.png",
         "weight": 0.0603
       },
       {
         "ticker": "RKLB",
+        "symbol": "RKLBon",
         "icon": "https://coin-images.coingecko.com/coins/images/102172439/large/rklbon_160x160.png?1773419655",
         "weight": 0.0581
       },
       {
         "ticker": "GOOGL",
+        "symbol": "GOOGLon",
         "icon": "https://coin-images.coingecko.com/coins/images/68606/large/googlon_160x160.png?1756130033",
         "weight": 0.0534
       }
@@ -205,26 +230,31 @@ export const FUNDS_SNAPSHOT: LandingFund[] = [
     "top": [
       {
         "ticker": "AAPL",
+        "symbol": "AAPLx",
         "icon": "https://coin-images.coingecko.com/coins/images/55586/large/Ticker_AAPL__Company_Name_Apple_Inc.__size_200x200_2x.png?1746807196",
         "weight": 0.2
       },
       {
         "ticker": "MSFT",
+        "symbol": "MSFTon",
         "icon": "https://coin-images.coingecko.com/coins/images/68625/large/msfton_160x160.png?1756130286",
         "weight": 0.1351
       },
       {
         "ticker": "NVDA",
+        "symbol": "NVDAx",
         "icon": "https://coin-images.coingecko.com/coins/images/55633/large/Ticker_NVDA__Company_Name_NVIDIA_Corp__size_200x200_2x.png?1746862704",
         "weight": 0.1257
       },
       {
         "ticker": "AVGO",
+        "symbol": "AVGOon",
         "icon": "https://coin-images.coingecko.com/coins/images/68601/large/avgoon_160x160.png?1756129937",
         "weight": 0.0586
       },
       {
         "ticker": "AMD",
+        "symbol": "AMDon",
         "icon": "https://coin-images.coingecko.com/coins/images/68589/large/amdon_160x160.png?1756129814",
         "weight": 0.0503
       }
@@ -242,26 +272,31 @@ export const FUNDS_SNAPSHOT: LandingFund[] = [
     "top": [
       {
         "ticker": "AMD",
+        "symbol": "AMDon",
         "icon": "https://coin-images.coingecko.com/coins/images/68589/large/amdon_160x160.png?1756129814",
         "weight": 0.0997
       },
       {
         "ticker": "AVGO",
+        "symbol": "AVGOon",
         "icon": "https://coin-images.coingecko.com/coins/images/68601/large/avgoon_160x160.png?1756129937",
         "weight": 0.0917
       },
       {
         "ticker": "MU",
+        "symbol": "MUon",
         "icon": "https://coin-images.coingecko.com/coins/images/68574/large/muon_160x160.png?1756106401",
         "weight": 0.0774
       },
       {
         "ticker": "INTC",
+        "symbol": "INTCon",
         "icon": "https://coin-images.coingecko.com/coins/images/68557/large/intcon_160x160.png?1756105832",
         "weight": 0.068
       },
       {
         "ticker": "NVDA",
+        "symbol": "NVDAx",
         "icon": "https://coin-images.coingecko.com/coins/images/55633/large/Ticker_NVDA__Company_Name_NVIDIA_Corp__size_200x200_2x.png?1746862704",
         "weight": 0.0648
       }
@@ -279,26 +314,31 @@ export const FUNDS_SNAPSHOT: LandingFund[] = [
     "top": [
       {
         "ticker": "LLY",
+        "symbol": "LLYon",
         "icon": "https://coin-images.coingecko.com/coins/images/68643/large/llyon_160x160.png?1756156107",
         "weight": 0.0638
       },
       {
         "ticker": "XOM",
+        "symbol": "XOMon",
         "icon": "https://coin-images.coingecko.com/coins/images/71421/large/xomon_160x160.png?1767881375",
         "weight": 0.0623
       },
       {
         "ticker": "MU",
+        "symbol": "MUon",
         "icon": "https://coin-images.coingecko.com/coins/images/68574/large/muon_160x160.png?1756106401",
         "weight": 0.0593
       },
       {
         "ticker": "JNJ",
+        "symbol": "JNJon",
         "icon": "https://coin-images.coingecko.com/coins/images/71435/large/jnjon_160x160.png?1767883191",
         "weight": 0.059
       },
       {
         "ticker": "AMD",
+        "symbol": "AMDon",
         "icon": "https://coin-images.coingecko.com/coins/images/68589/large/amdon_160x160.png?1756129814",
         "weight": 0.054
       }
