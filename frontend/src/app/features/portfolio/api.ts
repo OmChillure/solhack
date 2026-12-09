@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
 import { api, qs } from '../../lib/api'
-import type { Range } from '../../lib/constants'
 
 export type HoldingKind = 'stock' | 'cash' | 'crypto'
 
@@ -52,7 +51,7 @@ export const usePortfolio = () =>
     queryFn: () => api<Portfolio>('/api/portfolio'),
   })
 
-export const usePortfolioChart = (days: Range, enabled: boolean) =>
+export const usePortfolioChart = (days: '1' | '7' | '30' | '90' | '180' | '365' | 'max', enabled: boolean) =>
   useQuery({
     queryKey: ['portfolio', 'chart', days],
     enabled,

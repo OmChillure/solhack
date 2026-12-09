@@ -55,11 +55,11 @@ function overall(checks: Check[]): keyof typeof LEVEL_LABEL {
 const ICON: Record<Level, string> = { ok: '✓', info: 'i', warn: '!', bad: '✕' }
 const CHECK_ICON: Record<Level, string> = { ok: 'text-good-text', info: 'text-fg-2', warn: 'text-accent-text', bad: 'text-bad-text' }
 const RISK = {
-  low: 'text-good-text border-[color-mix(in_srgb,var(--good)_50%,transparent)]',
-  medium: 'text-accent-text border-[rgba(61,123,240,0.45)]',
-  high: 'text-bad-text border-[color-mix(in_srgb,var(--bad)_55%,transparent)]',
+  low: 'text-good-text bg-[color-mix(in_srgb,var(--good)_16%,transparent)]',
+  medium: 'text-accent-text bg-[rgba(61,123,240,0.14)]',
+  high: 'text-bad-text bg-[color-mix(in_srgb,var(--bad)_16%,transparent)]',
 } as const
-const box = 'grid gap-3 content-start py-4 px-[18px] border border-hair rounded-[6px] bg-surface'
+const box = 'grid gap-3 content-start py-4 border-t border-hair first:border-t-0 first:pt-0'
 const boxHead = 'flex items-center justify-between gap-3 [&_h3]:text-[15px] [&_h3]:font-semibold'
 
 export function TokenInsights({ tokenId }: { tokenId: string }) {
@@ -72,11 +72,11 @@ export function TokenInsights({ tokenId }: { tokenId: string }) {
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 max-tablet:grid-cols-1">
+      <div className="grid grid-cols-2 gap-x-8 max-tablet:grid-cols-1 [&>section]:border-t-0 [&>section]:pt-0 max-tablet:[&>section+section]:border-t max-tablet:[&>section+section]:pt-4">
         <section className={box}>
           <div className={boxHead}>
             <h3>Risk</h3>
-            {profile.data && <span className={cx('py-[2px] px-2 rounded-[4px] border text-[12px] font-medium', RISK[level])}>{LEVEL_LABEL[level]}</span>}
+            {profile.data && <span className={cx('py-[2px] px-[9px] rounded-full text-[12px] font-medium', RISK[level])}>{LEVEL_LABEL[level]}</span>}
           </div>
 
           {profile.isError ? (

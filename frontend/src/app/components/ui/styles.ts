@@ -131,18 +131,19 @@ export const assetName = 'font-medium'
 export const assetSub = 'flex items-center gap-[6px] text-[12px] text-fg-3'
 
 // ── badges & chips ──
-const badgeBorder: Record<string, string> = {
-  stock: 'border-[color-mix(in_srgb,var(--series-1)_55%,transparent)] text-fg-2',
-  etf: 'border-[color-mix(in_srgb,var(--series-2)_55%,transparent)] text-fg-2',
-  commodity: 'border-[color-mix(in_srgb,var(--series-3)_55%,transparent)] text-fg-2',
-  best: 'border-[rgba(61,123,240,0.45)] text-accent-text',
-  solana: 'border-[color-mix(in_srgb,#9b7bff_60%,transparent)] text-sol-text',
-  ethereum: 'border-[color-mix(in_srgb,#8a92b2_60%,transparent)] text-eth-text',
+const badgeFill: Record<string, string> = {
+  stock: 'bg-[color-mix(in_srgb,var(--series-1)_16%,transparent)] text-fg-2',
+  etf: 'bg-[color-mix(in_srgb,var(--series-2)_16%,transparent)] text-fg-2',
+  commodity: 'bg-[color-mix(in_srgb,var(--series-3)_18%,transparent)] text-fg-2',
+  best: 'bg-[rgba(61,123,240,0.14)] text-accent-text',
+  solana: 'bg-[color-mix(in_srgb,#9b7bff_16%,transparent)] text-sol-text',
+  ethereum: 'bg-[color-mix(in_srgb,#8a92b2_18%,transparent)] text-eth-text',
 }
+/** A small filled pill: type, chain or "Most for your money". */
 export const badge = (kind?: string) =>
   cx(
-    'inline-block py-px px-[6px] rounded-[4px] border text-[10px] uppercase tracking-[0.06em]',
-    (kind && badgeBorder[kind]) || 'border-hair text-fg-2',
+    'inline-block py-[2px] px-[7px] rounded-full text-[10px] font-medium uppercase tracking-[0.06em] whitespace-nowrap',
+    (kind && badgeFill[kind]) || 'bg-surface-3 text-fg-2',
   )
 export const chip = (sol = false) =>
   cx('py-[2px] px-2 rounded-[6px] text-[11px] whitespace-nowrap', sol ? 'text-sol-text bg-[rgba(153,69,255,0.16)]' : 'bg-surface-3 text-fg-2')

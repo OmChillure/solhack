@@ -1,5 +1,6 @@
 import { APP_URL } from "../../config/links";
 import { TapeMark } from "../TapeMark";
+import { LogoDrag } from "../landing/LogoDrag";
 
 export default function Masthead() {
   return (
@@ -36,10 +37,12 @@ export default function Masthead() {
               aria-label="Tape, back to top"
             >
               <span className="flex items-center gap-[0.24em] text-[24px]">
-                <TapeMark />
-                <span className="font-wordmark text-[24px] font-extrabold [font-synthesis:none] text-[#0a0a0b] tracking-[-0.03em] normal-case leading-none whitespace-nowrap mr-0 relative -top-[0.06em]">
-                  tape.
-                </span>
+                <LogoDrag>
+                  <TapeMark />
+                </LogoDrag>
+              <span className="font-wordmark text-[24px] font-extrabold [font-synthesis:none] text-[#0a0a0b] tracking-[-0.03em] normal-case leading-none whitespace-nowrap mr-0 relative -top-[0.06em]">
+                tape.
+              </span>
               </span>
             </a>
             <nav className="navlinks" aria-label="Primary">

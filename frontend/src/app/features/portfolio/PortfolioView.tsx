@@ -1,239 +1,448 @@
-import { useMemo, useState } from 'react'
-import { PriceChart } from '../../components/charts/PriceChart'
-import { AssetIcon, CopyButton, Segmented, StatTile } from '../../components/ui/bits'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { TapeAvatar } from '../../components/TapeAvatar'
+import { AssetIcon, CopyButton } from '../../components/ui/bits'
 import { Change } from '../../components/ui/Change'
 import { ErrorNote } from '../../components/ui/ErrorNote'
-import { asset, assetName, assetSub, badge, cx, detailSection, muted, num, panel, sectionHead, skelBlock, small, tbl, tblWrap, thNum, tiles } from '../../components/ui/styles'
-import { RANGES, type Range } from '../../lib/constants'
-import { pct, shortAddr, timeAgo, usdCompact, usdPrice } from '../../lib/format'
-import { ISSUER_LABEL } from '../funds/format'
-import { AllocationBar } from '../funds/parts'
-import type { IssuerId } from '../funds/api'
-import { usePortfolio, usePortfolioChart, type Holding, type HoldingKind } from './api'
+import { badge, cx, muted, panel, panelFlush, skelBlock, small } from '../../components/ui/styles'
+import { useRwaMarkets } from '../../hooks/queries'
+import { shortAddr, timeAgo, usdCompact } from '../../lib/format'
+import { useFunds, type FundTop } from '../funds/api'
+import { usePortfolio, usePortfolioChart, type Holding } from './api'
+import { DEMO_ON, DEMO_ROWS, demoSeries } from './demo'
+import { WithdrawDialog } from './WithdrawDialog'
+import { NetWorthCard } from './NetWorth'
+
+export const PORTFOLIO_PERIODS = [
+  { key: '1', label: '1D', long: '24 hours' },
+  { key: '7', label: '1W', long: '1 week' },
+  { key: '30', label: '1M', long: '1 month' },
+  { key: '90', label: '3M', long: '3 months' },
+  { key: '180', label: '6M', long: '6 months' },
+  { key: '365', label: '1Y', long: '1 year' },
+  { key: 'max', label: 'All', long: 'all time' },
+] as const
+export type PortfolioPeriod = (typeof PORTFOLIO_PERIODS)[number]['key']
+const PERIOD_WORDS: Record<PortfolioPeriod, string> = { '1': 'today', '7': 'this week', '30': 'this month', '90': 'past 3 months', '180': 'past 6 months', '365': 'past year', max: 'all time' }
+
+export type Sector = 'fund' | 'stock' | 'etf' | 'commodity' | 'crypto' | 'cash'
+const SECTORS: { id: Sector; label: string; color: string }[] = [
+  { id: 'fund', label: 'Funds', color: 'var(--tape-ink, #3d3e43)' },
+  { id: 'stock', label: 'Stocks', color: 'var(--series-1)' },
+  { id: 'etf', label: 'ETFs', color: 'var(--series-3)' },
+  { id: 'commodity', label: 'Commodities', color: '#c99a2e' },
+  { id: 'crypto', label: 'Crypto', color: '#8b7cf6' },
+  { id: 'cash', label: 'Cash', color: '#b4b5bc' },
+]
+const SECTOR_LABEL = Object.fromEntries(SECTORS.map((s) => [s.id, s.label])) as Record<Sector, string>
+
+/** One line of the portfolio, whether from the wallet or the demo. */
+export interface Row {
+  id: string
+  name: string
+  symbol: string
+  ticker: string | null
+  icon: string | null
+  sector: Sector
+  value: number
+  change24h: number | null
+  /** What it's up or down against what was paid; null for cash or tokens sent in. */
+  pnl: number | null
+  coinId?: string | null
+  /** The token's Solana mint, for withdrawals; absent in the demo. */
+  mint?: string
+  /** For a fund: its biggest holdings, whose logos stand in for one. */
+  fundTop?: FundTop[]
+}
 
 const usd = (v: number) =>
   Math.abs(v) >= 1e6 ? usdCompact(v) : v.toLocaleString('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const signed = (v: number) => `${v > 0.005 ? '+' : v < -0.005 ? '−' : ''}${usd(Math.abs(v))}`
 
-/** Chart axis and tooltip: $837.2K for big values, cents for small ones. */
-const chartUsd = (v: number) => (Math.abs(v) >= 10_000 ? usdCompact(v) : usd(v))
 
-/** "+$1,234.56" / "−$12.00", coloured by sign; the sign carries the meaning, colour only repeats it. */
-function Signed({ value, className }: { value: number | null | undefined; className?: string }) {
-  if (value === null || value === undefined || !Number.isFinite(value)) return <span className={cx('text-fg-2', className)}>—</span>
-  const tone = value > 0.005 ? 'text-good-text' : value < -0.005 ? 'text-bad-text' : 'text-fg-2'
-  return <span className={cx('tabular-nums whitespace-nowrap', tone, className)}>{`${value > 0.005 ? '+' : value < -0.005 ? '−' : ''}${usd(Math.abs(value))}`}</span>
-}
-
-const KIND_LABEL: Record<HoldingKind, string> = { stock: 'Stocks', crypto: 'Crypto', cash: 'Cash' }
-
-/** Unrealized P&L as a share of what the holding cost. */
-const pnlPct = (h: Holding) => (h.unrealizedPnl !== null && h.value - h.unrealizedPnl > 0 ? (h.unrealizedPnl / (h.value - h.unrealizedPnl)) * 100 : null)
-
-/** The user's Tape wallet: what it holds, what it's worth, and how it has done. Prices and P&L from CoinGecko. */
+/** The signed-in user's Tape wallet: what it's worth, how it has done, what it holds. Prices from CoinGecko. */
 export function PortfolioView({ onOpenCoin }: { onOpenCoin: (id: string) => void }) {
   const portfolio = usePortfolio()
-  const [days, setDays] = useState<Range>('30')
+  const [period, setPeriod] = useState<PortfolioPeriod>('30')
+  const [receive, setReceive] = useState(false)
+  const [withdraw, setWithdraw] = useState(false)
   const p = portfolio.data
-  const chart = usePortfolioChart(days, !!p && p.totalValue > 0)
+  const markets = useRwaMarkets(undefined, 'market_cap_desc')
+  const funds = useFunds()
+  const chart = usePortfolioChart(period, !DEMO_ON && !!p && p.totalValue > 0)
 
-  const split = useMemo(() => {
-    if (!p || p.totalValue <= 0) return []
-    const by = new Map<HoldingKind, number>()
-    for (const h of p.holdings) by.set(h.kind, (by.get(h.kind) ?? 0) + h.value)
-    return (['stock', 'crypto', 'cash'] as const).filter((k) => by.get(k)).map((k) => ({ kind: k, weight: by.get(k)! / p.totalValue }))
-  }, [p])
+  // Ticker → the asset's type and icon, to sort stock tokens into stocks, ETFs and commodities.
+  const byTicker = useMemo(() => {
+    const m = new Map<string, { type: Sector; image: string; name: string }>()
+    for (const page of markets.data?.pages ?? []) for (const a of page) if (!m.has(a.symbol.toUpperCase())) m.set(a.symbol.toUpperCase(), { type: a.asset_type, image: a.image, name: a.name })
+    return m
+  }, [markets.data])
 
-  const rangeChange = useMemo(() => {
-    const s = chart.data?.series
-    if (!s || s.length < 2) return null
-    const first = s[0]![1]
-    const last = s[s.length - 1]![1]
-    return { usd: last - first, pct: first > 0 ? (last / first - 1) * 100 : null }
-  }, [chart.data])
+  const rows: Row[] = useMemo(() => {
+    const fundTop = (name: string) => funds.data?.funds.find((f) => f.name === name)?.top
+    if (DEMO_ON) return DEMO_ROWS.map((r) => ({ ...r, fundTop: r.sector === 'fund' ? fundTop(r.name) : undefined, icon: r.ticker ? (byTicker.get(r.ticker)?.image ?? null) : r.sector === 'cash' ? 'https://coin-images.coingecko.com/coins/images/6319/large/usdc.png' : null }))
+    return (p?.holdings ?? []).map((h: Holding) => {
+      const known = h.ticker ? byTicker.get(h.ticker.toUpperCase()) : undefined
+      const sector: Sector = h.kind === 'cash' ? 'cash' : h.kind === 'crypto' ? 'crypto' : (known?.type ?? 'stock')
+      return { id: h.mint, name: h.name, symbol: h.symbol, ticker: h.ticker, icon: h.icon ?? known?.image ?? null, sector, value: h.value, change24h: h.change24h, pnl: h.kind === 'cash' ? null : h.unrealizedPnl, coinId: h.coinId, mint: h.mint }
+    })
+  }, [p, byTicker, funds.data])
 
-  if (portfolio.isError) return <ErrorNote error={portfolio.error} what="Your portfolio" onRetry={() => portfolio.refetch()} />
-  if (!p)
+  const total = rows.reduce((s, r) => s + r.value, 0)
+  const series = DEMO_ON ? demoSeries(period, total) : (chart.data?.series ?? [])
+  const wallet = p?.wallet ?? null
+
+  if (portfolio.isError && !DEMO_ON) return <ErrorNote error={portfolio.error} what="Your portfolio" onRetry={() => portfolio.refetch()} />
+  if (!p && !DEMO_ON)
     return (
       <section className="grid gap-5" aria-busy="true" aria-label="Portfolio">
         <div className={skelBlock('sm')} />
-        <div className={tiles}>
-          {Array.from({ length: 4 }, (_, i) => (
-            <StatTile key={i} label="" value="" loading />
-          ))}
-        </div>
         <div className={skelBlock('tall')} />
       </section>
     )
 
-  const rangeLabel = RANGES.find((r) => r.value === days)?.label ?? ''
-  const stocks = p.holdings.filter((h) => h.kind === 'stock').length
-
   return (
-    <section className="grid grid-cols-[minmax(0,1fr)] gap-6 min-w-0 animate-fade" aria-label="Portfolio">
-      <header className="grid gap-1">
-        <h2 className="text-[20px] font-semibold tracking-[-0.01em]">Portfolio</h2>
-        <p className={cx(muted, small, 'm-0 flex flex-wrap items-center gap-x-2 gap-y-1')}>
-          <span>Your Tape wallet on Solana</span>
-          <code title={p.wallet}>{shortAddr(p.wallet, 4, 4)}</code>
-          <CopyButton text={p.wallet} label="Copy" />
-          {p.updatedAt && <span>· prices updated {timeAgo(p.updatedAt)}</span>}
-        </p>
-      </header>
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-5 min-w-0 animate-fade" aria-label="Portfolio">
+      {DEMO_ON && (
+        <div data-note className="rounded-[12px] bg-[rgba(61,123,240,0.10)] px-4 py-3 text-[13px] text-accent-text" role="status">
+          <b>Demo data.</b> Made-up holdings to preview this page. Remove <code>demo=1</code> from the address to see your wallet.
+        </div>
+      )}
 
-      {p.holdings.length === 0 ? (
-        <EmptyWallet wallet={p.wallet} />
-      ) : (
-        <>
-          <div className="grid gap-1">
-            <span className="text-[38px] font-semibold tracking-[-0.02em] tabular-nums max-phone:text-[30px]">{usd(p.totalValue)}</span>
-            <span className="flex flex-wrap items-baseline gap-2 text-[14px]">
-              <Signed value={p.change24h.usd} />
-              <Change value={p.change24h.pct} />
-              <span className={muted}>today</span>
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <TapeAvatar address={wallet ?? (DEMO_ON ? 'demo-vault' : null)} size={44} />
+          <div className="flex flex-col items-start gap-[2px] min-w-0">
+            <VaultName id={wallet ?? 'demo'} fallback={wallet ? shortAddr(wallet, 4, 4) : 'Demo vault'} />
+            <span className={cx(muted, small, 'flex items-center gap-1')}>
+              {wallet ? <span className="font-mono">{shortAddr(wallet, 4, 4)}</span> : 'Tape wallet'}
+              {wallet && <CopyButton text={wallet} label="Copy address" />}
+              <span>· Solana{p?.updatedAt && !DEMO_ON ? ` · prices updated ${timeAgo(p.updatedAt)}` : ''}</span>
             </span>
           </div>
+        </div>
+      </header>
 
-          <div className={cx(tiles, '[&_[data-tile-value]]:text-[19px]')}>
-            <StatTile
-              label="Profit / loss on holdings"
-              value={<Signed value={p.pnl?.unrealized} />}
-              sub="What you hold now vs. what you paid"
-            />
-            <StatTile label="Realized profit / loss" value={<Signed value={p.pnl?.realized} />} sub="From everything you've sold" />
-            <StatTile
-              label={`Change, ${rangeLabel}`}
-              value={chart.isPending ? <span className={muted}>…</span> : <Signed value={rangeChange?.usd} />}
-              sub={rangeChange?.pct != null ? pct(rangeChange.pct) : undefined}
-            />
-            <StatTile label="Holdings" value={String(p.holdings.length)} sub={`${stocks} stock token${stocks === 1 ? '' : 's'}`} />
+      <NetWorthCard
+        total={total}
+        series={series}
+        periods={PORTFOLIO_PERIODS}
+        period={period}
+        onPeriod={setPeriod}
+        periodWords={PERIOD_WORDS[period]}
+        loading={!DEMO_ON && chart.isLoading}
+        actions={
+          <>
+            <ActionTile label="Receive" onClick={() => setReceive(true)} disabled={!wallet}>
+            <path d="M12 4v14M6 12l6 6 6-6" />
+          </ActionTile>
+          <ActionTile label="Withdraw" onClick={() => setWithdraw(true)} disabled={!DEMO_ON && !rows.some((r) => r.symbol === 'USDC' && r.value > 0)}>
+            <path d="M12 20V6M6 12l6-6 6 6" />
+          </ActionTile>
+          </>
+        }
+        empty={
+          total > 0 ? undefined : (
+            <span className="flex flex-wrap items-center gap-3 text-[14px] text-fg-3">
+              No data yet.
+              <button type="button" onClick={() => setReceive(true)} disabled={!wallet} className="h-8 px-3 rounded-full border-0 bg-tape-ink text-[13px] font-semibold text-white cursor-pointer hover:opacity-90 disabled:opacity-50">
+                Deposit
+              </button>
+            </span>
+          )
+        }
+      />
+
+      {total > 0 && (
+        <>
+          <Breakdown rows={rows} total={total} />
+          <div className="grid grid-cols-2 gap-5 items-start max-[1099px]:grid-cols-1">
+            <TopHoldings rows={rows} total={total} onOpenCoin={onOpenCoin} />
+            <HeatMap rows={rows} />
           </div>
-
-          <section className={cx(panel, detailSection)} aria-label="Value over time">
-            <div className={sectionHead}>
-              <h3>Value</h3>
-              <Segmented<Range> variant="tabs" label="Chart range" value={days} onChange={setDays} options={RANGES.map((r) => ({ ...r }))} />
-            </div>
-            {chart.isError ? (
-              <ErrorNote error={chart.error} what="Value history" onRetry={() => chart.refetch()} />
-            ) : chart.isPending ? (
-              <div className={skelBlock()} />
-            ) : (
-              <>
-                <PriceChart series={chart.data.series} label="Your current holdings, valued at each day's prices (USD)" format={chartUsd} valueLabel="Value" />
-                {chart.data.coverage < 0.99 && (
-                  <p className={cx(muted, small, 'm-0')}>
-                    {pct((1 - chart.data.coverage) * 100, 0).replace('+', '')} of the wallet has no price history and is counted at today's value.
-                  </p>
-                )}
-              </>
-            )}
-          </section>
-
-          <section className={cx(panel, 'grid gap-3')} aria-label="Allocation">
-            <div className={sectionHead}>
-              <h3>Allocation</h3>
-              <span className={cx(muted, small)}>{split.map((s) => `${KIND_LABEL[s.kind]} ${pct(s.weight * 100, 0).replace('+', '')}`).join(' · ')}</span>
-            </div>
-            <AllocationBar items={p.holdings.map((h) => ({ ticker: h.ticker ?? h.symbol, weight: h.value / p.totalValue }))} total={p.holdings.length} show={6} tall />
-          </section>
-
-          <section className={detailSection} aria-label="Holdings">
-            <div className={sectionHead}>
-              <h3>Holdings</h3>
-              {p.hidden > 0 && <span className={cx(muted, small)}>{p.hidden} tokens worth under a cent or without a price are hidden</span>}
-            </div>
-            <div className={cx(tblWrap, 'border border-hair rounded-[10px]')}>
-              <table className={tbl({ click: true })}>
-                <thead>
-                  <tr>
-                    <th>Asset</th>
-                    <th className={thNum}>Price</th>
-                    <th className={thNum}>24h</th>
-                    <th className={thNum}>Amount</th>
-                    <th className={thNum}>Value</th>
-                    <th className={thNum} title="Average price you paid, from your swaps">
-                      Avg buy
-                    </th>
-                    <th className={thNum} title="What you hold now vs. what you paid for it">
-                      Profit / loss
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {p.holdings.map((h) => (
-                    <HoldingRow key={h.mint} h={h} total={p.totalValue} onOpen={h.coinId ? () => onOpenCoin(h.coinId!) : undefined} />
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <p className={cx(muted, small, 'm-0')}>
-              Prices, profit and loss from CoinGecko. Profit and loss count your swaps on Solana; a token sent to the wallet has no buy price.
-            </p>
-          </section>
         </>
+      )}
+
+      {receive && wallet && <ReceiveDialog wallet={wallet} onClose={() => setReceive(false)} />}
+      {withdraw && <WithdrawDialog demo={DEMO_ON} onClose={() => setWithdraw(false)} />}
+    </section>
+  )
+}
+
+const nameKey = (id: string) => `tape:vault-name:${id}`
+
+/** The vault's name: click it to edit in place (Enter or clicking away saves, Escape cancels). Kept in this browser. */
+function VaultName({ id, fallback }: { id: string; fallback: string }) {
+  const [name, setName] = useState(() => localStorage.getItem(nameKey(id)) ?? '')
+  const [draft, setDraft] = useState<string | null>(null)
+  useEffect(() => setName(localStorage.getItem(nameKey(id)) ?? ''), [id])
+
+  const save = () => {
+    if (draft === null) return
+    const v = draft.trim().slice(0, 32)
+    if (v) localStorage.setItem(nameKey(id), v)
+    else localStorage.removeItem(nameKey(id))
+    setName(v)
+    setDraft(null)
+  }
+
+  if (draft !== null)
+    return (
+      <input
+        autoFocus
+        value={draft}
+        maxLength={32}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={save}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') save()
+          if (e.key === 'Escape') setDraft(null)
+        }}
+        onFocus={(e) => e.currentTarget.select()}
+        placeholder={fallback}
+        aria-label="Vault name"
+        className="w-[260px] max-w-full h-8 -ml-2 px-2 rounded-[8px] border border-hair-strong bg-surface text-[17px] font-semibold text-fg outline-none placeholder:text-fg-3"
+      />
+    )
+  return (
+    <button
+      type="button"
+      onClick={() => setDraft(name)}
+      title="Rename"
+      aria-label={`Vault name: ${name || fallback}. Click to rename`}
+      className="group/name inline-flex items-center gap-2 h-8 -ml-2 px-2 rounded-[8px] border-0 bg-transparent text-[17px] font-semibold text-fg cursor-text hover:bg-surface-2"
+    >
+      <span className="truncate whitespace-nowrap max-w-[min(60vw,360px)]">{name || fallback}</span>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-fg-3 opacity-60 group-hover/name:opacity-100" aria-hidden="true">
+        <path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" />
+      </svg>
+    </button>
+  )
+}
+
+function ActionTile({ label, onClick, disabled, children }: { label: string; onClick?: () => void; disabled?: boolean; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={cx(
+        'relative grid content-between justify-items-start w-[96px] h-[72px] p-3 rounded-[14px] border-0 bg-surface-2 text-[14px] font-medium text-fg transition-colors',
+        disabled ? 'cursor-not-allowed text-fg-3' : 'cursor-pointer hover:bg-surface-3 active:scale-[0.98]',
+      )}
+    >
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        {children}
+      </svg>
+      {label}
+    </button>
+  )
+}
+
+/** What the wallet holds by kind: funds, stocks, ETFs, commodities, crypto and cash. */
+function Breakdown({ rows, total }: { rows: Row[]; total: number }) {
+  const parts = SECTORS.map((s) => ({ ...s, value: rows.filter((r) => r.sector === s.id).reduce((a, r) => a + r.value, 0) })).filter((s) => s.value > 0)
+  return (
+    <section className={cx(panel, 'grid gap-5')} aria-label="Breakdown">
+      <h3 className="m-0 text-[15px] font-semibold">Breakdown</h3>
+      <div className="flex h-3 gap-[3px]" role="img" aria-label={parts.map((s) => `${s.label} ${((s.value / total) * 100).toFixed(1)}%`).join(', ')}>
+        {parts.map((s) => (
+          <span key={s.id} className="h-full rounded-full first:rounded-l-full last:rounded-r-full" style={{ width: `${(s.value / total) * 100}%`, background: s.color }} />
+        ))}
+      </div>
+      <dl className="m-0 grid grid-cols-3 gap-x-6 gap-y-4 max-tablet:grid-cols-2">
+        {parts.map((s) => (
+          <div key={s.id} className="flex items-start gap-[10px] min-w-0">
+            <span className="mt-[6px] w-[9px] h-[9px] rounded-full shrink-0" style={{ background: s.color }} aria-hidden="true" />
+            <div className="grid min-w-0">
+              <dt className="text-[14px] font-medium">{s.label}</dt>
+              <dd className="m-0 flex items-baseline gap-2 text-[13px] tabular-nums">
+                <span>{usd(s.value)}</span>
+                <span className="text-fg-3">{((s.value / total) * 100).toFixed(1)}%</span>
+              </dd>
+            </div>
+          </div>
+        ))}
+      </dl>
+    </section>
+  )
+}
+
+function TopHoldings({ rows, total, onOpenCoin }: { rows: Row[]; total: number; onOpenCoin: (id: string) => void }) {
+  const [all, setAll] = useState(false)
+  const sorted = [...rows].sort((a, b) => b.value - a.value)
+  const shown = all ? sorted : sorted.slice(0, 6)
+  return (
+    <section className={cx(panelFlush, 'min-w-0')} aria-label="Top holdings">
+      <div className="flex items-center gap-2 px-5 py-4">
+        <h3 className="m-0 text-[15px] font-semibold">Top holdings</h3>
+        <span className="min-w-[24px] h-[22px] px-[7px] grid place-items-center rounded-full bg-surface-3 text-[12px] font-medium tabular-nums text-fg-2">{rows.length}</span>
+      </div>
+      <ul className="m-0 p-0 list-none border-t border-hair">
+        {shown.map((r) => {
+          const open = r.coinId ? () => onOpenCoin(r.coinId!) : undefined
+          return (
+            <li key={r.id} className="border-b border-hair last:border-b-0">
+              <div
+                className={cx('flex items-center gap-3 px-5 py-3', open && 'cursor-pointer hover:bg-surface-2')}
+                onClick={open}
+                onKeyDown={(e) => open && (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), open())}
+                tabIndex={open ? 0 : undefined}
+                role={open ? 'button' : undefined}
+              >
+                {r.fundTop?.length ? <FundLogo top={r.fundTop} /> : <AssetIcon src={r.icon} name={r.name} size={32} />}
+                <div className="grid min-w-0 flex-1">
+                  <span className="text-[14px] font-medium truncate">{r.name}</span>
+                  <span className="flex items-center gap-[6px] text-[12px] text-fg-3">
+                    {r.symbol}
+                    <span className={badge()}>{SECTOR_LABEL[r.sector]}</span>
+                  </span>
+                </div>
+                <div className="grid justify-items-end">
+                  <span className="text-[14px] font-semibold tabular-nums">{usd(r.value)}</span>
+                  <span className="flex items-baseline gap-2 text-[12px] tabular-nums">
+                    <span className="text-fg-3">{((r.value / total) * 100).toFixed(1)}%</span>
+                    {r.sector !== 'cash' && <Change value={r.change24h} />}
+                  </span>
+                </div>
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+      {rows.length > 6 && (
+        <button
+          type="button"
+          aria-expanded={all}
+          onClick={() => setAll((v) => !v)}
+          className="flex w-full items-center justify-center gap-2 h-12 border-0 border-t border-hair bg-transparent text-[13px] font-medium text-fg-2 cursor-pointer hover:bg-surface-2 hover:text-fg"
+        >
+          {all ? 'Show top 6' : `Show all ${rows.length}`}
+        </button>
       )}
     </section>
   )
 }
 
-function HoldingRow({ h, total, onOpen }: { h: Holding; total: number; onOpen?: () => void }) {
-  // A dollar is a dollar: profit and loss on stablecoins is noise.
-  const cash = h.kind === 'cash'
-  const gain = cash ? null : pnlPct(h)
+/** A fund's mark: its three biggest holdings' logos, clustered in one 32px spot. */
+function FundLogo({ top }: { top: FundTop[] }) {
+  const [a, b, c] = top
+  const at = 'absolute rounded-full ring-2 ring-surface'
   return (
-    <tr
-      onClick={onOpen}
-      onKeyDown={(e) => onOpen && (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onOpen())}
-      tabIndex={onOpen ? 0 : undefined}
-      aria-label={onOpen ? `Open ${h.name}` : undefined}
-    >
-      <td>
-        <div className={asset}>
-          <AssetIcon src={h.icon} name={h.symbol} size={28} />
-          <div className="min-w-0">
-            <div className={assetName}>{h.name}</div>
-            <div className={assetSub}>
-              {h.symbol}
-              {h.kind === 'stock' && h.issuer && <span className={badge('stock')}>{ISSUER_LABEL[h.issuer as IssuerId] ?? h.issuer}</span>}
-              {h.kind === 'cash' && <span className={badge()}>Cash</span>}
-            </div>
-          </div>
-        </div>
-      </td>
-      <td className={num}>{usdPrice(h.price)}</td>
-      <td className={num}>
-        <Change value={h.change24h} />
-      </td>
-      <td className={cx(num, muted)}>{h.amount.toLocaleString('en-US', { maximumSignificantDigits: 6 })}</td>
-      <td className={num}>
-        <div className="font-semibold">{usd(h.value)}</div>
-        <div className={cx(small, 'text-fg-3')}>{pct((h.value / total) * 100, 1).replace('+', '')}</div>
-      </td>
-      <td className={cx(num, muted)}>{h.avgBuyPrice === null || cash ? '—' : usdPrice(h.avgBuyPrice)}</td>
-      <td className={num}>
-        <Signed value={cash ? null : h.unrealizedPnl} className="block" />
-        {gain !== null && (
-          <span className={small}>
-            <Change value={gain} />
-          </span>
-        )}
-      </td>
-    </tr>
+    <span className="relative block w-8 h-8 shrink-0" aria-hidden="true">
+      {a && <span className={cx(at, 'left-0 top-0')}><AssetIcon src={a.icon} name={a.ticker} size={19} /></span>}
+      {b && <span className={cx(at, 'right-0 top-[3px]')}><AssetIcon src={b.icon} name={b.ticker} size={16} /></span>}
+      {c && <span className={cx(at, 'left-[9px] bottom-0')}><AssetIcon src={c.icon} name={c.ticker} size={17} /></span>}
+    </span>
   )
 }
 
-function EmptyWallet({ wallet }: { wallet: string }) {
+/* ── gainers and losers ── */
+
+type Tile = { r: Row; x: number; y: number; w: number; h: number }
+
+/** Squarified treemap: rows of tiles laid along the shorter side, keeping tiles close to square. */
+function squarify(items: { r: Row; v: number }[], x: number, y: number, w: number, h: number): Tile[] {
+  const out: Tile[] = []
+  let rest = [...items]
+  while (rest.length) {
+    const short = Math.min(w, h)
+    const sum = rest.reduce((a, i) => a + i.v, 0)
+    const scale = (w * h) / sum
+    let row: typeof rest = []
+    let best = Infinity
+    for (const it of rest) {
+      const next = [...row, it]
+      const s = next.reduce((a, i) => a + i.v * scale, 0)
+      const worst = Math.max(...next.map((i) => Math.max((short * short * i.v * scale) / (s * s), (s * s) / (short * short * i.v * scale))))
+      if (worst > best) break
+      best = worst
+      row = next
+    }
+    const rowArea = row.reduce((a, i) => a + i.v * scale, 0)
+    const thick = rowArea / short
+    let off = 0
+    for (const it of row) {
+      const len = (it.v * scale) / thick
+      out.push(w >= h ? { r: it.r, x, y: y + off, w: thick, h: len } : { r: it.r, x: x + off, y, w: len, h: thick })
+      off += len
+    }
+    if (w >= h) {
+      x += thick
+      w -= thick
+    } else {
+      y += thick
+      h -= thick
+    }
+    rest = rest.slice(row.length)
+  }
+  return out
+}
+
+/** Today's movers, sized by what you hold and coloured by how far they moved. */
+function HeatMap({ rows }: { rows: Row[] }) {
+  const movers = rows.filter((r) => r.sector !== 'cash' && r.value > 0).sort((a, b) => b.value - a.value)
+  const W = 100
+  const H = 64
+  const tiles = squarify(movers.map((r) => ({ r, v: r.value })), 0, 0, W, H)
+  const [hover, setHover] = useState<string | null>(null)
+  useEffect(() => setHover(null), [rows])
+  const shade = (c: number | null) => {
+    if (c == null) return 'var(--surface-2)'
+    const k = Math.min(1, Math.abs(c) / 4)
+    return c >= 0 ? `color-mix(in srgb, var(--good) ${22 + k * 58}%, var(--surface))` : `color-mix(in srgb, var(--bad) ${22 + k * 58}%, var(--surface))`
+  }
   return (
-    <section className={cx(panel, 'grid justify-items-start gap-3 py-8')}>
-      <h3 className="text-[18px] font-semibold">Your wallet is empty</h3>
-      <p className={cx(muted, 'm-0 max-w-[60ch]')}>
-        Send SOL or USDC on Solana to your Tape wallet, then buy stock tokens from Assets or copy a fund. Your holdings, their value over time and your
-        profit and loss show up here.
-      </p>
-      <div className="flex flex-wrap items-center gap-2">
-        <code className="py-1 px-2 rounded-[6px] bg-surface-3 text-[13px] break-all">{wallet}</code>
-        <CopyButton text={wallet} label="Copy address" />
+    <section className={cx(panel, 'grid gap-4')} aria-label="Gainers and losers">
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="m-0 text-[15px] font-semibold">Gainers &amp; losers</h3>
+        <span className={cx(muted, small)}>24h</span>
+      </div>
+      <div className="relative w-full aspect-[100/64] overflow-hidden rounded-[10px]">
+        {tiles.map((t) => {
+          const c = t.r.change24h
+          const moved = c != null ? t.r.value - t.r.value / (1 + c / 100) : null
+          const big = t.w > 16 && t.h > 12
+          return (
+            <div
+              key={t.r.id}
+              className={cx('absolute grid place-content-center text-center p-1 border-2 border-surface transition-[filter] duration-150 cursor-default', hover === t.r.id && 'brightness-95')}
+              style={{ left: `${t.x}%`, top: `${(t.y / H) * 100}%`, width: `${t.w}%`, height: `${(t.h / H) * 100}%`, background: shade(c), borderRadius: 10 }}
+              onPointerEnter={() => setHover(t.r.id)}
+              onPointerLeave={() => setHover(null)}
+              title={`${t.r.name}: ${c == null ? 'no change data' : `${c > 0 ? '+' : ''}${c.toFixed(2)}%`}`}
+            >
+              <span className={cx('font-semibold leading-tight truncate', big ? 'text-[14px]' : 'text-[11px]')}>{t.r.sector === 'fund' ? t.r.name : (t.r.ticker ?? t.r.symbol)}</span>
+              {big && moved != null && <span className="text-[12px] tabular-nums opacity-80">{signed(moved)}</span>}
+              {big && c != null && <span className="text-[11px] tabular-nums opacity-70">{`${c > 0 ? '+' : ''}${c.toFixed(2)}%`}</span>}
+            </div>
+          )
+        })}
       </div>
     </section>
+  )
+}
+
+function ReceiveDialog({ wallet, onClose }: { wallet: string; onClose: () => void }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  }, [onClose])
+  return (
+    <div className="fixed inset-0 z-[60] grid place-items-center bg-black/45 p-4 animate-fade" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-modal="true" aria-label="Receive" className="w-full max-w-[420px] grid gap-4 rounded-[16px] border border-hair bg-surface p-5 shadow-2xl">
+        <div className="flex items-center justify-between">
+          <h3 className="m-0 text-[16px] font-semibold">Receive</h3>
+          <button type="button" onClick={onClose} aria-label="Close" className="grid place-items-center w-8 h-8 rounded-full border-0 bg-surface-2 text-fg-2 cursor-pointer hover:text-fg">
+            ✕
+          </button>
+        </div>
+        <p className={cx(muted, 'm-0 text-[14px]')}>Your Tape wallet address on Solana. Tokens sent from other networks won’t arrive.</p>
+        <div className="flex items-start gap-2 rounded-[12px] bg-surface-2 p-4">
+          <code className="flex-1 min-w-0 font-mono text-[14px] leading-6 break-all">{wallet}</code>
+          <CopyButton text={wallet} label="Copy address" />
+        </div>
+      </div>
+    </div>
   )
 }

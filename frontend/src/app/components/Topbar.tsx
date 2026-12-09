@@ -1,5 +1,6 @@
 import { usePrivy } from '@privy-io/react-auth'
-import { useEffect, useRef, useState } from 'react'
+import { TapeAvatar } from './TapeAvatar'
+import { useLayoutEffect, useEffect, useRef, useState } from 'react'
 import { useConnect } from '../hooks/useConnect'
 import { TapeMark } from '../../components/TapeMark'
 import { ThemeToggle } from '../../components/ThemeToggle'
@@ -11,12 +12,6 @@ import { btn, cx } from './ui/styles'
 const menuItem =
   'flex items-center w-full h-[34px] py-0 px-[10px] border-0 rounded-[6px] bg-transparent [font:inherit] text-[14px] text-left no-underline cursor-pointer hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none'
 
-/** A steady colour per address, so the account button reads as "you" at a glance. */
-const avatarColor = (addr: string) => {
-  let h = 0
-  for (const c of addr) h = (h * 31 + c.charCodeAt(0)) % 360
-  return `linear-gradient(135deg, oklch(0.72 0.12 ${h}), oklch(0.55 0.14 ${(h + 40) % 360}))`
-}
 
 export type Section = 'funds' | 'assets' | 'portfolio' | 'tools'
 
@@ -55,26 +50,7 @@ export function Topbar({
       <a className="flex items-center gap-[10px] font-semibold text-[16px] no-underline max-tablet:text-[0px] max-tablet:gap-0" href="/">
         <span className="flex items-center gap-[0.24em] text-[24px]"><TapeMark color={theme === 'dark' ? '#b4b4ba' : '#3d3e43'} /><span className="font-wordmark font-extrabold [font-synthesis:none] text-tape-ink tracking-[-0.03em] normal-case leading-none whitespace-nowrap text-[24px] max-tablet:hidden">tape.</span></span>
       </a>
-      <nav className="flex items-center gap-1 max-phone:order-2 max-phone:basis-full max-phone:-ml-[10px]" aria-label="Main">
-        {SECTIONS.map((s) => {
-          const on = section === s.id
-          return (
-            <button
-              key={s.id}
-              type="button"
-              className={cx(
-                'h-8 py-0 px-3 border-0 rounded-full [font:inherit] text-[15px] cursor-pointer whitespace-nowrap outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
-                // The current section reads as a filled pill; the others only tint on hover.
-                on ? 'bg-surface-3 text-fg font-medium' : 'bg-transparent text-fg-2 hover:text-fg hover:bg-surface-2',
-              )}
-              aria-current={on ? 'page' : undefined}
-              onClick={() => onNavigate(s.id)}
-            >
-              {s.label}
-            </button>
-          )
-        })}
-      </nav>
+      <NavSwitch section={section} onNavigate={onNavigate} />
       <div className="flex items-center gap-3 ml-auto max-phone:contents">
         {/* Hackathon rule + CoinGecko API terms: every screen showing their data carries this. */}
         <a className="text-[12px] text-fg-3 no-underline whitespace-nowrap hover:text-fg max-phone:order-3 max-phone:basis-full" href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">
@@ -91,6 +67,68 @@ export function Topbar({
         {authenticated && <WalletMenu wallet={wallet} onOpenProfile={onOpenProfile} profileOpen={profileOpen} />}
       </div>
     </header>
+  )
+}
+
+/**
+ * The section switch: a soft track with a raised pill that slides to the chosen section, so the
+ * move from one to the next is visible. Hover tints the label; a press dips it slightly.
+ */
+function NavSwitch({ section, onNavigate }: { section: Section | null; onNavigate: (s: Section) => void }) {
+  const track = useRef<HTMLElement>(null)
+  const [pill, setPill] = useState<{ x: number; w: number } | null>(null)
+  // The first placement doesn't animate; later moves slide.
+  const [placed, setPlaced] = useState(false)
+
+  useLayoutEffect(() => {
+    const el = track.current
+    if (!el) return
+    const measure = () => {
+      const btn = section ? el.querySelector<HTMLElement>(`[data-section="${section}"]`) : null
+      setPill(btn ? { x: btn.offsetLeft, w: btn.offsetWidth } : null)
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    document.fonts?.ready.then(measure)
+    return () => ro.disconnect()
+  }, [section])
+
+  useEffect(() => {
+    if (pill && !placed) requestAnimationFrame(() => setPlaced(true))
+  }, [pill, placed])
+
+  return (
+    <nav ref={track} className="relative flex items-center gap-[2px] p-1 rounded-full bg-surface-2 max-phone:order-2 max-phone:mr-auto" aria-label="Main">
+      <span
+        aria-hidden="true"
+        className={cx(
+          'absolute top-1 bottom-1 left-0 rounded-full bg-surface shadow-[0_1px_2px_rgba(0,0,0,0.08),0_2px_8px_rgba(0,0,0,0.06)] ring-1 ring-hair',
+          placed && 'transition-[transform,width,opacity] duration-[380ms] ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none',
+          pill ? 'opacity-100' : 'opacity-0',
+        )}
+        style={{ width: pill?.w ?? 0, transform: `translateX(${pill?.x ?? 0}px)` }}
+      />
+      {SECTIONS.map((s) => {
+        const on = section === s.id
+        return (
+          <button
+            key={s.id}
+            type="button"
+            data-section={s.id}
+            className={cx(
+              'relative z-[1] h-8 py-0 px-[14px] border-0 rounded-full bg-transparent [font:inherit] text-[14px] cursor-pointer whitespace-nowrap outline-none',
+              'transition-[color,transform] duration-200 active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+              on ? 'text-fg font-medium' : 'text-fg-3 font-medium hover:text-fg-2',
+            )}
+            aria-current={on ? 'page' : undefined}
+            onClick={() => onNavigate(s.id)}
+          >
+            {s.label}
+          </button>
+        )
+      })}
+    </nav>
   )
 }
 
@@ -139,11 +177,7 @@ function WalletMenu({ wallet, onOpenProfile, profileOpen }: { wallet: string | n
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
-        <span
-          className="w-7 h-7 rounded-full shrink-0"
-          style={{ background: wallet ? avatarColor(wallet) : 'var(--hair-strong)' }}
-          aria-hidden="true"
-        />
+        <TapeAvatar address={wallet} size={28} />
         {wallet ? shortAddr(wallet) : 'Account'}
         <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className={cx('text-fg-3 transition-transform duration-150', open && 'rotate-180')} aria-hidden="true">
           <path d="M3 4.5 6 7.5 9 4.5" />

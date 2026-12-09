@@ -2,6 +2,7 @@ import { useId, useMemo, useState, type PointerEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../lib/api'
 import { cx, tabBtn, tabs } from '../../components/ui/styles'
+import { usdPrice } from '../../lib/format'
 
 const PERIODS = [
   { key: '1', label: '24H', long: '24 hours' },
@@ -74,21 +75,39 @@ function niceTicks(lo: number, hi: number) {
   return { ticks: out, decimals: step < 1 ? (step < 0.1 ? 2 : 1) : 0 }
 }
 
-const xLabel = (t: number, period: Period) =>
+export type ChartPeriod = { key: string; label: string; long: string }
+
+const xLabel = (t: number, period: string) =>
   period === '1'
     ? new Date(t).toLocaleTimeString('en-US', { hour: 'numeric' })
-    : period === '365'
+    : period === '365' || period === '180' || period === 'max'
       ? new Date(t).toLocaleDateString('en-US', { month: 'short', year: '2-digit' }).replace(' ', " '")
       : new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 
 const pct = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(2)}%`
 
-/** Today's basket over the period, as percent from the start, with a crosshair on hover. */
-export function FundChart({ slug, name, holdings, period, onPeriod }: { slug: string; name: string; holdings: ChartHolding[]; period: Period; onPeriod: (p: Period) => void }) {
-  const [hover, setHover] = useState<number | null>(null)
+/** Today's basket over 24 hours, 3 months or a year, as percent from the start. */
+export function FundChart({ slug, name, holdings, period, onPeriod, headline }: { slug: string; name: string; holdings: ChartHolding[]; period: Period; onPeriod: (p: Period) => void; headline?: ReactNode }) {
   const chart = useFundChart(slug, period, holdings)
+  return <LineChart points={chart.data?.points ?? []} name={name} period={period} onPeriod={onPeriod} headline={headline} unit="pct" loading={chart.isLoading} failed={chart.isError} />
+}
+
+/** Axis label for a price: decimals only when the step between ticks is under a dollar. */
+const usdTick = (v: number, step: number) => {
+  const d = step < 1 ? (step < 0.1 ? 2 : 1) : 0
+  return `$${v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })}`
+}
+
+/**
+ * The Tape line chart: one accent line over a soft fill, a value axis on the right and dates below,
+ * a live dot at the end and a crosshair with a tooltip on hover. `unit` says whether the points are
+ * percent from the start (funds) or USD prices (assets).
+ */
+export function LineChart<P extends string>({ points, name, period, onPeriod, headline, unit, loading, failed, periods = PERIODS as unknown as readonly { key: P; label: string; long: string }[], tone = 'accent', hideTabs = false }: { points: [number, number][]; name: string; period: P; onPeriod: (p: P) => void; headline?: ReactNode; unit: 'pct' | 'usd'; loading?: boolean; failed?: boolean; periods?: readonly { key: P; label: string; long: string }[]; tone?: 'accent' | 'good' | 'bad'; hideTabs?: boolean }) {
+  const [hover, setHover] = useState<number | null>(null)
   const gradId = useId()
-  const points = useMemo(() => chart.data?.points ?? [], [chart.data])
+  const color = tone === 'good' ? 'var(--good)' : tone === 'bad' ? 'var(--bad)' : 'var(--accent)'
+  const fmt = unit === 'pct' ? pct : (v: number) => usdPrice(v)
 
   const geo = useMemo(() => {
     if (points.length < 2) return null
@@ -103,13 +122,16 @@ export function FundChart({ slug, name, holdings, period, onPeriod }: { slug: st
     const area = `${line} L${coords.at(-1)![0].toFixed(1)},${H} L${PAD},${H} Z`
     const yOf = (v: number) => PAD + (H - PAD * 2) * (1 - (v - lo) / span)
     const yt = niceTicks(lo, lo + span)
-    const yTicks = yt.ticks.map((v) => ({ v, y: yOf(v), label: `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(yt.decimals)}%` })).filter((t) => t.y > 6 && t.y < H - 6)
+    const tickStep = yt.ticks.length > 1 ? yt.ticks[1]! - yt.ticks[0]! : 1
+    const yTicks = yt.ticks
+      .map((v) => ({ v, y: yOf(v), label: unit === 'pct' ? `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(yt.decimals)}%` : usdTick(v, tickStep) }))
+      .filter((t) => t.y > 6 && t.y < H - 6)
     const xTicks = [0, 0.25, 0.5, 0.75, 1].map((f) => {
       const i = Math.round(f * (points.length - 1))
       return { x: coords[i]![0], label: xLabel(points[i]![0], period), f }
     })
     return { coords, line, area, step, min, max, yTicks, xTicks }
-  }, [points, period])
+  }, [points, period, unit])
 
   const hp = hover !== null && geo ? { p: points[hover]!, c: geo.coords[hover]! } : null
   const last = geo?.coords.at(-1)
@@ -123,9 +145,9 @@ export function FundChart({ slug, name, holdings, period, onPeriod }: { slug: st
 
   return (
     <div>
-      <div className="mb-4">
+      <div className={cx('mb-4 flex items-center justify-between gap-3', hideTabs && 'hidden')}>
         <div className={tabs} role="tablist" aria-label="Chart period">
-          {PERIODS.map((p) => (
+          {periods.map((p) => (
             <button
               key={p.key}
               type="button"
@@ -150,37 +172,37 @@ export function FundChart({ slug, name, holdings, period, onPeriod }: { slug: st
             viewBox={`0 0 ${W} ${H}`}
             className="block h-auto w-full [touch-action:pan-y]"
             role="img"
-            aria-label={`${name}, ${PERIODS.find((p) => p.key === period)!.long}, from ${pct(geo.min)} to ${pct(geo.max)}`}
+            aria-label={`${name}, ${periods.find((p) => p.key === period)?.long ?? ''}, from ${fmt(geo.min)} to ${fmt(geo.max)}`}
             onPointerMove={onMove}
             onPointerLeave={() => setHover(null)}
           >
             <defs>
               <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.18" />
-                <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
+                <stop offset="0%" stopColor={color} stopOpacity="0.18" />
+                <stop offset="100%" stopColor={color} stopOpacity="0" />
               </linearGradient>
             </defs>
             {geo.yTicks.map((t) => (
-              <line key={t.v} x1={0} x2={W} y1={t.y} y2={t.y} stroke="var(--hair)" strokeWidth="1" strokeDasharray={t.v === 0 ? undefined : '2 4'} vectorEffect="non-scaling-stroke" />
+              <line key={t.v} x1={0} x2={W} y1={t.y} y2={t.y} stroke="var(--hair)" strokeWidth="1" strokeDasharray={unit === 'pct' && t.v === 0 ? undefined : '2 4'} vectorEffect="non-scaling-stroke" />
             ))}
             <path d={geo.area} fill={`url(#${gradId})`} />
-            <path d={geo.line} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" />
+            <path d={geo.line} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" />
             {last && (
               <>
-                <circle cx={last[0]} cy={last[1]} r="7" fill="var(--accent)" opacity="0.2" className="animate-pulse motion-reduce:animate-none" />
-                <circle cx={last[0]} cy={last[1]} r="3.5" fill="var(--accent)" />
+                <circle cx={last[0]} cy={last[1]} r="7" fill={color} opacity="0.2" className="animate-pulse motion-reduce:animate-none" />
+                <circle cx={last[0]} cy={last[1]} r="3.5" fill={color} />
               </>
             )}
             {hp && (
               <g className="pointer-events-none">
-                <line x1={hp.c[0]} x2={hp.c[0]} y1={0} y2={H} stroke="var(--accent)" strokeWidth="1" strokeDasharray="3 3" opacity="0.45" />
-                <circle cx={hp.c[0]} cy={hp.c[1]} r="4.5" fill="var(--accent)" stroke="var(--surface)" strokeWidth="2" />
+                <line x1={hp.c[0]} x2={hp.c[0]} y1={0} y2={H} stroke={color} strokeWidth="1" strokeDasharray="3 3" opacity="0.45" />
+                <circle cx={hp.c[0]} cy={hp.c[1]} r="4.5" fill={color} stroke="var(--surface)" strokeWidth="2" />
               </g>
             )}
           </svg>
         ) : (
           <div className="aspect-[800/260] w-full grid place-items-center rounded-[12px] bg-surface-2 text-[12px] text-fg-3">
-            {chart.isError ? 'Chart unavailable right now' : chart.isLoading ? '' : 'Not enough price history yet'}
+            {failed ? 'Chart unavailable right now' : loading ? '' : 'Not enough price history yet'}
           </div>
         )}
 
@@ -193,7 +215,7 @@ export function FundChart({ slug, name, holdings, period, onPeriod }: { slug: st
         >
           {hp && (
             <>
-              <p className="m-0 whitespace-nowrap text-[14px] font-medium tabular-nums">{pct(hp.p[1])}</p>
+              <p className="m-0 whitespace-nowrap text-[14px] font-medium tabular-nums">{fmt(hp.p[1])}</p>
               <p className="m-0 whitespace-nowrap text-[12px] text-fg-3">
                 {period === '1' ? new Date(hp.p[0]).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : new Date(hp.p[0]).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
               </p>
