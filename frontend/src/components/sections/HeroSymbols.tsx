@@ -27,7 +27,12 @@ const MASK_SIZE = 32;
  */
 const SHINE = "#4a82ff";
 const SHINE_SOFT = "#b9ceff";
-const REVEAL_MS = 1400;
+/** Load-in: each tile pops in on its own, in a sweep from the top-left corner toward the right. */
+const SWEEP_X = 1100;
+const SWEEP_Y = 350;
+const JITTER = 220;
+const TILE_MS = 300;
+const REVEAL_MS = SWEEP_X + SWEEP_Y + JITTER + TILE_MS;
 /** Brush radius in px. */
 const BRUSH = 26;
 const FLIP_MS = 420;
@@ -174,17 +179,19 @@ export default function HeroSymbols({ source = "facade" }: { source?: "facade" |
 
     const paint = (g: CanvasRenderingContext2D, t: number) => {
       const ox = (w - cols * cell) / 2, oy = (h - rows * cell) / 2;
-      for (let r = 0; r < rows; r++) {
-        // Rows come in top to bottom over about a second.
-        const k = still ? 1 : Math.min(1, Math.max(0, (t - r * (900 / Math.max(rows, 1))) / 260));
-        if (k <= 0) continue;
-        g.globalAlpha = k;
+      for (let r = 0; r < rows; r++)
         for (let c = 0; c < cols; c++) {
           const b = bands[r * cols + c]!;
           if (b === 3) continue;
-          g.drawImage(stamps[b]!, ox + c * cell, oy + r * cell, cell, cell);
+          // Tiles pop in one by one, sweeping from the top-left corner across to the right (and a little down).
+          const at = (c / Math.max(cols, 1)) * SWEEP_X + (r / Math.max(rows, 1)) * SWEEP_Y + hash(c, r, 29) * JITTER;
+          const k = still ? 1 : Math.min(1, Math.max(0, (t - at) / TILE_MS));
+          if (k <= 0) continue;
+          const e = 1 - (1 - k) * (1 - k); // ease out
+          const sz = cell * (0.35 + 0.65 * e);
+          g.globalAlpha = e;
+          g.drawImage(stamps[b]!, ox + c * cell + (cell - sz) / 2, oy + r * cell + (cell - sz) / 2, sz, sz);
         }
-      }
       g.globalAlpha = 1;
     };
 
