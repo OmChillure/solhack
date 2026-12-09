@@ -26,7 +26,7 @@ export const HOW = {
   steps: [
     {
       title: "Read the holdings",
-      text: "Every evening after the US close, Tape reads the holdings ARK, iShares, SPDR and Global X publish.",
+      text: "Every evening after the US close, Tape reads the holdings iShares, ARK and SPDR publish.",
     },
     {
       title: "Match them to tokens",
@@ -110,27 +110,27 @@ export const FAQ = {
   items: [
     {
       q: "What is a Tape fund?",
-      a: "A basket of tokenized stocks on Solana that copies a real fund. Every evening after the US close, Tape reads the holdings a fund publishes, such as BlackRock's iShares IVV or ARK's ARKK, and rebuilds it from the stocks that trade as tokens, weighted like the original. Two funds are Tape's own: Smart Money Favorites and Smart Money Buys.",
+      a: "A basket of tokenized stocks on Solana that copies a real fund, such as iShares IVV or ARK's ARKK. Every evening after the US close, Tape reads the fund's published holdings and rebuilds it from the stocks that trade as tokens, weighted like the original.",
     },
     {
       q: "Is a Tape fund the same as owning the ETF?",
-      a: "No. You hold the tokenized stocks in the basket, not shares of the ETF, and Tape is not affiliated with ARK, BlackRock, State Street or Global X. A fund is listed only when at least 70% of its weight trades on Solana, so its returns stay close to the real fund's, but they won't match it exactly.",
+      a: "No. You hold the tokenized stocks in the basket, not shares of the ETF, and Tape isn't affiliated with ARK, BlackRock or State Street. A fund is listed only when at least 70% of its weight trades on Solana, so its returns track the real fund closely but won't match it exactly.",
     },
     {
       q: "Can I buy a whole fund today?",
-      a: "Buying a fund in one go, with a single USDC deposit split across every stock, is coming soon. Today you can follow every fund's holdings, changes and returns, and buy any of its stocks one at a time.",
+      a: "Not yet. Buying a whole fund with one USDC amount, split across every stock, is on the way. Today you can follow each fund's holdings, changes and returns, and buy its stocks one at a time.",
     },
     {
       q: "Can I buy single stocks instead?",
-      a: "Yes. Tape lists every tokenized stock, ETF and commodity CoinGecko tracks, from xStocks, Ondo, Backpack, Securitize and more. Enter an amount in any of 18 currencies and Tape marks the token that gets you the most of the share, with risk checks for each.",
+      a: "Yes. Tape lists the tokenized stocks, ETFs and commodities CoinGecko tracks, from xStocks, Ondo, Backpack, Securitize and more. Enter an amount in any of 18 currencies and Tape marks the token that gets you the most of that asset, with risk checks for each.",
     },
     {
       q: "What do I need to sign in?",
-      a: "A Google or X account, or a Solana wallet such as Phantom, Solflare or Backpack. Sign-in runs through Privy, and every account gets its own Solana wallet. On your profile you can link more wallets, Solana or Ethereum.",
+      a: "A Google or X account, or a Solana wallet such as Phantom, Solflare or Backpack. Every account also gets its own Solana wallet, secured by Privy, which you can export any time.",
     },
     {
       q: "Is this financial advice?",
-      a: "No. Tape shows fund holdings, prices and information, not financial advice.",
+      a: "No. Tape shows fund holdings and prices. It doesn't give financial advice.",
     },
   ],
 };
