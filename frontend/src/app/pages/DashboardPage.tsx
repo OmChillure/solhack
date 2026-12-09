@@ -1,10 +1,11 @@
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { ConnectError, ConnectGate } from '../components/ConnectGate'
 import { Topbar, type Section } from '../components/Topbar'
 import { ErrorNote } from '../components/ui/ErrorNote'
 import { RwaDetail } from '../features/rwa/RwaDetail'
 import { RwaTable } from '../features/rwa/RwaTable'
 import { CoinDetail } from '../features/tokens/CoinDetail'
+import { Announcements, type Announcement } from '../features/home/Announcements'
 import { FundDetail } from '../features/funds/FundDetail'
 import { FundsView } from '../features/funds/FundsView'
 import { BridgeTool } from '../features/tools/BridgeTool'
@@ -21,9 +22,6 @@ import { cx } from '../components/ui/styles'
 /** Every page the top nav or the wallet chip opens. Funds is the default. */
 const VIEWS = ['funds', 'assets', 'portfolio', 'tools', 'profile'] as const
 type View = (typeof VIEWS)[number]
-
-/** The one line above Assets (replaces the rotating banner; Funds already opens with its own heading). */
-const TAGLINE = 'Stocks, ETFs and commodities you can buy as tokens on Solana.'
 
 const chip = (on: boolean) =>
   cx(
@@ -78,6 +76,45 @@ export function DashboardPage() {
     if (wallet && session.isSuccess && recorded !== wallet) refetchSession()
   }, [wallet, recorded, session.isSuccess, refetchSession])
 
+  const goTo = useCallback(
+    (v: 'funds' | 'assets', list: 'watchlist' | null = null) => setParams({ view: v, list, open: null, from: null }),
+    [setParams],
+  )
+  const slides = useMemo<Announcement[]>(
+    () => [
+      {
+        id: 'one-table',
+        title: 'Every tokenized stock, one table',
+        sub: 'The same share from every issuer and chain, side by side, with the one that gets you the most marked.',
+        cta: { label: 'Browse assets', onClick: () => goTo('assets') },
+        words: ['Tesla', 'NVIDIA', 'Apple', 'S&P 500', 'Gold', 'Nasdaq 100'],
+        bg: '#0a0a0b',
+        dot: '#3ccf55',
+      },
+      {
+        id: 'funds',
+        title: 'Invest like the smart money',
+        sub: 'Tape Funds copy real funds (the S&P 500, ARK, BlackRock, sector ETFs) in tokenized stocks on Solana, rebuilt every day.',
+        cta: { label: 'See funds', onClick: () => goTo('funds') },
+        words: ['S&P 500 Top 50', 'ARK Innovation', 'Semiconductors', 'Tech Leaders', 'Momentum', 'ARK Fintech'],
+        bg: '#131417',
+        dot: '#b4b4ba',
+      },
+      {
+        id: 'risk',
+        title: 'Check a token before you buy',
+        sub: 'Holders, mint and freeze authority, honeypot flags and liquidity for every token.',
+        cta: authenticated
+          ? { label: 'Open your watchlist', onClick: () => goTo('assets', 'watchlist') }
+          : { label: 'Sign in', onClick: connect },
+        words: ['Holders', 'Mint authority', 'Liquidity', 'Honeypot', 'Freeze authority'],
+        bg: '#0b1220',
+        dot: '#5b8def',
+      },
+    ],
+    [authenticated, connect, goTo],
+  )
+
   return (
     <div className="w-full max-w-[1600px] min-h-screen mx-auto px-[clamp(16px,2.5vw,40px)] pb-10">
       <Topbar
@@ -88,8 +125,10 @@ export function DashboardPage() {
         profileOpen={view === 'profile'}
       />
 
-      {!assetOpen && view === 'assets' && (
-        <p className="mt-7 mb-0 text-[15px] text-fg-2 max-tablet:mt-5">{TAGLINE}</p>
+      {!assetOpen && (view === 'funds' || view === 'assets') && (
+        <div className="mt-6">
+          <Announcements slides={slides} />
+        </div>
       )}
 
       <main className={cx('grid gap-5 [&>[data-note]]:m-0', assetOpen || (view !== 'funds' && view !== 'assets') ? 'pt-7 max-tablet:pt-5' : 'pt-5')}>
