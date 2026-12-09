@@ -601,3 +601,9 @@ export const TOKEN_ICONS: string[] = [
   "https://coin-images.coingecko.com/coins/images/55602/large/Ticker_COIN__Company_Name_Coinbase__size_200x200_2x.png?1746858187",
   "https://coin-images.coingecko.com/coins/images/68584/large/shopon_160x160.png?1756129783"
 ];
+
+/** The stocks in the logo pile, each linked to its page in the app (RWA ids checked against /api/public/rwa/markets). */
+export const PILE_STOCKS: { id: string; name: string; icon: string }[] = [
+  ["apple", "Apple", 0], ["microsoft", "Microsoft", 1], ["nvidia", "Nvidia", 2], ["alphabet-class-a", "Alphabet", 3],
+  ["amazon", "Amazon", 4], ["broadcom", "Broadcom", 5], ["meta-platforms", "Meta", 6], ["eli-lilly", "Eli Lilly", 7], ["tesla", "Tesla", 8],
+].map(([id, name, i]) => ({ id: id as string, name: name as string, icon: TOKEN_ICONS[i as number]! }));
