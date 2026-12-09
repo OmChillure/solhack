@@ -22,7 +22,7 @@ function useLive<T>(path: string, fallback: T, map: (raw: unknown) => T | null):
   return data;
 }
 
-type RawFund = Omit<LandingFund, "top"> & { listed: boolean; top: { ticker: string; icon: string | null; weight: number }[] };
+type RawFund = Omit<LandingFund, "top"> & { listed: boolean; top: { ticker: string; symbol: string; icon: string | null; weight: number }[] };
 
 export const useFunds = () =>
   useLive<LandingFund[]>("/api/public/funds", FUNDS_SNAPSHOT, (raw) => {
@@ -37,7 +37,7 @@ export const useFunds = () =>
       change90d: f.change90d,
       change180d: f.change180d,
       change365d: f.change365d,
-      top: f.top.slice(0, 5).map((t) => ({ ticker: t.ticker, icon: t.icon, weight: t.weight })),
+      top: f.top.slice(0, 5).map((t) => ({ ticker: t.ticker, symbol: t.symbol, icon: t.icon, weight: t.weight })),
     }));
   });
 

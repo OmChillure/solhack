@@ -33,7 +33,7 @@ export function Wallets() {
  * Each time the drawing comes on screen it wipes in from the bottom (1s, ease-out cubic),
  * then its loop starts; off screen it resets. Reduced motion: shown as is, no loop.
  */
-function useWipeIn(ref: RefObject<HTMLDivElement | null>) {
+export function useWipeIn(ref: RefObject<HTMLDivElement | null>) {
   useEffect(() => {
     const box = ref.current;
     const root = box?.querySelector<HTMLElement>(".ai-root");

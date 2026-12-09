@@ -22,22 +22,48 @@ const WORD_MS = 1600
  * and can be clicked; swiping works on touch screens.
  */
 export function Announcements({ slides }: { slides: Announcement[] }) {
-  const [index, setIndex] = useState(0)
+  // pos runs 0..count: count is a copy of the first slide after the last, so the loop keeps moving
+  // forward (and the first slide peeks in on the last); on arriving there it snaps back to 0.
+  const [pos, setPos] = useState(0)
+  const [snap, setSnap] = useState(false)
   const [paused, setPaused] = useState(false)
   const [hover, setHover] = useState(false)
   const [reduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [cycle, setCycle] = useState(0) // restarts the progress ring
   const drag = useRef<number | null>(null)
   const count = slides.length
+  const index = pos % count
   const running = !paused && !hover && !reduced && count > 1
 
   const go = useCallback(
     (n: number) => {
-      setIndex(((n % count) + count) % count)
+      const target = ((n % count) + count) % count
+      setPos(target === 0 && n === count ? count : target)
       setCycle((c) => c + 1)
     },
     [count],
   )
+
+  // Once the slide onto the copy has finished (700ms), jump to the real first slide unseen.
+  useEffect(() => {
+    if (pos !== count) return
+    const t = setTimeout(() => {
+      setSnap(true)
+      setPos(0)
+    }, 720)
+    return () => clearTimeout(t)
+  }, [pos, count])
+
+  // After the snap back to the real first slide, turn the slide transition on again.
+  useEffect(() => {
+    if (!snap) return
+    let b = 0
+    const a = requestAnimationFrame(() => (b = requestAnimationFrame(() => setSnap(false))))
+    return () => {
+      cancelAnimationFrame(a)
+      cancelAnimationFrame(b)
+    }
+  }, [snap])
 
   useEffect(() => {
     if (!running) return
@@ -68,8 +94,8 @@ export function Announcements({ slides }: { slides: Announcement[] }) {
     >
       <div className="overflow-hidden rounded-[20px]">
         <div
-          className="flex gap-4 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-          style={{ transform: `translateX(calc(${-index} * (100% - 48px + 16px)))` }}
+          className={cx('flex gap-4 motion-reduce:transition-none', !snap && 'transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]')}
+          style={{ transform: `translateX(calc(${-pos} * (100% - 48px + 16px)))` }}
         >
           {slides.map((s, i) => (
             <Slide
@@ -77,13 +103,14 @@ export function Announcements({ slides }: { slides: Announcement[] }) {
               slide={s}
               active={i === index}
               label={`${i + 1} of ${count}`}
-              onPeek={i === (index + 1) % count && i !== index ? () => go(i) : undefined}
+              onPeek={i === pos + 1 ? () => go(i) : undefined}
             >
               {i === index && count > 1 && (
                 <Ring key={cycle} running={running} paused={paused} onToggle={() => setPaused((p) => !p)} />
               )}
             </Slide>
           ))}
+          {count > 1 && <Slide key="loop-copy" slide={slides[0]!} active={false} label="" copy onPeek={pos === count - 1 ? () => go(count) : undefined} />}
         </div>
       </div>
       {count > 1 && (
@@ -108,7 +135,7 @@ export function Announcements({ slides }: { slides: Announcement[] }) {
   )
 }
 
-function Slide({ slide, active, label, onPeek, children }: { slide: Announcement; active: boolean; label: string; onPeek?: () => void; children?: ReactNode }) {
+function Slide({ slide, active, label, copy, onPeek, children }: { slide: Announcement; active: boolean; label: string; copy?: boolean; onPeek?: () => void; children?: ReactNode }) {
   return (
     <article
       className={cx(
@@ -116,8 +143,8 @@ function Slide({ slide, active, label, onPeek, children }: { slide: Announcement
         onPeek && 'cursor-pointer',
       )}
       style={{ background: slide.bg }}
-      aria-roledescription="slide"
-      aria-label={`${label}: ${slide.title}`}
+      aria-roledescription={copy ? undefined : 'slide'}
+      aria-label={copy ? undefined : `${label}: ${slide.title}`}
       aria-hidden={!active}
       onClick={onPeek}
     >
