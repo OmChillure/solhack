@@ -1,7 +1,7 @@
 import { STOCKS_URL } from "../../config/links";
 import { STOCKS } from "./content";
 import { LogoPile } from "./ProductCards";
-import { TOKEN_ICONS } from "./snapshot";
+import { PILE_STOCKS } from "./snapshot";
 import { Eyebrow, Frame, Heading, Reveal } from "./primitives";
 import { body, cx } from "./styles";
 
@@ -19,7 +19,7 @@ export function Stocks() {
           />
           <p className={cx(body, "m-0")}>{STOCKS.intro}</p>
           <div className="mt-2">
-            <LogoPile icons={TOKEN_ICONS} size={48} max={9} label="Stock tokens from xStocks, Ondo and other issuers" />
+            <LogoPile stocks={PILE_STOCKS} size={48} label="Open a stock in Tape" href={(id) => `${STOCKS_URL}&open=rwa:${id}`} />
           </div>
           <a
             href={STOCKS_URL}

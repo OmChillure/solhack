@@ -138,12 +138,26 @@ export function AssetCardMini({ asset, className, style }: { asset: LandingAsset
   );
 }
 
-/** Stock token icons piled on top of each other, like the logo stack on a fund card. */
-export function LogoPile({ icons, size = 44, max = 10, label }: { icons: string[]; size?: number; max?: number; label: string }) {
+/** Stock logos piled on top of each other; each one lifts on hover, shows its name and opens its page. */
+export function LogoPile({ stocks, size = 44, label, href }: { stocks: { id: string; name: string; icon: string }[]; size?: number; label: string; href: (id: string) => string }) {
   return (
-    <div className="flex items-center" role="img" aria-label={label}>
-      {icons.slice(0, max).map((src, n) => (
-        <Icon key={src} src={src} alt="" size={size} className={cx("ring-[3px] ring-[#fafafb] shadow-[0_2px_6px_rgba(17,17,19,0.12)]", n > 0 && "-ml-3")} />
+    <div className="flex items-center" role="list" aria-label={label}>
+      {stocks.map((s, n) => (
+        <a
+          key={s.id}
+          role="listitem"
+          href={href(s.id)}
+          aria-label={s.name}
+          className={cx(
+            "group relative rounded-full no-underline transition-transform duration-200 ease-out hover:z-10 hover:-translate-y-1.5 hover:scale-110 focus-visible:z-10 focus-visible:-translate-y-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111113]",
+            n > 0 && "-ml-3",
+          )}
+        >
+          <Icon src={s.icon} alt="" size={size} className="ring-[3px] ring-[#fafafb] shadow-[0_2px_6px_rgba(17,17,19,0.12)]" />
+          <span className="pointer-events-none absolute left-1/2 bottom-full mb-2 -translate-x-1/2 whitespace-nowrap rounded-md bg-[#111113] px-2 py-1 font-text text-[12px] leading-none text-white opacity-0 translate-y-1 transition-[opacity,transform] duration-150 group-hover:opacity-100 group-hover:translate-y-0 group-focus-visible:opacity-100 group-focus-visible:translate-y-0">
+            {s.name}
+          </span>
+        </a>
       ))}
     </div>
   );

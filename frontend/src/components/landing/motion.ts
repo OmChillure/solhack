@@ -139,7 +139,7 @@ export function useTint(ref: RefObject<HTMLElement | null>) {
     const paint = () => {
       raf = 0;
       const vh = innerHeight;
-      const progress = clamp((vh * 0.75 - el.getBoundingClientRect().top) / (vh * 0.6));
+      const progress = clamp((vh * 0.9 - el.getBoundingClientRect().top) / (vh * 0.4));
       if (progress === last) return;
       last = progress;
       for (const l of letters) {
