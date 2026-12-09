@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { FUNDS_URL } from '../../config/links'
+import { FUNDS_URL, STOCKS_URL } from '../../config/links'
 import { startGlyphRain } from './glyphRain'
 
 /** The closing call to action above the footer: heading and two buttons over falling glyphs. */
@@ -39,9 +39,9 @@ export default function ClosingCta() {
             </a>
             <a
               className="inline-flex items-center h-11 px-[18px] rounded-full bg-[#f4f4f6] hover:bg-[#e9e9ed] text-[#111113] [font:500_15px/21px_Geist,sans-serif] no-underline transition-colors duration-200"
-              href="#faq"
+              href={STOCKS_URL}
             >
-              Read the FAQ
+              Browse stocks
             </a>
           </div>
         </div>

@@ -1,4 +1,4 @@
-import { APP_URL } from "../../config/links";
+import { APP_URL, FUNDS_URL, STOCKS_URL } from "../../config/links";
 import { TapeMark } from "../TapeMark";
 import { Frame } from "./primitives";
 import { body, cx } from "./styles";
@@ -10,6 +10,7 @@ const MENUS = [
       { label: "Home", href: "#hero" },
       { label: "How it works", href: "#how" },
       { label: "Funds", href: "#use-cases" },
+      { label: "Stocks", href: "#stocks" },
       { label: "FAQ", href: "#faq" },
     ],
   },
@@ -17,8 +18,9 @@ const MENUS = [
     title: "Product",
     links: [
       { label: "Launch app", href: APP_URL },
-      { label: "Watchlist", href: APP_URL },
-      { label: "CoinGecko API", href: "https://www.coingecko.com/en/api" },
+      { label: "Funds", href: FUNDS_URL },
+      { label: "Stocks", href: STOCKS_URL },
+      { label: "Watchlist", href: `${STOCKS_URL}&list=watchlist` },
     ],
   },
 ];
@@ -50,7 +52,7 @@ export function SiteFooter() {
                 <TapeMark />
                 tape.
               </a>
-              <p className={cx(body, "m-0 max-w-[335px]")}>Wall Street funds rebuilt from tokenized stocks, and every tokenized stock from every issuer, in one place.</p>
+              <p className={cx(body, "m-0 max-w-[335px]")}>Wall Street funds rebuilt from tokenized stocks on Solana, and the best-priced token for each stock.</p>
             </div>
 
             <nav
@@ -72,8 +74,8 @@ export function SiteFooter() {
               <div className="flex flex-col gap-5 w-[372px] max-w-full phone:w-auto phone:col-span-2">
                 <p className={menuTitle}>Data</p>
                 <div className="font-text text-[16px] leading-[1.6] tracking-[-0.02em] text-ink-3">
-                  <p className="m-0">Market data from the CoinGecko API.</p>
-                  <p className="m-0">Prices and information, not financial advice.</p>
+                  <p className="m-0">Market data from the <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer" className="text-ink-3 underline underline-offset-2 hover:text-ink">CoinGecko API</a>.</p>
+                  <p className="m-0">Fund holdings from iShares, ARK and SPDR.</p>
                 </div>
               </div>
             </nav>
