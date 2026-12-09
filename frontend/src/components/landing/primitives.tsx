@@ -65,7 +65,7 @@ export function Heading({
   const darkWords = lead.split(" ").length;
 
   return (
-    <Tag ref={ref} className={cx("m-0 font-display font-medium text-ink", className)} aria-label={`${lead} ${rest}`}>
+    <Tag ref={ref} className={cx("m-0 font-display font-medium text-ink", className, "max-[599px]:!text-[28px] max-[599px]:!leading-[34px] max-[599px]:!tracking-[-1px]")} aria-label={`${lead} ${rest}`}>
       {words.map((word, w) => {
         const start = w / words.length;
         const step = 1 / words.length / Math.max(1, word.length);
@@ -76,7 +76,7 @@ export function Heading({
               {dark || still
                 ? word
                 : [...word].map((ch, i) => (
-                    <span key={i} data-tint={start + step * i} data-tint-end={start + step * (i + 1)} style={{ color: "#999999" }}>
+                    <span key={i} data-tint={start + step * i} data-tint-end={start + step * (i + 1)} style={{ color: "#9a9ba1" }}>
                       {ch}
                     </span>
                   ))}
@@ -118,5 +118,5 @@ export function Art({ svg, className }: { svg: string; className?: string }) {
 
 /** Small grey label above a centred heading ("Use Cases", "Wallets"). */
 export function Eyebrow({ children }: { children: ReactNode }) {
-  return <p className="m-0 text-center font-text text-[16px] leading-[1.4] tracking-[-0.01em] text-ink-2">{children}</p>;
+  return <p className="m-0 text-center font-text text-[16px] leading-[1.4] tracking-[-0.01em] text-ink-2 max-[599px]:text-[14px]">{children}</p>;
 }

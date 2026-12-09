@@ -87,6 +87,61 @@ const NOTES = [
   RETURNS_NOTE,
 ];
 
+
+const DAY = 86_400_000;
+/** The chart uses the biggest holdings until they make up this share of the basket (CoinGecko calls are cached). */
+const CHART_WEIGHT = 0.85;
+const CHART_MAX = 30;
+
+/**
+ * Today's basket over the last `days`, as percent change from the start, one point a day: the biggest
+ * holdings' Solana token prices (CoinGecko, daily), weighted like the basket. A token younger than
+ * the window joins nothing; if too few are old enough the line starts later, once 60% of the
+ * charted weight has prices.
+ */
+export function basketSeries(
+  holdings: { weight: number; prices: [number, number][] }[],
+  days: number,
+  now = Date.now(),
+): [number, number][] {
+  const day = (t: number) => Math.floor(t / DAY);
+  const rows = holdings
+    .map((h) => {
+      const byDay = new Map<number, number>();
+      for (const [t, v] of h.prices) if (v > 0) byDay.set(day(t), v);
+      const first = Math.min(...byDay.keys());
+      return { weight: h.weight, byDay, first };
+    })
+    .filter((r) => r.byDay.size > 1);
+  const total = rows.reduce((a, r) => a + r.weight, 0);
+  if (!total) return [];
+  let start = day(now) - days;
+  const covered = (d: number) => rows.filter((r) => r.first <= d + 3).reduce((a, r) => a + r.weight, 0);
+  if (covered(start) < total * 0.6) {
+    const firsts = [...new Set(rows.map((r) => r.first))].sort((a, b) => a - b);
+    start = firsts.find((d) => covered(d) >= total * 0.6) ?? start;
+  }
+  const inSet = rows.filter((r) => r.first <= start + 3);
+  const w = inSet.reduce((a, r) => a + r.weight, 0);
+  const base = inSet.map((r) => {
+    for (let d = start; d <= start + 3; d++) if (r.byDay.has(d)) return r.byDay.get(d)!;
+    return r.byDay.get(r.first)!;
+  });
+  const last = inSet.map((_, i) => base[i]!);
+  const out: [number, number][] = [];
+  for (let d = start; d <= day(now); d++) {
+    let sum = 0;
+    let any = false;
+    inSet.forEach((r, i) => {
+      const v = r.byDay.get(d);
+      if (v !== undefined) (last[i] = v), (any = true);
+      sum += r.weight * (last[i]! / base[i]!);
+    });
+    if (any || d === start) out.push([d * DAY, (sum / w - 1) * 100]);
+  }
+  return out;
+}
+
 export const fundsRoutes = ({ db, coingecko, jupiter, config }: AppDeps) => {
   const repo = fundsRepo(db);
 
@@ -141,6 +196,36 @@ export const fundsRoutes = ({ db, coingecko, jupiter, config }: AppDeps) => {
       });
     })
 
+    .get(
+      "/:slug/chart",
+      validate("param", z.object({ slug: z.string().regex(/^[a-z0-9-]{1,60}$/) })),
+      validate("query", z.object({ days: z.enum(["30", "90", "365"]).default("30") })),
+      async (c) => {
+        const def = fundBySlug(c.req.valid("param").slug);
+        const row = def ? await repo.latestBasket(def.slug) : null;
+        if (!def || !row) throw notFound("No such fund");
+        const days = Number(c.req.valid("query").days);
+        const picked: BasketHolding[] = [];
+        let w = 0;
+        for (const h of [...row.holdings].filter((h) => h.coinId).sort((a, b) => b.weight - a.weight)) {
+          if (w >= CHART_WEIGHT || picked.length >= CHART_MAX) break;
+          picked.push(h);
+          w += h.weight;
+        }
+        const series = await Promise.all(
+          picked.map(async (h) => {
+            try {
+              // Same request (and cache entry) the funds job uses for returns.
+              const r = await coingecko.get<{ prices: [number, number][] }>(`/coins/${h.coinId}/market_chart`, { vs_currency: "usd", days: 400, interval: "daily" }, TTL.slow);
+              return { weight: h.weight, prices: r.prices ?? [] };
+            } catch {
+              return { weight: h.weight, prices: [] };
+            }
+          }),
+        );
+        return c.json({ days, points: basketSeries(series, days), weight: w });
+      },
+    )
     .get("/:slug", validate("param", z.object({ slug: z.string().regex(/^[a-z0-9-]{1,60}$/) })), async (c) => {
       const def = fundBySlug(c.req.valid("param").slug);
       const row = def ? await repo.latestBasket(def.slug) : null;

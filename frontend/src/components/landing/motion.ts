@@ -122,7 +122,7 @@ export function useReveal<T extends HTMLElement>(y = 24, delay = 0) {
 /* ── heading tint ────────────────────────────────────────────────────────── */
 
 const GREY = 153; // #999
-const INK = 26; // #1a1a1a
+const INK = 26; // #17181b
 // motion mixes colours in squared space: sqrt(a² (1 - t) + b² t)
 const mix = (t: number) => Math.round(Math.sqrt(GREY * GREY * (1 - t) + INK * INK * t));
 

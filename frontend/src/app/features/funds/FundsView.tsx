@@ -1,11 +1,11 @@
 import { useMemo, type ReactNode } from 'react'
 import { Change } from '../../components/ui/Change'
 import { ErrorNote } from '../../components/ui/ErrorNote'
-import { badge, cx, muted, panel, skelBlock } from '../../components/ui/styles'
+import { cx, muted, panel, skelBlock } from '../../components/ui/styles'
 import { timeAgo } from '../../lib/format'
 import { useFunds, type FundCard, type FundRules } from './api'
-import { ISSUER_LABEL, pctOf, shortDate } from './format'
-import { AllocationBar, LogoStack, MoveLine } from './parts'
+import { pctOf } from './format'
+import { AllocationBar, LogoStack } from './parts'
 
 /** Tape funds: copies of real funds in Solana stock tokens, rebuilt every evening. */
 export function FundsView({ onOpen }: { onOpen: (slug: string) => void }) {
@@ -19,8 +19,7 @@ export function FundsView({ onOpen }: { onOpen: (slug: string) => void }) {
         <div className="grid gap-1 max-w-[640px]">
           <h2 className="text-[20px] font-semibold tracking-[-0.01em]">Invest like the smart money</h2>
           <p className={cx(muted, 'm-0 text-[14px]')}>
-            Copies of real funds (the S&amp;P 500, ARK, BlackRock, sector ETFs) in tokenized stocks on Solana, weighted like the originals.
-            Every stock in a fund can be bought. Rebuilt every evening after the funds publish their holdings.
+            Trade copies of real funds (S&amp;P 500, ARK, BlackRock, sector ETFs) through tokenized stocks on Solana, weighted like the originals.
           </p>
         </div>
       </header>
@@ -49,7 +48,6 @@ export function FundsView({ onOpen }: { onOpen: (slug: string) => void }) {
 }
 
 function FundTile({ fund: f, onOpen }: { fund: FundCard; onOpen: (slug: string) => void }) {
-  const move = f.latestMoves[0]
   return (
     <a
       href={`?view=funds&open=fund:${f.slug}`}
@@ -58,15 +56,13 @@ function FundTile({ fund: f, onOpen }: { fund: FundCard; onOpen: (slug: string) 
         e.preventDefault()
         onOpen(f.slug)
       }}
-      className="group grid content-start gap-4 p-5 rounded-[16px] border border-hair bg-surface text-fg no-underline transition-[border-color,background] duration-200 hover:border-hair-strong hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 max-tablet:p-4"
+      className="group relative grid content-start gap-4 p-5 rounded-[16px] border border-hair bg-surface text-fg no-underline transition-[border-color,background] duration-200 hover:border-hair-strong hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 max-tablet:p-4"
     >
-      <div className="flex items-center justify-between gap-3">
-        <span className={badge()}>Copy fund</span>
-        <span className="text-[12px] text-fg-3">Holdings {shortDate(f.asOf)}</span>
-      </div>
-
       <div className="grid gap-1">
-        <h3 className="text-[17px] font-semibold tracking-[-0.01em]">{f.name}</h3>
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="min-w-0 text-[17px] font-semibold tracking-[-0.01em]">{f.name}</h3>
+          <LogoStack items={f.top} max={4} />
+        </div>
         <p className={cx(muted, 'm-0 text-[13px] leading-snug')}>{f.tagline}</p>
       </div>
 
@@ -78,21 +74,6 @@ function FundTile({ fund: f, onOpen }: { fund: FundCard; onOpen: (slug: string) 
       </dl>
 
       <AllocationBar items={f.top} total={f.holdingsCount} show={5} />
-
-      <p className="m-0 text-[12px] text-fg-3">
-        <span className="text-fg-2">
-          {f.holdingsCount} stocks ·{' '}
-          <span title={f.sources[0]?.name}>copies {f.sources[0]?.fund}</span>
-          {f.copied !== null && <> (holds {pctOf(f.copied, 0)})</>}
-        </span>
-        <br />
-        Via {f.issuers.map((i) => ISSUER_LABEL[i]).join(', ')}
-      </p>
-
-      <div className="flex items-center justify-between gap-3 pt-3 border-t border-hair text-[13px] min-h-[34px]">
-        {move ? <MoveLine m={move} /> : <span className="text-fg-3">No moves since tracking started</span>}
-        <LogoStack items={f.top} max={4} />
-      </div>
     </a>
   )
 }
