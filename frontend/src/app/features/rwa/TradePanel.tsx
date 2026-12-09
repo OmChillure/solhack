@@ -128,7 +128,7 @@ export function TradePanel({ detail }: { detail: RwaDetail }) {
                   mint && setSwap({ side, target: { mint, coinId: token.id, symbol: sym, issuer: token.issuer_details?.name ?? token.name, image: market!.image } })
 
                 return (
-                  <tr key={token.id} className={best ? 'bg-[rgba(201,162,39,0.06)]' : undefined}>
+                  <tr key={token.id} className={best ? 'bg-[rgba(61,123,240,0.06)]' : undefined}>
                     <td>
                       <div className={asset}>
                         <AssetIcon src={market!.image} name={token.name} size={28} />

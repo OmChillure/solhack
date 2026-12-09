@@ -15,7 +15,7 @@ export function Numbers() {
           className="text-center text-[56px] leading-[60px] tracking-[-2px] tablet:text-[38px] tablet:leading-[48px] phone:text-[26px] phone:leading-[48px]"
         />
       </div>
-      <dl className="m-0 grid grid-cols-4 gap-0 border-t border-hair tablet:grid-cols-2 phone:grid-cols-1">
+      <dl className="m-0 grid grid-cols-3 gap-0 border-t border-hair phone:grid-cols-1">
         {NUMBERS.stats.map((s, i) => (
           <Stat key={s.label} {...s} delay={i * 0.1} />
         ))}
@@ -34,7 +34,7 @@ function Stat({ value, label, delay }: { value: number; label: string; delay: nu
       className="flex flex-col-reverse items-center justify-center gap-2.5 py-[52px] px-[60px] border-r border-hair last:border-r-0 tablet:[&:nth-child(2n)]:border-r-0 tablet:[&:nth-child(-n+2)]:border-b phone:border-r-0 phone:[&:not(:last-child)]:border-b"
     >
       <dt className={cx(body, "text-center")}>{label}</dt>
-      <dd ref={ref} className="m-0 font-display text-[48px] leading-none font-bold text-ink tabular-nums" aria-label={String(value)}>
+      <dd ref={ref} className="m-0 font-display text-[48px] leading-none max-[599px]:text-[36px] font-bold text-ink tabular-nums" aria-label={String(value)}>
         {shown}
       </dd>
     </Reveal>

@@ -55,7 +55,7 @@ export function MarketData() {
                   >
                     <span
                       className={cx(
-                        "font-display text-[24px] leading-[1.2] font-medium tracking-[-1px] transition-colors duration-[400ms]",
+                        "font-display text-[24px] leading-[1.2] font-medium tracking-[-1px] max-[599px]:text-[18px] transition-colors duration-[400ms]",
                         on ? "text-black" : "text-ink-3",
                       )}
                     >

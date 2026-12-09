@@ -9,7 +9,7 @@ export function ConnectGate({ what, children }: { what: string; children: ReactN
 
   return (
     <section className={cx(panel, 'grid justify-items-start gap-[14px]')} aria-labelledby="gate-h">
-      <span className="grid place-items-center w-10 h-10 rounded-[999px] text-accent-text bg-[rgba(201,162,39,0.1)]" aria-hidden="true">
+      <span className="grid place-items-center w-10 h-10 rounded-[999px] text-accent-text bg-[rgba(61,123,240,0.1)]" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
           <rect x="5" y="10.5" width="14" height="10" rx="2.5" />
           <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />

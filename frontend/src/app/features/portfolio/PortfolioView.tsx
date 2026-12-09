@@ -111,7 +111,7 @@ export function PortfolioView({ onOpenCoin }: { onOpenCoin: (id: string) => void
           <section className={cx(panel, detailSection)} aria-label="Value over time">
             <div className={sectionHead}>
               <h3>Value</h3>
-              <Segmented<Range> label="Chart range" value={days} onChange={setDays} options={RANGES.map((r) => ({ ...r }))} />
+              <Segmented<Range> variant="tabs" label="Chart range" value={days} onChange={setDays} options={RANGES.map((r) => ({ ...r }))} />
             </div>
             {chart.isError ? (
               <ErrorNote error={chart.error} what="Value history" onRetry={() => chart.refetch()} />

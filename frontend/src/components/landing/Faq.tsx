@@ -33,7 +33,7 @@ export function Faq() {
                     onClick={() => setOpen(on ? null : i)}
                     className="flex w-full items-start gap-6 p-0 border-0 bg-transparent text-left cursor-pointer after:absolute after:inset-0 after:content-['']"
                   >
-                    <span className="flex-1 font-display text-[18px] leading-[1.3] font-normal uppercase text-ink">{item.q}</span>
+                    <span className="flex-1 font-display text-[18px] leading-[1.3] max-[599px]:text-[16px] font-normal uppercase text-ink">{item.q}</span>
                     <PlusMinus open={on} />
                   </button>
                 </h3>

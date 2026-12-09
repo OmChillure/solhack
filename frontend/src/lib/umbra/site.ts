@@ -2475,7 +2475,8 @@ export function initSite(): void {
           u = Math.min(i, n / 2),
           p = u,
           h = s(i, o / 2, a(0.5, 1, t)),
-          f = s(3 * i, d ? 6 : 8, a(0.55, 1, t)),
+          // Logo inset from the card edge: none beyond --tabPad, so it sits as far in as it sits from the top.
+          f = 0,
           m = (t, o) => e.style.setProperty(t, o);
         (m("--barH", o.toFixed(2) + "px"),
           m("--tabH", n.toFixed(2) + "px"),

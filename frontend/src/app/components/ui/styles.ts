@@ -60,6 +60,21 @@ export const segBtn = (on: boolean) =>
     on ? 'bg-surface-3 text-fg [box-shadow:inset_0_0_0_1px_var(--hair-strong)]' : 'bg-transparent text-fg-2 hover:text-fg',
   )
 
+/** Underline tabs: chart ranges and other light switches (same as the fund page). */
+export const tabs = 'flex gap-5'
+export const tabBtn = (on: boolean) =>
+  cx(
+    'h-8 px-0 border-0 border-b-2 bg-transparent text-[14px] font-medium cursor-pointer transition-colors duration-150 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+    on ? 'border-fg text-fg font-semibold' : 'border-transparent text-fg-3 hover:text-fg',
+  )
+
+/** Buy/Sell: two square buttons, the picked one green or red. */
+export const sideBtn = (side: 'buy' | 'sell', on: boolean) =>
+  cx(
+    'h-10 rounded-[10px] border-0 text-[14px] font-medium cursor-pointer transition-colors duration-150 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+    !on ? 'bg-surface-2 text-fg-3 hover:text-fg' : side === 'buy' ? 'bg-good text-white font-semibold' : 'bg-bad text-white font-semibold',
+  )
+
 // ── surfaces ──
 export const panel = 'rounded-[16px] border border-hair bg-surface py-[18px] px-5 min-w-0 max-tablet:p-4 [&_[data-note]]:m-0'
 export const panelFlush = 'rounded-[16px] border border-hair bg-surface p-0 overflow-hidden min-w-0 max-tablet:p-4'
@@ -80,7 +95,7 @@ export const bigPrice = 'text-[34px] font-semibold tracking-[-0.02em] tabular-nu
 export const note = (kind?: 'plan' | 'error') =>
   cx(
     'm-[12px_16px] py-3 px-[14px] rounded-[10px] text-[13px] leading-normal',
-    kind === 'plan' && 'border border-[rgba(201,162,39,0.35)] bg-[rgba(201,162,39,0.07)]',
+    kind === 'plan' && 'border border-[rgba(61,123,240,0.35)] bg-[rgba(61,123,240,0.07)]',
     kind === 'error' && 'border border-[rgba(220,60,61,0.4)] bg-[rgba(220,60,61,0.08)]',
   )
 
@@ -120,7 +135,7 @@ const badgeBorder: Record<string, string> = {
   stock: 'border-[color-mix(in_srgb,var(--series-1)_55%,transparent)] text-fg-2',
   etf: 'border-[color-mix(in_srgb,var(--series-2)_55%,transparent)] text-fg-2',
   commodity: 'border-[color-mix(in_srgb,var(--series-3)_55%,transparent)] text-fg-2',
-  best: 'border-[rgba(201,162,39,0.45)] text-accent-text',
+  best: 'border-[rgba(61,123,240,0.45)] text-accent-text',
   solana: 'border-[color-mix(in_srgb,#9b7bff_60%,transparent)] text-sol-text',
   ethereum: 'border-[color-mix(in_srgb,#8a92b2_60%,transparent)] text-eth-text',
 }
