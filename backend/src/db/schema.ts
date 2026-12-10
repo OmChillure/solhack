@@ -144,6 +144,78 @@ export const fundRuns = pgTable("fund_runs", {
   report: jsonb("report").$type<Record<string, unknown>>(),
 }).enableRLS();
 
+/* ── Fund trading: what each user's funds hold, and every fund trade ── */
+
+/**
+ * A user's stake in one Tape fund: the raw token amounts the fund's own trades bought for them, by
+ * mint. Two funds can hold the same token; each only counts what it bought.
+ */
+export const fundPositions = pgTable(
+  "fund_positions",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    slug: text("slug").notNull(),
+    /** Mint → raw amount (base units, as a decimal string). */
+    units: jsonb("units").$type<Record<string, string>>().notNull().default({}),
+    /** USDC put in minus USDC taken out, in dollars. */
+    netDepositUsd: doublePrecision("net_deposit_usd").notNull().default(0),
+    /** The user let Tape sign this fund's rebalance trades (a Privy signer on their wallet). */
+    autoRebalance: boolean("auto_rebalance").notNull().default(false),
+    /** Privy's id for the user's wallet, needed to sign for it. */
+    privyWalletId: text("privy_wallet_id"),
+    rebalancedAt: timestamp("rebalanced_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.slug] }), index("fund_positions_auto_idx").on(t.autoRebalance)],
+).enableRLS();
+
+export type FundOrderKind = "buy" | "sell" | "rebalance";
+export type FundOrderStatus = "quoted" | "sending" | "done" | "partial" | "failed";
+
+/** One swap inside a fund trade. */
+export interface FundLeg {
+  mint: string;
+  ticker: string;
+  side: "buy" | "sell";
+  inputMint: string;
+  outputMint: string;
+  /** Raw amounts, as quoted. */
+  inAmount: string;
+  outAmount: string;
+  inUsd: number | null;
+  outUsd: number | null;
+  /** Token-account deposit Jupiter charged, in dollars (comes back when the account is closed). */
+  depositUsd: number;
+  requestId: string | null;
+  status: "quoted" | "blocked" | "done" | "failed";
+  /** Why it was blocked or failed. */
+  reason?: string;
+  signature?: string;
+}
+
+export const fundOrders = pgTable(
+  "fund_orders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    slug: text("slug").notNull(),
+    kind: text("kind").$type<FundOrderKind>().notNull(),
+    status: text("status").$type<FundOrderStatus>().notNull().default("quoted"),
+    wallet: text("wallet").notNull(),
+    legs: jsonb("legs").$type<FundLeg[]>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (t) => [index("fund_orders_user_idx").on(t.userId, t.createdAt)],
+).enableRLS();
+
 export type User = typeof users.$inferSelect;
+export type FundPosition = typeof fundPositions.$inferSelect;
+export type FundOrder = typeof fundOrders.$inferSelect;
 export type WatchItem = typeof watchlist.$inferSelect;
 export type WatchKind = (typeof watchKind.enumValues)[number];

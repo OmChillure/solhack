@@ -305,11 +305,13 @@ const RETRY_AFTER_MS = 60 * 60_000;
 /** A run that never finished (the process died) counts as failed after this long. */
 const STUCK_AFTER_MS = 2 * 60 * 60_000;
 
-const nyParts = (d: Date) => {
+/** New York date, weekday and minutes after midnight. */
+export const nyParts = (d: Date) => {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat("en-US", {
       timeZone: "America/New_York",
       hourCycle: "h23",
+      weekday: "short",
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
@@ -319,7 +321,11 @@ const nyParts = (d: Date) => {
       .formatToParts(d)
       .map((p) => [p.type, p.value]),
   );
-  return { date: `${parts.year}-${parts.month}-${parts.day}`, minutes: Number(parts.hour) * 60 + Number(parts.minute) };
+  return {
+    date: `${parts.year}-${parts.month}-${parts.day}`,
+    minutes: Number(parts.hour) * 60 + Number(parts.minute),
+    weekend: parts.weekday === "Sat" || parts.weekday === "Sun",
+  };
 };
 
 export interface LastRun {

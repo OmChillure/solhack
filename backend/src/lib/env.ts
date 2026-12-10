@@ -43,6 +43,15 @@ const EnvSchema = z.object({
 
   /** "off" stops the daily funds job in this process (run `bun run funds:ingest` by hand instead). */
   FUNDS_SCHEDULE: z.enum(["on", "off"]).default("on"),
+
+  // Optional: automatic fund rebalancing. A Privy authorization key (dashboard → Wallet
+  // infrastructure → Authorization keys): its id is the signer users add to their wallet, and its
+  // private key (base64 PKCS8, no PEM header) lets this server sign their rebalance trades.
+  // Without both, users rebalance by hand.
+  PRIVY_SIGNER_ID: optionalString,
+  PRIVY_SIGNER_PRIVATE_KEY: optionalString,
+  /** "off" stops the weekday rebalance in this process. */
+  REBALANCE_SCHEDULE: z.enum(["on", "off"]).default("on"),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

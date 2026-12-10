@@ -8,6 +8,7 @@ import { HttpError } from "../lib/errors";
  */
 
 export const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+export const SOL_MINT = "So11111111111111111111111111111111111111112";
 
 export interface JupiterClientOptions {
   apiKey?: string;
@@ -56,6 +57,9 @@ export interface JupiterExecuteResult {
   signature?: string;
   code?: number;
   error?: string;
+  /** Raw amounts that actually moved, when Jupiter reports them. */
+  inputAmountResult?: string;
+  outputAmountResult?: string;
 }
 
 export interface JupiterToken {

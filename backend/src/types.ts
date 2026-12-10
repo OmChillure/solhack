@@ -4,6 +4,7 @@ import type { AuthClaims, AuthService } from "./services/auth";
 import type { CoinGeckoClient } from "./services/coingecko";
 import type { JupiterClient } from "./services/jupiter";
 import type { LifiClient } from "./services/lifi";
+import type { WalletSigner } from "./services/signer";
 
 /** Injected so tests can swap in fakes. */
 export interface AppDeps {
@@ -15,6 +16,8 @@ export interface AppDeps {
   jupiter: JupiterClient;
   /** Cross-chain swaps only (the Tools page). */
   lifi: LifiClient;
+  /** Tape's signer for automatic fund rebalancing; absent when the server has no key for it. */
+  signer?: WalletSigner;
 }
 
 export interface AppEnv {

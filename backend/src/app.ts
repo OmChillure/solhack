@@ -10,6 +10,7 @@ import { rateLimit } from "./lib/rate-limit";
 import { authRoutes } from "./routes/auth";
 import { bridgeRoutes } from "./routes/bridge";
 import { coinMarketRoutes, coinRoutes } from "./routes/coins";
+import { fundTradeRoutes } from "./routes/fund-trade";
 import { fundsRoutes } from "./routes/funds";
 import { healthRoutes } from "./routes/health";
 import { portfolioRoutes } from "./routes/portfolio";
@@ -66,6 +67,7 @@ export function createApp(deps: AppDeps) {
     .route("/watchlist", watchlistRoutes(deps))
     .route("/portfolio", portfolioRoutes(deps))
     .route("/swap", swapRoutes(deps))
+    .route("/funds", fundTradeRoutes(deps))
     .route("/bridge", bridgeRoutes(deps));
 
   // Registered first so /api/public/* never reaches requireAuth. Funds come before the rest of

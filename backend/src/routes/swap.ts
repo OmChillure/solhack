@@ -3,8 +3,15 @@ import { z } from "zod";
 import { HttpError } from "../lib/errors";
 import { baseUnits, solAddress } from "../lib/schemas";
 import { validate } from "../lib/validate";
+import { lossOf, solUsd } from "../services/funds/trade";
 import type { JupiterToken } from "../services/jupiter";
 import type { AppDeps, AppEnv } from "../types";
+
+/**
+ * An order losing more than this share of its value is refused: when no market maker quotes a
+ * stock token, Jupiter can fall back to a thin pool that keeps most of the trade.
+ */
+const MAX_LOSS = 0.05;
 
 /**
  * Swaps on Solana through Jupiter (stock tokens and anything else). The order carries an unsigned
@@ -44,11 +51,15 @@ export const swapRoutes = ({ jupiter }: AppDeps) => {
         const q = c.req.valid("query");
         if (q.inputMint === q.outputMint) throw new HttpError(400, "BAD_REQUEST", "Pick two different tokens");
 
-        const [order, [input, output]] = await Promise.all([jupiter.order(q), tokens([q.inputMint, q.outputMint])]);
+        const [order, [input, output], sol] = await Promise.all([jupiter.order(q), tokens([q.inputMint, q.outputMint]), solUsd(jupiter)]);
         if (!order.transaction) throw new HttpError(502, "UPSTREAM_ERROR", "Jupiter returned an order without a transaction");
         // The user signs whatever comes back: it must be the swap they asked for.
         if (order.inputMint !== q.inputMint || order.outputMint !== q.outputMint || order.inAmount !== q.amount || !(BigInt(order.outAmount || "0") > 0n)) {
           throw new HttpError(502, "UPSTREAM_ERROR", "Jupiter's order doesn't match the swap requested");
+        }
+        const loss = lossOf(order, sol);
+        if (loss !== null && loss > MAX_LOSS) {
+          throw new HttpError(502, "UPSTREAM_ERROR", `The best price right now is ${(loss * 100).toFixed(1)}% below fair value, so this swap is blocked. Try a smaller amount, or again during US market hours.`);
         }
 
         const token = (t: JupiterToken) => ({ mint: t.id, symbol: t.symbol, decimals: t.decimals, priceUSD: t.usdPrice ?? null, icon: t.icon ?? null });
