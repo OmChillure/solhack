@@ -6,7 +6,7 @@ import { ErrorNote } from '../../components/ui/ErrorNote'
 import { useConnect } from '../../hooks/useConnect'
 import { executeSwap, useSwapOrder, useTokenScale, useWalletBalance } from '../../hooks/queries'
 import { useTapeWallet } from '../../hooks/useTapeWallet'
-import { shortAddr, usdPrice } from '../../lib/format'
+import { usdPrice } from '../../lib/format'
 import {
   base64ToBytes,
   bytesToBase64,

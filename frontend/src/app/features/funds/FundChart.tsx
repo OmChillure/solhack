@@ -87,9 +87,9 @@ const xLabel = (t: number, period: string) =>
 const pct = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(2)}%`
 
 /** Today's basket over 24 hours, 3 months or a year, as percent from the start. */
-export function FundChart({ slug, name, holdings, period, onPeriod, headline }: { slug: string; name: string; holdings: ChartHolding[]; period: Period; onPeriod: (p: Period) => void; headline?: ReactNode }) {
+export function FundChart({ slug, name, holdings, period, onPeriod }: { slug: string; name: string; holdings: ChartHolding[]; period: Period; onPeriod: (p: Period) => void }) {
   const chart = useFundChart(slug, period, holdings)
-  return <LineChart points={chart.data?.points ?? []} name={name} period={period} onPeriod={onPeriod} headline={headline} unit="pct" loading={chart.isLoading} failed={chart.isError} />
+  return <LineChart points={chart.data?.points ?? []} name={name} period={period} onPeriod={onPeriod} unit="pct" loading={chart.isLoading} failed={chart.isError} />
 }
 
 /** Axis label for a price: decimals only when the step between ticks is under a dollar. */
@@ -103,7 +103,7 @@ const usdTick = (v: number, step: number) => {
  * a live dot at the end and a crosshair with a tooltip on hover. `unit` says whether the points are
  * percent from the start (funds) or USD prices (assets).
  */
-export function LineChart<P extends string>({ points, name, period, onPeriod, headline, unit, loading, failed, periods = PERIODS as unknown as readonly { key: P; label: string; long: string }[], tone = 'accent', hideTabs = false }: { points: [number, number][]; name: string; period: P; onPeriod: (p: P) => void; headline?: ReactNode; unit: 'pct' | 'usd'; loading?: boolean; failed?: boolean; periods?: readonly { key: P; label: string; long: string }[]; tone?: 'accent' | 'good' | 'bad'; hideTabs?: boolean }) {
+export function LineChart<P extends string>({ points, name, period, onPeriod, unit, loading, failed, periods = PERIODS as unknown as readonly { key: P; label: string; long: string }[], tone = 'accent', hideTabs = false }: { points: [number, number][]; name: string; period: P; onPeriod: (p: P) => void; unit: 'pct' | 'usd'; loading?: boolean; failed?: boolean; periods?: readonly { key: P; label: string; long: string }[]; tone?: 'accent' | 'good' | 'bad'; hideTabs?: boolean }) {
   const [hover, setHover] = useState<number | null>(null)
   const gradId = useId()
   const color = tone === 'good' ? 'var(--good)' : tone === 'bad' ? 'var(--bad)' : 'var(--accent)'

@@ -44,7 +44,7 @@ export function FundCardMini({ fund, className, style }: { fund: LandingFund; cl
   const shown = fund.top.reduce((s, t) => s + t.weight, 0);
   const others = Math.max(0, 1 - shown);
   return (
-    <div className={cx(card, "flex flex-col gap-4 w-[320px] p-5")} style={style} aria-label={fund.name}>
+    <div className={cx(card, "flex flex-col gap-4 w-[320px] p-5", className)} style={style} aria-label={fund.name}>
       <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between gap-3">
           <span className="min-w-0 truncate text-[17px] font-semibold tracking-[-0.01em]">{fund.name}</span>
@@ -113,7 +113,7 @@ const TYPE: Record<string, string> = { stock: "Stock", etf: "ETF", commodity: "C
 export function AssetCardMini({ asset, className, style }: { asset: LandingAsset; className?: string; style?: CSSProperties }) {
   const up = (asset.change7d ?? asset.change24h ?? 0) >= 0;
   return (
-    <div className={cx(card, "flex flex-col gap-3 w-[320px] p-5")} style={style} aria-label={asset.name}>
+    <div className={cx(card, "flex flex-col gap-3 w-[320px] p-5", className)} style={style} aria-label={asset.name}>
       <div className="flex items-center gap-3">
         <Icon src={asset.image} alt="" size={36} />
         <div className="flex flex-col min-w-0">
