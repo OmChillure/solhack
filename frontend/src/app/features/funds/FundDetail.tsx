@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { AssetIcon, SideSwitch } from '../../components/ui/bits'
+import { AssetIcon } from '../../components/ui/bits'
 import { BackButton } from '../../components/ui/BackButton'
 import { Change } from '../../components/ui/Change'
 import { ErrorNote } from '../../components/ui/ErrorNote'
@@ -13,7 +13,6 @@ import {
   muted,
   note,
   num,
-  panel,
   panelFlush,
   skelBlock,
   small,
@@ -26,6 +25,7 @@ import { useFund } from './api'
 import { ISSUER_LABEL, pctOf } from './format'
 import { MoveLine } from './parts'
 import { FundChart, useFundChart, type Period } from './FundChart'
+import { FundTradeCard } from './FundTradeCard'
 import { Sparkline, useSparklines } from './Sparkline'
 
 const REBALANCE_LABEL = { in: 'Added', out: 'Removed', up: 'Raised', down: 'Cut' } as const
@@ -36,8 +36,6 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
   const [active, setActive] = useState<string | null>(null)
   const [period, setPeriod] = useState<Period>('365')
   const [allHoldings, setAllHoldings] = useState(false)
-  const [tradeSide, setTradeSide] = useState<'buy' | 'sell'>('buy')
-  const [tradeAmount, setTradeAmount] = useState('')
   const sparks = useSparklines((fund.data?.holdings ?? []).flatMap((h) => (h.coinId ? [h.coinId] : [])))
   const chartForHeadline = useFundChart(slug, period, fund.data?.holdings ?? [])
 
@@ -69,32 +67,7 @@ export function FundDetail({ slug, onBack, onOpenStock }: { slug: string; onBack
 
   const chip = 'h-7 px-[10px] inline-flex items-center rounded-full bg-surface-2 text-[13px] font-medium'
 
-  const tradeCard = (
-    <aside className={cx(panel, 'flex flex-col gap-5')} aria-label="Buy or sell">
-      <SideSwitch value={tradeSide} onChange={setTradeSide} />
-      <label className="grid gap-2">
-        <span className="text-[13px] text-fg-3">Amount</span>
-        <span className="flex items-center h-12 px-4 rounded-[12px] border border-hair bg-surface focus-within:border-hair-strong">
-          <input
-            inputMode="decimal"
-            placeholder="0.00"
-            value={tradeAmount}
-            onChange={(e) => setTradeAmount(e.target.value.replace(/[^0-9.]/g, ''))}
-            className="flex-1 min-w-0 border-0 bg-transparent p-0 text-[20px] font-medium tabular-nums text-fg outline-none placeholder:text-fg-3"
-          />
-          <span className="text-[14px] font-medium text-fg-2">USDC</span>
-        </span>
-      </label>
-      {/* Not wired to trading yet. */}
-      <button
-        type="button"
-        aria-disabled="true"
-        className="w-full h-12 rounded-[10px] border-0 bg-tape-ink text-[15px] font-semibold text-white cursor-not-allowed"
-      >
-        {tradeSide === 'buy' ? 'Buy this fund' : 'Sell this fund'}
-      </button>
-    </aside>
-  )
+  const tradeCard = <FundTradeCard slug={f.slug} listed={f.listed} minWeight={Math.min(...f.holdings.map((h) => h.weight))} />
 
   return (
     <article className={detailPage}>
