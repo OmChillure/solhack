@@ -8,8 +8,9 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   return {
     plugins: [react(), tailwindcss()],
-    // Browser-visible env: VITE_* plus the backend's URL (see src/app/env.ts).
-    envPrefix: ['VITE_', 'BACKEND_API_URL'],
+    // Browser-visible env, by exact name (see src/app/env.ts). Never add a secret here: anything
+    // matching these names is inlined into the public bundle.
+    envPrefix: ['PRIVY_APP_ID', 'PRIVY_CLIENT_ID', 'WALLETCONNECT_PROJECT_ID', 'SOLANA_RPC_URL', 'BACKEND_API_URL'],
     // Two pages: the marketing site (/) and the signed-in dashboard (/app/).
     build: {
       rolldownOptions: {

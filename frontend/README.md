@@ -9,7 +9,7 @@ React 19 + TypeScript + Vite, with two pages:
 
 ```bash
 bun install
-cp .env.example .env.local   # set VITE_PRIVY_APP_ID
+cp .env.example .env.local   # set PRIVY_APP_ID
 bun run dev                  # http://localhost:5173  (the backend must be running on :8787)
 bun run build                # outputs to dist/  (dist/index.html + dist/app/index.html)
 ```
@@ -20,8 +20,8 @@ In development, Vite proxies `/api/*` and `/health` to the backend (`API_PROXY_T
 ## Dashboard layout (`src/app/`)
 
 ```
-main.tsx                     mounts Providers → AppRoot (or SetupPage if VITE_PRIVY_APP_ID is missing)
-env.ts                       VITE_* config
+main.tsx                     mounts Providers → AppRoot (or SetupPage if PRIVY_APP_ID is missing)
+env.ts                       browser config (names listed in vite.config.ts envPrefix)
 providers/
   AppProviders.tsx           PrivyProvider (sign in: Solana wallet, Google, X) + react-query
   queryClient.ts

@@ -1,7 +1,7 @@
 import { address, createSolanaRpc, createSolanaRpcSubscriptions, getBase58Decoder, getBase64Decoder, getBase64Encoder } from '@solana/kit'
 import { env } from '../env'
 
-/** Mainnet RPC. The public endpoint is rate-limited; set VITE_SOLANA_RPC_URL (Helius, Triton…) for real use. */
+/** Mainnet RPC. The public endpoint is rate-limited; set SOLANA_RPC_URL (Helius, Triton…) for real use. */
 export const RPC_URL = env.solanaRpcUrl ?? 'https://api.mainnet-beta.solana.com'
 export const rpc = createSolanaRpc(RPC_URL)
 export const rpcSubscriptions = createSolanaRpcSubscriptions(RPC_URL.replace(/^http/, 'ws'))

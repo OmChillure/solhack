@@ -25,7 +25,7 @@ bun run dev
 # 2. Web app on http://localhost:5173 (in a second terminal)
 cd frontend
 bun install
-cp .env.example .env.local  # set VITE_PRIVY_APP_ID
+cp .env.example .env.local  # set PRIVY_APP_ID
 bun run dev
 ```
 
