@@ -1,51 +1,7 @@
 import { HttpError } from "../lib/errors";
 import { TTL, type CoinGeckoClient } from "./coingecko";
 import type { StockToken } from "./funds/market";
-
-/* ── CoinGecko's wallet endpoints (Analyst plan and up) ── */
-
-type Num = string | number | null;
-
-interface CgBalance {
-  address: string;
-  token_type: "native" | "spl" | "erc20";
-  name: string;
-  symbol: string;
-  decimals: number;
-  coingecko_coin_id: string | null;
-  balance_raw: string;
-  balance: string | null;
-  price_usd: Num;
-  value_usd: Num;
-  h24_price_change_percentage: Num;
-}
-
-interface CgBalances {
-  data: { attributes: { networks: { last_updated_at: string }[]; balances: CgBalance[] } };
-}
-
-interface CgTokenPnl {
-  address: string;
-  realized_pnl_usd: Num;
-  unrealized_pnl_usd: Num;
-  average_buy_price_usd: Num;
-  total_buy_usd: Num;
-}
-
-interface CgPnl {
-  data: { attributes: { total_realized_pnl_usd: Num; total_unrealized_pnl_usd: Num; token_stats: CgTokenPnl[] } };
-}
-
-interface CgMarket {
-  id: string;
-  image: string | null;
-}
-
-const num = (v: Num | undefined): number | null => {
-  if (v === null || v === undefined || v === "") return null;
-  const n = Number(v);
-  return Number.isFinite(n) ? n : null;
-};
+import type { JupiterClient, JupiterToken } from "./jupiter";
 
 /* ── what the portfolio page gets ── */
 
@@ -55,6 +11,7 @@ export interface Holding {
   mint: string;
   symbol: string;
   name: string;
+  /** CoinGecko id, for the chart's price history (stock tokens). */
   coinId: string | null;
   icon: string | null;
   kind: HoldingKind;
@@ -65,102 +22,181 @@ export interface Holding {
   price: number | null;
   value: number;
   change24h: number | null;
-  /** From the wallet's swaps (CoinGecko). Null for a token that was only ever sent in. */
-  avgBuyPrice: number | null;
-  unrealizedPnl: number | null;
-  realizedPnl: number | null;
+}
+
+/** One Tape fund the user holds: the stock tokens bought for it, valued at today's prices. */
+export interface FundHolding {
+  slug: string;
+  name: string;
+  value: number;
+  /** Value-weighted 24h change of its tokens. */
+  change24h: number | null;
+  /** Value minus the USDC put in (net of sales). */
+  pnl: number | null;
+  holdings: { mint: string; symbol: string; coinId: string | null; amount: number; value: number; change24h: number | null }[];
+}
+
+/** A fund position as stored: raw token amounts by mint. */
+export interface PositionInput {
+  slug: string;
+  name: string;
+  units: Record<string, string>;
+  netDepositUsd: number;
+}
+
+/** One token account balance, as the browser read it from Solana. */
+export interface WalletBalance {
+  mint: string;
+  /** Raw amount, base units. */
+  amount: string;
+  decimals: number;
 }
 
 export interface Portfolio {
   wallet: string;
-  updatedAt: string | null;
+  updatedAt: string;
+  /** Stocks, funds and cash. Other crypto (SOL and the rest) is listed but not counted. */
   totalValue: number;
   /** Dollar change of today's holdings over 24 hours, and as a percentage. */
   change24h: { usd: number; pct: number | null };
-  /** All-time, from the wallet's swaps. Null when CoinGecko's PnL lookup failed. */
-  pnl: { realized: number; unrealized: number } | null;
+  /** Tokens held directly; the part of a token that belongs to a fund is in `funds` instead. */
   holdings: Holding[];
+  funds: FundHolding[];
   /** Tokens left out: worth less than a cent, or with no price (spam airdrops, mostly). */
   hidden: number;
 }
 
-/** Dollar stablecoins count as cash. */
-const CASH_COINS = new Set(["usd-coin", "tether", "usds", "paypal-usd", "ethena-usde", "first-digital-usd", "dai", "global-dollar"]);
+/** Dollar stablecoins count as cash: USDC, USDT, PYUSD. */
+const CASH_MINTS = new Set([
+  "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+  "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+  "2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo",
+]);
 const MIN_VALUE_USD = 0.01;
+/** Native SOL as the browser reports it; Jupiter prices it as wrapped SOL. */
+export const NATIVE_SOL = "11111111111111111111111111111111";
+const WSOL = "So11111111111111111111111111111111111111112";
+
+/* Jupiter prices, shared by every user for a short while so a busy page doesn't hit Jupiter's limit. */
+const PRICE_TTL_MS = 30_000;
+const priceCaches = new WeakMap<JupiterClient, Map<string, { at: number; token: JupiterToken | null }>>();
+
+export async function cachedTokens(jupiter: JupiterClient, mints: string[]): Promise<Map<string, JupiterToken>> {
+  let cache = priceCaches.get(jupiter);
+  if (!cache) priceCaches.set(jupiter, (cache = new Map()));
+  const now = Date.now();
+  const missing = mints.filter((m) => {
+    const hit = cache!.get(m);
+    return !hit || now - hit.at > PRICE_TTL_MS;
+  });
+  if (missing.length) {
+    const fresh = await jupiter.tokens(missing);
+    for (const m of missing) cache.set(m, { at: now, token: fresh.get(m) ?? null });
+  }
+  const out = new Map<string, JupiterToken>();
+  for (const m of mints) {
+    const t = cache.get(m)?.token;
+    if (t) out.set(m, t);
+  }
+  return out;
+}
 
 /**
- * A Solana wallet's holdings with today's prices, and the all-time profit and loss of its swaps.
- * Stock tokens are recognised by mint from the funds' token list, which also fills in CoinGecko ids
- * the wallet lookup lacks.
+ * The wallet's holdings at today's prices. The balances come from the browser, which reads them
+ * straight from Solana (so a trade shows up at once); prices and 24h changes come from Jupiter;
+ * stock tokens are recognised by mint from the stock token list.
  */
-export async function loadPortfolio(
-  cg: CoinGeckoClient,
-  wallet: string,
-  stockTokens: (mints: string[]) => Promise<Map<string, StockToken>>,
-): Promise<Portfolio> {
-  const [balances, pnl] = await Promise.all([
-    cg.get<CgBalances>(`/onchain/wallets/${wallet}/balances`, { networks: "solana", per_page: 100 }, TTL.live),
-    cg.get<CgPnl>(`/onchain/wallets/${wallet}/pnl`, { networks: "solana", per_page: 300 }, TTL.market).catch((err) => {
-      if (err instanceof HttpError && err.status === 403) throw err; // the plan doesn't cover it: say so
-      return null;
-    }),
-  ]);
+export async function loadPortfolio(opts: {
+  jupiter: JupiterClient;
+  wallet: string;
+  balances: WalletBalance[];
+  stockTokens: (mints: string[]) => Promise<Map<string, StockToken>>;
+  positions?: PositionInput[];
+}): Promise<Portfolio> {
+  const held = opts.balances.filter((b) => b.amount !== "0" && /^\d+$/.test(b.amount));
+  const priceMint = (m: string) => (m === NATIVE_SOL ? WSOL : m);
+  const [prices, stocks] = await Promise.all([cachedTokens(opts.jupiter, held.map((b) => priceMint(b.mint))), opts.stockTokens(held.map((b) => b.mint))]);
 
-  const attrs = balances.data.attributes;
-  const priced = attrs.balances.filter((b) => (num(b.value_usd) ?? 0) >= MIN_VALUE_USD);
-  const stocks = await stockTokens(priced.map((b) => b.address));
-  const pnlByMint = new Map((pnl?.data.attributes.token_stats ?? []).map((t) => [t.address, t]));
-
-  const holdings: Holding[] = priced.map((b) => {
-    const stock = stocks.get(b.address);
-    const coinId = b.coingecko_coin_id ?? stock?.coinId ?? null;
-    const p = pnlByMint.get(b.address);
-    const avgBuy = num(p?.average_buy_price_usd);
-    return {
-      mint: b.address,
-      symbol: b.symbol,
-      name: stock?.name ?? b.name,
-      coinId,
-      icon: stock?.icon ?? null,
-      kind: stock ? "stock" : coinId && CASH_COINS.has(coinId) ? "cash" : "crypto",
+  const holdings: Holding[] = [];
+  for (const b of held) {
+    const t = prices.get(priceMint(b.mint));
+    const stock = stocks.get(b.mint);
+    const amount = Number(b.amount) / 10 ** b.decimals;
+    const price = t?.usdPrice ?? null;
+    const value = price === null ? 0 : amount * price;
+    if (value < MIN_VALUE_USD) continue;
+    holdings.push({
+      mint: b.mint,
+      symbol: t?.symbol ?? stock?.symbol ?? b.mint.slice(0, 4),
+      name: stock?.name ?? t?.name ?? t?.symbol ?? "Unknown token",
+      coinId: stock?.coinId ?? null,
+      icon: stock?.icon ?? t?.icon ?? null,
+      kind: stock ? "stock" : CASH_MINTS.has(b.mint) ? "cash" : "crypto",
       ticker: stock?.ticker ?? null,
       issuer: stock?.issuer ?? null,
-      amount: num(b.balance) ?? Number(b.balance_raw) / 10 ** b.decimals,
-      price: num(b.price_usd),
-      value: num(b.value_usd)!,
-      change24h: num(b.h24_price_change_percentage),
-      avgBuyPrice: avgBuy && avgBuy > 0 ? avgBuy : null,
-      unrealizedPnl: num(p?.unrealized_pnl_usd),
-      realizedPnl: num(p?.realized_pnl_usd),
-    };
-  });
+      amount,
+      price,
+      value,
+      change24h: CASH_MINTS.has(b.mint) ? 0 : (t?.stats24h?.priceChange ?? null),
+    });
+  }
   holdings.sort((a, b) => b.value - a.value);
 
-  const ids = [...new Set(holdings.flatMap((h) => (h.coinId ? [h.coinId] : [])))];
-  if (ids.length) {
-    const markets = await cg
-      .get<CgMarket[]>("/coins/markets", { vs_currency: "usd", ids: ids.join(","), per_page: 250 }, TTL.slow)
-      .catch(() => [] as CgMarket[]);
-    const images = new Map(markets.map((m) => [m.id, m.image]));
-    for (const h of holdings) h.icon = (h.coinId && images.get(h.coinId)) || h.icon;
-  }
+  const decimals = new Map(held.map((b) => [b.mint, b.decimals]));
+  const { direct, funds } = splitFunds(holdings, decimals, opts.positions ?? []);
 
-  const totalValue = holdings.reduce((s, h) => s + h.value, 0);
-  // Yesterday's value of each holding is value / (1 + change).
-  const change = holdings.reduce((s, h) => s + (h.change24h === null ? 0 : h.value - h.value / (1 + h.change24h / 100)), 0);
+  // Yesterday's value of a holding is value / (1 + change).
+  const moved = (value: number, pct: number | null) => (pct === null ? 0 : value - value / (1 + pct / 100));
+  const counted = direct.filter((h) => h.kind !== "crypto");
+  const totalValue = counted.reduce((s, h) => s + h.value, 0) + funds.reduce((s, f) => s + f.value, 0);
+  const change =
+    counted.reduce((s, h) => s + moved(h.value, h.change24h), 0) + funds.reduce((s, f) => s + f.holdings.reduce((a, h) => a + moved(h.value, h.change24h), 0), 0);
   const before = totalValue - change;
 
   return {
-    wallet,
-    updatedAt: attrs.networks[0]?.last_updated_at ?? null,
+    wallet: opts.wallet,
+    updatedAt: new Date().toISOString(),
     totalValue,
     change24h: { usd: change, pct: before > 0 ? (change / before) * 100 : null },
-    pnl: pnl
-      ? { realized: num(pnl.data.attributes.total_realized_pnl_usd) ?? 0, unrealized: num(pnl.data.attributes.total_unrealized_pnl_usd) ?? 0 }
-      : null,
-    holdings,
-    hidden: attrs.balances.length - priced.length,
+    holdings: direct,
+    funds,
+    hidden: held.length - holdings.length,
   };
+}
+
+/**
+ * Moves the tokens that belong to the user's funds out of the wallet's holdings and into one line
+ * per fund. A fund never claims more of a token than the wallet holds.
+ */
+function splitFunds(holdings: Holding[], decimals: Map<string, number>, positions: PositionInput[]) {
+  const left = new Map(holdings.map((h) => [h.mint, { ...h }]));
+  const funds: FundHolding[] = [];
+  for (const p of positions) {
+    const parts: FundHolding["holdings"] = [];
+    for (const [mint, raw] of Object.entries(p.units)) {
+      const h = left.get(mint);
+      if (!h || !h.amount) continue;
+      const amount = Math.min(h.amount, Number(raw) / 10 ** (decimals.get(mint) ?? 0));
+      const value = h.value * (amount / h.amount);
+      parts.push({ mint, symbol: h.symbol, coinId: h.coinId, amount, value, change24h: h.change24h });
+      h.amount -= amount;
+      h.value -= value;
+    }
+    if (!parts.length) continue;
+    const value = parts.reduce((s, x) => s + x.value, 0);
+    const weighted = parts.filter((x) => x.change24h !== null);
+    const wv = weighted.reduce((s, x) => s + x.value, 0);
+    funds.push({
+      slug: p.slug,
+      name: p.name,
+      value,
+      change24h: wv > 0 ? weighted.reduce((s, x) => s + x.change24h! * x.value, 0) / wv : null,
+      pnl: value - p.netDepositUsd,
+      holdings: parts.sort((a, b) => b.value - a.value),
+    });
+  }
+  const direct = [...left.values()].filter((h) => h.value >= MIN_VALUE_USD);
+  return { direct, funds: funds.sort((a, b) => b.value - a.value) };
 }
 
 /* ── value over time ── */
@@ -194,11 +230,28 @@ export interface ValueHistory {
  * the time, from CoinGecko's price history. Cash and tokens without a history count at today's
  * value. It ends at today's total.
  */
-export async function valueHistory(cg: CoinGeckoClient, p: Portfolio, days: number | "max"): Promise<ValueHistory> {
-  const now = Date.now();
-  if (p.totalValue <= 0) return { series: [], coverage: 0 };
+/** What a chart covers: everything counted, the stocks held directly, or the funds. */
+export const CHART_SCOPES = ["all", "stocks", "funds"] as const;
+export type ChartScope = (typeof CHART_SCOPES)[number];
 
-  const candidates = p.holdings.filter((h) => h.coinId && h.kind !== "cash").slice(0, MAX_CHARTED);
+export async function valueHistory(cg: CoinGeckoClient, p: Portfolio, days: number | "max", scope: ChartScope = "all"): Promise<ValueHistory> {
+  const now = Date.now();
+
+  // What the scope counts (merged by token): direct holdings other than crypto (stocks only: no
+  // cash either), and every fund's tokens.
+  const items = new Map<string, { coinId: string | null; amount: number; value: number; kind: HoldingKind }>();
+  const add = (mint: string, x: { coinId: string | null; amount: number; value: number; kind: HoldingKind }) => {
+    const cur = items.get(mint);
+    if (cur) (cur.amount += x.amount), (cur.value += x.value);
+    else items.set(mint, { ...x });
+  };
+  if (scope !== "funds") for (const h of p.holdings) if (h.kind === "stock" || (scope === "all" && h.kind === "cash")) add(h.mint, h);
+  if (scope !== "stocks") for (const f of p.funds) for (const h of f.holdings) add(h.mint, { ...h, kind: "stock" });
+  const all = [...items.values()].sort((a, b) => b.value - a.value);
+  const total = all.reduce((s, h) => s + h.value, 0);
+  if (total <= 0) return { series: [], coverage: 0 };
+
+  const candidates = all.filter((h) => h.coinId && h.kind !== "cash").slice(0, MAX_CHARTED);
   const charts = await Promise.all(
     candidates.map(async (h) => {
       try {
@@ -213,10 +266,10 @@ export async function valueHistory(cg: CoinGeckoClient, p: Portfolio, days: numb
   );
   const charted = charts.filter((c) => c !== null);
   const chartedValue = charted.reduce((s, c) => s + c.h.value, 0);
-  const flat = p.totalValue - chartedValue;
+  const flat = total - chartedValue;
 
   // Start where the big holdings all have a price; a small new token is held at its first price before that.
-  const anchors = charted.filter((c) => c.h.value / p.totalValue >= START_WEIGHT).map((c) => c.prices[0]![0]);
+  const anchors = charted.filter((c) => c.h.value / total >= START_WEIGHT).map((c) => c.prices[0]![0]);
   const start = days === "max" ? (anchors.length ? Math.max(...anchors) : now - 365 * DAY) : Math.max(now - days * DAY, ...anchors);
   // The whole history is drawn in about 400 daily-or-wider steps.
   const step = days === "max" ? Math.max(DAY, Math.ceil((now - start) / 400 / DAY) * DAY) : stepFor(days);
@@ -229,8 +282,8 @@ export async function valueHistory(cg: CoinGeckoClient, p: Portfolio, days: numb
     });
     series.push([t, v]);
   }
-  series.push([now, p.totalValue]);
+  series.push([now, total]);
 
-  const cash = p.holdings.reduce((s, h) => s + (h.kind === "cash" ? h.value : 0), 0);
-  return { series: series.length >= 2 ? series : [], coverage: (chartedValue + cash) / p.totalValue };
+  const cash = all.reduce((s, h) => s + (h.kind === "cash" ? h.value : 0), 0);
+  return { series: series.length >= 2 ? series : [], coverage: (chartedValue + cash) / total };
 }

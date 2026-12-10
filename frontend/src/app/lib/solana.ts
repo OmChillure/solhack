@@ -47,7 +47,39 @@ export interface Balance {
 }
 
 interface ParsedTokenAccount {
-  account: { data: { parsed: { info: { tokenAmount: { amount: string; decimals: number } } } } }
+  account: { data: { parsed: { info: { mint: string; tokenAmount: { amount: string; decimals: number } } } } }
+}
+
+const TOKEN_PROGRAMS = ['TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA', 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb'] as const
+
+/** One balance of a wallet: SOL (as LI.FI's native-SOL address) or a token, in smallest units. */
+export interface WalletBalance {
+  mint: string
+  amount: string
+  decimals: number
+}
+
+/**
+ * Everything `owner` holds, read straight from Solana at "confirmed", so a trade shows within a
+ * second or two: SOL plus every SPL and Token-2022 account, summed by mint, zero balances left out.
+ */
+export async function getWalletBalances(owner: string): Promise<WalletBalance[]> {
+  const who = address(owner)
+  const [sol, ...programs] = await Promise.all([
+    rpc.getBalance(who, { commitment: 'confirmed' }).send(),
+    ...TOKEN_PROGRAMS.map((p) => rpc.getTokenAccountsByOwner(who, { programId: address(p) }, { encoding: 'jsonParsed', commitment: 'confirmed' }).send()),
+  ])
+  const byMint = new Map<string, WalletBalance>()
+  for (const { value } of programs) {
+    for (const a of value as unknown as ParsedTokenAccount[]) {
+      const { mint, tokenAmount } = a.account.data.parsed.info
+      const prev = byMint.get(mint)
+      byMint.set(mint, { mint, decimals: tokenAmount.decimals, amount: (BigInt(prev?.amount ?? '0') + BigInt(tokenAmount.amount)).toString() })
+    }
+  }
+  const out = [...byMint.values()].filter((b) => b.amount !== '0')
+  if (sol.value > 0n) out.push({ mint: LIFI_SOL, amount: sol.value.toString(), decimals: 9 })
+  return out
 }
 
 /** SOL or any SPL / Token-2022 balance of `owner`. A mint the wallet has never held reads as null. */

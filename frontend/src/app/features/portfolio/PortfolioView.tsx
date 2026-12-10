@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { TapeAvatar } from '../../components/TapeAvatar'
-import { AssetIcon, CopyButton } from '../../components/ui/bits'
+import { AssetIcon, CopyButton, Segmented } from '../../components/ui/bits'
 import { Change } from '../../components/ui/Change'
 import { ErrorNote } from '../../components/ui/ErrorNote'
-import { badge, cx, muted, panel, panelFlush, skelBlock, small } from '../../components/ui/styles'
+import { badge, cx, muted, panelFlush, skelBlock, small } from '../../components/ui/styles'
 import { useRwaMarkets } from '../../hooks/queries'
 import { shortAddr, timeAgo, usdCompact } from '../../lib/format'
-import { useFunds, type FundTop } from '../funds/api'
-import { usePortfolio, usePortfolioChart, type Holding } from './api'
+import { useFunds, type FundTop, type IssuerId } from '../funds/api'
+import { ISSUER_LABEL } from '../funds/format'
+import { usePortfolio, usePortfolioChart, type ChartScope, type Holding } from './api'
 import { DEMO_ON, DEMO_ROWS, demoSeries } from './demo'
 import { WithdrawDialog } from './WithdrawDialog'
 import { NetWorthCard } from './NetWorth'
@@ -25,15 +26,6 @@ export type PortfolioPeriod = (typeof PORTFOLIO_PERIODS)[number]['key']
 const PERIOD_WORDS: Record<PortfolioPeriod, string> = { '1': 'today', '7': 'this week', '30': 'this month', '90': 'past 3 months', '180': 'past 6 months', '365': 'past year', max: 'all time' }
 
 export type Sector = 'fund' | 'stock' | 'etf' | 'commodity' | 'crypto' | 'cash'
-const SECTORS: { id: Sector; label: string; color: string }[] = [
-  { id: 'fund', label: 'Funds', color: 'var(--tape-ink, #3d3e43)' },
-  { id: 'stock', label: 'Stocks', color: 'var(--series-1)' },
-  { id: 'etf', label: 'ETFs', color: 'var(--series-3)' },
-  { id: 'commodity', label: 'Commodities', color: '#c99a2e' },
-  { id: 'crypto', label: 'Crypto', color: '#8b7cf6' },
-  { id: 'cash', label: 'Cash', color: '#b4b5bc' },
-]
-const SECTOR_LABEL = Object.fromEntries(SECTORS.map((s) => [s.id, s.label])) as Record<Sector, string>
 
 /** One line of the portfolio, whether from the wallet or the demo. */
 export interface Row {
@@ -50,25 +42,42 @@ export interface Row {
   coinId?: string | null
   /** The token's Solana mint, for withdrawals; absent in the demo. */
   mint?: string
-  /** For a fund: its biggest holdings, whose logos stand in for one. */
+  /** For a stock token: whose token it is (xStocks, Ondo…). */
+  issuer?: string | null
+  /** For a fund: its slug, and its biggest holdings, whose logos stand in for one. */
+  slug?: string
   fundTop?: FundTop[]
 }
 
+type Tab = 'assets' | 'funds'
+const TABS: { value: Tab; label: string }[] = [
+  { value: 'assets', label: 'Assets' },
+  { value: 'funds', label: 'Funds' },
+]
+const SCOPES: { value: ChartScope; label: string; title: string }[] = [
+  { value: 'all', label: 'Overall', title: 'Net worth' },
+  { value: 'stocks', label: 'Stocks', title: 'Stocks' },
+  { value: 'funds', label: 'Funds', title: 'Funds' },
+]
+const inScope = (scope: ChartScope) => (r: Row) => (scope === 'all' ? true : scope === 'funds' ? r.sector === 'fund' : r.sector !== 'fund' && r.sector !== 'cash')
+const inTab = (tab: Tab) => (r: Row) => (tab === 'funds' ? r.sector === 'fund' : r.sector !== 'fund')
+
 const usd = (v: number) =>
   Math.abs(v) >= 1e6 ? usdCompact(v) : v.toLocaleString('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 })
-const signed = (v: number) => `${v > 0.005 ? '+' : v < -0.005 ? '−' : ''}${usd(Math.abs(v))}`
 
 
-/** The signed-in user's Tape wallet: what it's worth, how it has done, what it holds. Prices from CoinGecko. */
-export function PortfolioView({ onOpenCoin }: { onOpenCoin: (id: string) => void }) {
+/** The signed-in user's Tape wallet: what it's worth, how it has done, what it holds. Balances from Solana, prices from Jupiter. */
+export function PortfolioView({ onOpenCoin, onOpenFund }: { onOpenCoin: (id: string) => void; onOpenFund: (slug: string) => void }) {
   const portfolio = usePortfolio()
   const [period, setPeriod] = useState<PortfolioPeriod>('30')
+  const [tab, setTab] = useState<Tab>('assets')
+  const [scope, setScope] = useState<ChartScope>('all')
   const [receive, setReceive] = useState(false)
   const [withdraw, setWithdraw] = useState(false)
   const p = portfolio.data
   const markets = useRwaMarkets(undefined, 'market_cap_desc')
   const funds = useFunds()
-  const chart = usePortfolioChart(period, !DEMO_ON && !!p && p.totalValue > 0)
+  const chart = usePortfolioChart(period, scope, !DEMO_ON && !!p && p.totalValue > 0)
 
   // Ticker → the asset's type and icon, to sort stock tokens into stocks, ETFs and commodities.
   const byTicker = useMemo(() => {
@@ -77,18 +86,26 @@ export function PortfolioView({ onOpenCoin }: { onOpenCoin: (id: string) => void
     return m
   }, [markets.data])
 
+  // Stocks, funds and cash. Other crypto (SOL for fees and the like) is listed on the Profile page.
   const rows: Row[] = useMemo(() => {
-    const fundTop = (name: string) => funds.data?.funds.find((f) => f.name === name)?.top
-    if (DEMO_ON) return DEMO_ROWS.map((r) => ({ ...r, fundTop: r.sector === 'fund' ? fundTop(r.name) : undefined, icon: r.ticker ? (byTicker.get(r.ticker)?.image ?? null) : r.sector === 'cash' ? 'https://coin-images.coingecko.com/coins/images/6319/large/usdc.png' : null }))
-    return (p?.holdings ?? []).map((h: Holding) => {
-      const known = h.ticker ? byTicker.get(h.ticker.toUpperCase()) : undefined
-      const sector: Sector = h.kind === 'cash' ? 'cash' : h.kind === 'crypto' ? 'crypto' : (known?.type ?? 'stock')
-      return { id: h.mint, name: h.name, symbol: h.symbol, ticker: h.ticker, icon: h.icon ?? known?.image ?? null, sector, value: h.value, change24h: h.change24h, pnl: h.kind === 'cash' ? null : h.unrealizedPnl, coinId: h.coinId, mint: h.mint }
-    })
+    const top = (pick: (f: { slug: string; name: string }) => boolean) => funds.data?.funds.find(pick)?.top
+    if (DEMO_ON)
+      return DEMO_ROWS.filter((r) => r.sector !== 'crypto').map((r) => ({ ...r, fundTop: r.sector === 'fund' ? top((f) => f.name === r.name) : undefined, icon: r.ticker ? (byTicker.get(r.ticker)?.image ?? null) : r.sector === 'cash' ? 'https://coin-images.coingecko.com/coins/images/6319/large/usdc.png' : null }))
+    const fundRows: Row[] = (p?.funds ?? []).map((f) => ({ id: `fund:${f.slug}`, name: f.name, symbol: 'Tape fund', ticker: null, icon: null, sector: 'fund', value: f.value, change24h: f.change24h, pnl: f.pnl, slug: f.slug, fundTop: top((x) => x.slug === f.slug) }))
+    const assetRows: Row[] = (p?.holdings ?? [])
+      .filter((h: Holding) => h.kind !== 'crypto')
+      .map((h: Holding) => {
+        const known = h.ticker ? byTicker.get(h.ticker.toUpperCase()) : undefined
+        const sector: Sector = h.kind === 'cash' ? 'cash' : (known?.type ?? 'stock')
+        return { id: h.mint, name: h.name, symbol: h.symbol, ticker: h.ticker, icon: h.icon ?? known?.image ?? null, sector, value: h.value, change24h: h.change24h, pnl: null, coinId: h.coinId, mint: h.mint, issuer: h.issuer }
+      })
+    return [...fundRows, ...assetRows]
   }, [p, byTicker, funds.data])
 
   const total = rows.reduce((s, r) => s + r.value, 0)
-  const series = DEMO_ON ? demoSeries(period, total) : (chart.data?.series ?? [])
+  // The card shows how the chosen part has done: everything, the stocks, or the funds.
+  const shownTotal = rows.filter(inScope(scope)).reduce((s, r) => s + r.value, 0)
+  const series = shownTotal <= 0 ? [] : DEMO_ON ? demoSeries(period, shownTotal) : (chart.data?.series ?? [])
   const wallet = p?.wallet ?? null
 
   if (portfolio.isError && !DEMO_ON) return <ErrorNote error={portfolio.error} what="Your portfolio" onRetry={() => portfolio.refetch()} />
@@ -123,7 +140,9 @@ export function PortfolioView({ onOpenCoin }: { onOpenCoin: (id: string) => void
       </header>
 
       <NetWorthCard
-        total={total}
+        total={shownTotal}
+        label={SCOPES.find((x) => x.value === scope)!.title}
+        switcher={total > 0 ? <Segmented value={scope} options={SCOPES} onChange={setScope} label="Show performance of" /> : undefined}
         series={series}
         periods={PORTFOLIO_PERIODS}
         period={period}
@@ -141,7 +160,11 @@ export function PortfolioView({ onOpenCoin }: { onOpenCoin: (id: string) => void
           </>
         }
         empty={
-          total > 0 ? undefined : (
+          total > 0 ? (
+            shownTotal > 0 ? undefined : (
+              <span className="text-[14px] text-fg-3">{scope === 'funds' ? 'No funds yet. Buy one from the Funds tab.' : 'No stocks yet.'}</span>
+            )
+          ) : (
             <span className="flex flex-wrap items-center gap-3 text-[14px] text-fg-3">
               No data yet.
               <button type="button" onClick={() => setReceive(true)} disabled={!wallet} className="h-8 px-3 rounded-full border-0 bg-tape-ink text-[13px] font-semibold text-white cursor-pointer hover:opacity-90 disabled:opacity-50">
@@ -152,15 +175,7 @@ export function PortfolioView({ onOpenCoin }: { onOpenCoin: (id: string) => void
         }
       />
 
-      {total > 0 && (
-        <>
-          <Breakdown rows={rows} total={total} />
-          <div className="grid grid-cols-2 gap-5 items-start max-[1099px]:grid-cols-1">
-            <TopHoldings rows={rows} total={total} onOpenCoin={onOpenCoin} />
-            <HeatMap rows={rows} />
-          </div>
-        </>
-      )}
+      {total > 0 && <TopHoldings rows={rows.filter(inTab(tab))} total={total} tab={tab} onTab={setTab} onOpenCoin={onOpenCoin} onOpenFund={onOpenFund} />}
 
       {receive && wallet && <ReceiveDialog wallet={wallet} onClose={() => setReceive(false)} />}
       {withdraw && <WithdrawDialog demo={DEMO_ON} onClose={() => setWithdraw(false)} />}
@@ -238,48 +253,39 @@ function ActionTile({ label, onClick, disabled, children }: { label: string; onC
   )
 }
 
-/** What the wallet holds by kind: funds, stocks, ETFs, commodities, crypto and cash. */
-function Breakdown({ rows, total }: { rows: Row[]; total: number }) {
-  const parts = SECTORS.map((s) => ({ ...s, value: rows.filter((r) => r.sector === s.id).reduce((a, r) => a + r.value, 0) })).filter((s) => s.value > 0)
-  return (
-    <section className={cx(panel, 'grid gap-5')} aria-label="Breakdown">
-      <h3 className="m-0 text-[15px] font-semibold">Breakdown</h3>
-      <div className="flex h-3 gap-[3px]" role="img" aria-label={parts.map((s) => `${s.label} ${((s.value / total) * 100).toFixed(1)}%`).join(', ')}>
-        {parts.map((s) => (
-          <span key={s.id} className="h-full rounded-full first:rounded-l-full last:rounded-r-full" style={{ width: `${(s.value / total) * 100}%`, background: s.color }} />
-        ))}
-      </div>
-      <dl className="m-0 grid grid-cols-3 gap-x-6 gap-y-4 max-tablet:grid-cols-2">
-        {parts.map((s) => (
-          <div key={s.id} className="flex items-start gap-[10px] min-w-0">
-            <span className="mt-[6px] w-[9px] h-[9px] rounded-full shrink-0" style={{ background: s.color }} aria-hidden="true" />
-            <div className="grid min-w-0">
-              <dt className="text-[14px] font-medium">{s.label}</dt>
-              <dd className="m-0 flex items-baseline gap-2 text-[13px] tabular-nums">
-                <span>{usd(s.value)}</span>
-                <span className="text-fg-3">{((s.value / total) * 100).toFixed(1)}%</span>
-              </dd>
-            </div>
-          </div>
-        ))}
-      </dl>
-    </section>
-  )
-}
-
-function TopHoldings({ rows, total, onOpenCoin }: { rows: Row[]; total: number; onOpenCoin: (id: string) => void }) {
+function TopHoldings({
+  rows,
+  total,
+  tab,
+  onTab,
+  onOpenCoin,
+  onOpenFund,
+}: {
+  rows: Row[]
+  total: number
+  tab: Tab
+  onTab: (t: Tab) => void
+  onOpenCoin: (id: string) => void
+  onOpenFund: (slug: string) => void
+}) {
   const [all, setAll] = useState(false)
   const sorted = [...rows].sort((a, b) => b.value - a.value)
   const shown = all ? sorted : sorted.slice(0, 6)
   return (
     <section className={cx(panelFlush, 'min-w-0')} aria-label="Top holdings">
-      <div className="flex items-center gap-2 px-5 py-4">
-        <h3 className="m-0 text-[15px] font-semibold">Top holdings</h3>
-        <span className="min-w-[24px] h-[22px] px-[7px] grid place-items-center rounded-full bg-surface-3 text-[12px] font-medium tabular-nums text-fg-2">{rows.length}</span>
+      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+        <div className="flex items-center gap-2">
+          <h3 className="m-0 text-[15px] font-semibold">Top holdings</h3>
+          <span className="min-w-[24px] h-[22px] px-[7px] grid place-items-center rounded-full bg-surface-3 text-[12px] font-medium tabular-nums text-fg-2">{rows.length}</span>
+        </div>
+        <Segmented value={tab} options={TABS} onChange={(t) => (onTab(t), setAll(false))} label="Show" />
       </div>
-      <ul className="m-0 p-0 list-none border-t border-hair">
+      {!rows.length && (
+        <p className={cx(muted, 'm-0 px-5 py-8 border-t border-hair text-[14px] text-center')}>{tab === 'funds' ? 'No funds yet. Buy one from the Funds tab.' : 'No stocks yet.'}</p>
+      )}
+      <ul className="m-0 p-0 list-none border-t border-hair empty:hidden">
         {shown.map((r) => {
-          const open = r.coinId ? () => onOpenCoin(r.coinId!) : undefined
+          const open = r.slug ? () => onOpenFund(r.slug!) : r.coinId ? () => onOpenCoin(r.coinId!) : undefined
           return (
             <li key={r.id} className="border-b border-hair last:border-b-0">
               <div
@@ -294,7 +300,7 @@ function TopHoldings({ rows, total, onOpenCoin }: { rows: Row[]; total: number; 
                   <span className="text-[14px] font-medium truncate">{r.name}</span>
                   <span className="flex items-center gap-[6px] text-[12px] text-fg-3">
                     {r.symbol}
-                    <span className={badge()}>{SECTOR_LABEL[r.sector]}</span>
+                    {r.issuer && <span className={badge()}>{ISSUER_LABEL[r.issuer as IssuerId] ?? r.issuer}</span>}
                   </span>
                 </div>
                 <div className="grid justify-items-end">
@@ -333,92 +339,6 @@ function FundLogo({ top }: { top: FundTop[] }) {
       {b && <span className={cx(at, 'right-0 top-[3px]')}><AssetIcon src={b.icon} name={b.ticker} size={16} /></span>}
       {c && <span className={cx(at, 'left-[9px] bottom-0')}><AssetIcon src={c.icon} name={c.ticker} size={17} /></span>}
     </span>
-  )
-}
-
-/* ── gainers and losers ── */
-
-type Tile = { r: Row; x: number; y: number; w: number; h: number }
-
-/** Squarified treemap: rows of tiles laid along the shorter side, keeping tiles close to square. */
-function squarify(items: { r: Row; v: number }[], x: number, y: number, w: number, h: number): Tile[] {
-  const out: Tile[] = []
-  let rest = [...items]
-  while (rest.length) {
-    const short = Math.min(w, h)
-    const sum = rest.reduce((a, i) => a + i.v, 0)
-    const scale = (w * h) / sum
-    let row: typeof rest = []
-    let best = Infinity
-    for (const it of rest) {
-      const next = [...row, it]
-      const s = next.reduce((a, i) => a + i.v * scale, 0)
-      const worst = Math.max(...next.map((i) => Math.max((short * short * i.v * scale) / (s * s), (s * s) / (short * short * i.v * scale))))
-      if (worst > best) break
-      best = worst
-      row = next
-    }
-    const rowArea = row.reduce((a, i) => a + i.v * scale, 0)
-    const thick = rowArea / short
-    let off = 0
-    for (const it of row) {
-      const len = (it.v * scale) / thick
-      out.push(w >= h ? { r: it.r, x, y: y + off, w: thick, h: len } : { r: it.r, x: x + off, y, w: len, h: thick })
-      off += len
-    }
-    if (w >= h) {
-      x += thick
-      w -= thick
-    } else {
-      y += thick
-      h -= thick
-    }
-    rest = rest.slice(row.length)
-  }
-  return out
-}
-
-/** Today's movers, sized by what you hold and coloured by how far they moved. */
-function HeatMap({ rows }: { rows: Row[] }) {
-  const movers = rows.filter((r) => r.sector !== 'cash' && r.value > 0).sort((a, b) => b.value - a.value)
-  const W = 100
-  const H = 64
-  const tiles = squarify(movers.map((r) => ({ r, v: r.value })), 0, 0, W, H)
-  const [hover, setHover] = useState<string | null>(null)
-  useEffect(() => setHover(null), [rows])
-  const shade = (c: number | null) => {
-    if (c == null) return 'var(--surface-2)'
-    const k = Math.min(1, Math.abs(c) / 4)
-    return c >= 0 ? `color-mix(in srgb, var(--good) ${22 + k * 58}%, var(--surface))` : `color-mix(in srgb, var(--bad) ${22 + k * 58}%, var(--surface))`
-  }
-  return (
-    <section className={cx(panel, 'grid gap-4')} aria-label="Gainers and losers">
-      <div className="flex items-baseline justify-between gap-3">
-        <h3 className="m-0 text-[15px] font-semibold">Gainers &amp; losers</h3>
-        <span className={cx(muted, small)}>24h</span>
-      </div>
-      <div className="relative w-full aspect-[100/64] overflow-hidden rounded-[10px]">
-        {tiles.map((t) => {
-          const c = t.r.change24h
-          const moved = c != null ? t.r.value - t.r.value / (1 + c / 100) : null
-          const big = t.w > 16 && t.h > 12
-          return (
-            <div
-              key={t.r.id}
-              className={cx('absolute grid place-content-center text-center p-1 border-2 border-surface transition-[filter] duration-150 cursor-default', hover === t.r.id && 'brightness-95')}
-              style={{ left: `${t.x}%`, top: `${(t.y / H) * 100}%`, width: `${t.w}%`, height: `${(t.h / H) * 100}%`, background: shade(c), borderRadius: 10 }}
-              onPointerEnter={() => setHover(t.r.id)}
-              onPointerLeave={() => setHover(null)}
-              title={`${t.r.name}: ${c == null ? 'no change data' : `${c > 0 ? '+' : ''}${c.toFixed(2)}%`}`}
-            >
-              <span className={cx('font-semibold leading-tight truncate', big ? 'text-[14px]' : 'text-[11px]')}>{t.r.sector === 'fund' ? t.r.name : (t.r.ticker ?? t.r.symbol)}</span>
-              {big && moved != null && <span className="text-[12px] tabular-nums opacity-80">{signed(moved)}</span>}
-              {big && c != null && <span className="text-[11px] tabular-nums opacity-70">{`${c > 0 ? '+' : ''}${c.toFixed(2)}%`}</span>}
-            </div>
-          )
-        })}
-      </div>
-    </section>
   )
 }
 

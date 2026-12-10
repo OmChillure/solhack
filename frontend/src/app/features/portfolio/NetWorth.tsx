@@ -22,6 +22,8 @@ export function NetWorthCard<P extends string>({
   actions,
   loading,
   empty,
+  label = 'Net worth',
+  switcher,
 }: {
   total: number
   series: [number, number][]
@@ -33,6 +35,10 @@ export function NetWorthCard<P extends string>({
   loading?: boolean
   /** Shown in place of the change and chart when the wallet holds nothing. */
   empty?: ReactNode
+  /** What the number is: "Net worth", "Stocks", "Funds". */
+  label?: string
+  /** Picks what the card shows; stays visible when that part is empty. */
+  switcher?: ReactNode
 }) {
   const first = series[0]?.[1]
   const change = first && series.length > 1 ? { usd: total - first, pct: (total / first - 1) * 100 } : null
@@ -46,7 +52,7 @@ export function NetWorthCard<P extends string>({
       <div className="flex flex-wrap items-start justify-between gap-4 p-6 max-phone:p-4">
         <div className="grid gap-2 min-w-0">
           <div className="flex items-center gap-2">
-            <span className="text-[15px] font-medium text-fg-2">Net worth</span>
+            <span className="text-[15px] font-medium text-fg-2">{label}</span>
             {!empty && <PeriodMenu periods={periods} value={period} onChange={(p) => (onPeriod(p), setHover(null))} />}
           </div>
           <span className="text-[46px] leading-none font-semibold tracking-[-0.035em] tabular-nums max-phone:text-[36px]">{usd(shown ? shown[1] : total)}</span>
@@ -69,10 +75,11 @@ export function NetWorthCard<P extends string>({
           )}
         </div>
         <div className="flex gap-2">{actions}</div>
+        {switcher && <div className="basis-full">{switcher}</div>}
       </div>
     </section>
     {!empty && (
-      <section className="overflow-hidden rounded-[20px] border border-hair bg-surface pt-2" aria-label="Net worth over time">
+      <section className="overflow-hidden rounded-[20px] border border-hair bg-surface pt-2" aria-label={`${label} over time`}>
         <Area series={series} up={up} onHover={setHover} loading={loading} />
       </section>
     )}

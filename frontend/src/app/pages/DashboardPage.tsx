@@ -183,10 +183,10 @@ export function DashboardPage() {
             {view === 'portfolio' &&
               // The local demo (?demo=1) previews the page without signing in.
               (DEMO_ON ? (
-                <PortfolioView onOpenCoin={(id) => openAsset('coin', id)} />
+                <PortfolioView onOpenCoin={(id) => openAsset('coin', id)} onOpenFund={(slug) => openAsset('fund', slug)} />
               ) : (
                 <ConnectGate what="your portfolio">
-                  <PortfolioView onOpenCoin={(id) => openAsset('coin', id)} />
+                  <PortfolioView onOpenCoin={(id) => openAsset('coin', id)} onOpenFund={(slug) => openAsset('fund', slug)} />
                 </ConnectGate>
               ))}
             {view === 'tools' && (

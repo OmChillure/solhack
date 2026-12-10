@@ -8,6 +8,7 @@ import { useTapeWallet } from '../../hooks/useTapeWallet'
 import { shortAddr } from '../../lib/format'
 import { fromUnits, shortUnits, signatureToString, solscanTx, toUnits, USDC_MINT } from '../../lib/solana'
 import { buildWithdrawTx, checkSolanaAddress } from '../../lib/withdraw'
+import { refreshPortfolio } from './api'
 
 /** Only USDC leaves through Tape: the Tape wallet is a Privy wallet whose key the user can export for anything else. */
 const USDC = { mint: USDC_MINT, symbol: 'USDC' }
@@ -86,7 +87,7 @@ export function WithdrawDialog({ demo, onClose }: { demo?: boolean; onClose: () 
       const { signature } = await signAndSendTransaction({ transaction: tx, wallet, chain: 'solana:mainnet' })
       setStep({ kind: 'done', signature: signatureToString(signature), text, to })
       qc.invalidateQueries({ queryKey: ['wallet', 'balance', owner] })
-      qc.invalidateQueries({ queryKey: ['portfolio'] })
+      refreshPortfolio(qc)
     } catch (err) {
       setStep({ kind: 'error', message: sendError(err) })
     }

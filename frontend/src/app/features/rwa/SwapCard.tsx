@@ -23,6 +23,7 @@ import {
 } from '../../lib/solana'
 import { badge, cx, linkish, muted, note, panel, small } from '../../components/ui/styles'
 import type { Side, SwapTarget } from './SwapDialog'
+import { refreshPortfolio } from '../portfolio/api'
 
 /** Below this, the wallet can't reliably pay network fees and new token-account rent. */
 const MIN_SOL_FOR_FEES = 3_000_000n // 0.003 SOL
@@ -152,6 +153,7 @@ export function SwapCard({ versions, mint, best, onPick }: { versions: SwapTarge
       setDebounced('')
       setExact(null)
       qc.invalidateQueries({ queryKey: ['wallet', 'balance', owner] })
+      refreshPortfolio(qc)
     } catch (err) {
       setStatus({ kind: 'error', message: swapError(err) })
     }

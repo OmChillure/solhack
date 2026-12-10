@@ -1,12 +1,13 @@
 import { usePrivy } from '@privy-io/react-auth'
 import { useCreateWallet, useExportWallet } from '@privy-io/react-auth/solana'
 import { useState } from 'react'
-import { CopyButton } from '../../components/ui/bits'
+import { AssetIcon, CopyButton } from '../../components/ui/bits'
 import { BackButton } from '../../components/ui/BackButton'
 import { ErrorNote } from '../../components/ui/ErrorNote'
 import { useMe } from '../../hooks/queries'
 import { useTapeWallet } from '../../hooks/useTapeWallet'
-import { timeAgo } from '../../lib/format'
+import { timeAgo, usdPrice } from '../../lib/format'
+import { usePortfolio } from '../portfolio/api'
 import { badge, btn, cx, muted, note, panel, small } from '../../components/ui/styles'
 
 const CLIENT_NAMES: Record<string, string> = {
@@ -39,6 +40,9 @@ export function ProfileView({ onBack }: { onBack: () => void }) {
   const [error, setError] = useState<string | null>(null)
 
   const u = me.data?.user
+  const portfolio = usePortfolio()
+  // Coins other than stocks, funds and cash: not counted in the portfolio, listed here.
+  const crypto = (portfolio.data?.holdings ?? []).filter((h) => h.kind === 'crypto')
 
   const run = async (kind: 'export' | 'create', fn: () => Promise<unknown>) => {
     setBusy(kind)
@@ -135,6 +139,37 @@ export function ProfileView({ onBack }: { onBack: () => void }) {
           </div>
         )}
       </section>
+
+      {wallet && (
+        <section className={cx(panel, 'flex flex-col gap-3')} aria-labelledby="crypto-h">
+          <div className="grid gap-1 [&_h2]:text-[15px]">
+            <h2 id="crypto-h">Crypto in this wallet</h2>
+            <p className={cx('m-0', muted, small)}>Not counted in your portfolio. Keep a little SOL here: it pays network fees and new token accounts.</p>
+          </div>
+          {portfolio.isPending ? (
+            <div className="block h-12 rounded-[10px] bg-surface-2 animate-shimmer motion-reduce:animate-none" aria-busy="true" />
+          ) : portfolio.isError ? (
+            <ErrorNote error={portfolio.error} what="Your balances" onRetry={() => portfolio.refetch()} />
+          ) : crypto.length ? (
+            <ul className="m-0 p-0 list-none">
+              {crypto.map((h) => (
+                <li key={h.mint} className="flex items-center gap-3 py-[10px] border-t border-hair first:border-t-0">
+                  <AssetIcon src={h.icon} name={h.name} size={28} />
+                  <span className="grid flex-1 min-w-0">
+                    <span className="text-[14px] font-medium truncate">{h.name}</span>
+                    <span className="text-[12px] text-fg-3 tabular-nums">
+                      {h.amount.toLocaleString('en-US', { maximumFractionDigits: 6 })} {h.symbol}
+                    </span>
+                  </span>
+                  <span className="text-[14px] font-semibold tabular-nums">{usdPrice(h.value)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className={cx('m-0', muted, small)}>None.</p>
+          )}
+        </section>
+      )}
 
       <section className={cx(panel, 'flex flex-col gap-4')} aria-labelledby="acct-h">
         <div className="flex items-center gap-[10px] [&_h2]:text-[15px]">
