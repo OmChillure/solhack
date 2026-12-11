@@ -2,6 +2,7 @@ import { router } from 'expo-router'
 import { Pressable, View } from 'react-native'
 import { useFunds, type FundCard, type FundRules } from '../../features/funds/api'
 import { pctOf } from '../../features/funds/format'
+import { Announcements } from '../../features/home/Announcements'
 import { AllocationBar, LogoStack } from '../../features/funds/parts'
 import { timeAgo } from '../../lib/format'
 import { Change, Collapsible, ErrorNote, Faint, Muted, Page, Panel, Row, Skeleton, T } from '../../ui/core'
@@ -15,6 +16,7 @@ export default function FundsScreen() {
   const hidden = funds.data?.funds.filter((f) => !f.listed) ?? []
   return (
     <Page onRefresh={() => funds.refetch()} refreshing={funds.isRefetching}>
+      <Announcements />
       <View style={{ gap: 4 }}>
         <T size={22} w={600}>Invest like the smart money</T>
         <Muted>Trade copies of real funds (S&P 500, ARK, BlackRock, sector ETFs) through tokenized stocks on Solana, weighted like the originals.</Muted>

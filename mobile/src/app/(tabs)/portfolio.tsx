@@ -1,6 +1,7 @@
+import AsyncStorage from '@react-native-async-storage/async-storage'
 import { router } from 'expo-router'
-import { useMemo, useState } from 'react'
-import { Pressable, View } from 'react-native'
+import { useEffect, useMemo, useState } from 'react'
+import { Pressable, TextInput, View } from 'react-native'
 import { useFunds } from '../../features/funds/api'
 import { ISSUER_LABEL } from '../../features/funds/format'
 import { LogoStack } from '../../features/funds/parts'
@@ -9,7 +10,7 @@ import { WithdrawSheet } from '../../features/portfolio/WithdrawSheet'
 import { useAuth } from '../../hooks/useAuth'
 import { shortAddr, timeAgo, usdCompact } from '../../lib/format'
 import { AreaChart } from '../../ui/charts'
-import { AssetIcon, Badge, Change, CopyButton, ErrorNote, Faint, Icon, Muted, Page, Panel, PanelHead, Row, Segmented, Sheet, SignInPanel, Skeleton, T, Tabs, TapeAvatar, type IconName } from '../../ui/core'
+import { AssetIcon, Badge, Change, CopyButton, ErrorNote, Faint, font, Icon, Muted, Page, Panel, PanelHead, Row, Segmented, Sheet, SignInPanel, Skeleton, T, Tabs, TapeAvatar, type IconName } from '../../ui/core'
 import { useColors } from '../../ui/theme'
 
 const PERIODS = [
@@ -94,10 +95,10 @@ function Portfolio() {
         <TapeAvatar address={p.wallet} size={44} />
         <View style={{ flex: 1 }}>
           <Row gap={2}>
-            <T size={16} w={600} num>{shortAddr(p.wallet)}</T>
+            <WalletName id={p.wallet} />
             <CopyButton text={p.wallet} label="Copy address" />
           </Row>
-          <Faint>Solana{p.updatedAt ? ` · prices updated ${timeAgo(p.updatedAt)}` : ''}</Faint>
+          <Faint>{shortAddr(p.wallet)} · Solana{p.updatedAt ? ` · prices updated ${timeAgo(p.updatedAt)}` : ''}</Faint>
         </View>
       </Row>
 
@@ -172,6 +173,35 @@ function Portfolio() {
       )}
       {sheet === 'withdraw' && <WithdrawSheet onClose={() => setSheet(null)} />}
     </Page>
+  )
+}
+
+const nameKey = (id: string) => `tape:vault-name:${id}`
+
+/** The wallet's name: tap to rename it. Kept on this phone. */
+function WalletName({ id }: { id: string }) {
+  const c = useColors()
+  const [name, setName] = useState('')
+  const [draft, setDraft] = useState<string | null>(null)
+  useEffect(() => {
+    AsyncStorage.getItem(nameKey(id)).then((v) => setName(v ?? '')).catch(() => {})
+  }, [id])
+
+  const save = () => {
+    if (draft === null) return
+    const v = draft.trim()
+    setName(v)
+    setDraft(null)
+    void (v ? AsyncStorage.setItem(nameKey(id), v) : AsyncStorage.removeItem(nameKey(id))).catch(() => {})
+  }
+
+  if (draft !== null)
+    return <TextInput autoFocus selectTextOnFocus value={draft} maxLength={32} onChangeText={setDraft} onBlur={save} onSubmitEditing={save} placeholder={shortAddr(id)} placeholderTextColor={c.text3} accessibilityLabel="Wallet name" style={{ flex: 1, height: 34, padding: 0, fontFamily: font(600), fontSize: 16, color: c.text }} />
+  return (
+    <Pressable onPress={() => setDraft(name)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Wallet name: ${name || shortAddr(id)}. Tap to rename`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
+      <T size={16} w={600} numberOfLines={1} style={{ flexShrink: 1 }}>{name || shortAddr(id)}</T>
+      <Icon name="pencil" size={13} color={c.text3} />
+    </Pressable>
   )
 }
 

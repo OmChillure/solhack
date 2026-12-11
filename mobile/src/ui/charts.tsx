@@ -53,7 +53,7 @@ const H = 190
  * The Tape line chart: one accent line over a soft fill, values on the right, dates below, and a
  * crosshair while you drag. `unit` says whether points are percent from the start or USD prices.
  */
-export function LineChart({ points, period, onPeriod, unit, loading, failed }: { points: Points; period: Period; onPeriod: (p: Period) => void; unit: 'pct' | 'usd'; loading?: boolean; failed?: boolean }) {
+export function LineChart<P extends string = Period>({ points, period, periods, onPeriod, unit, loading, failed }: { points: Points; period: P; periods?: readonly { key: P; label: string }[]; onPeriod: (p: P) => void; unit: 'pct' | 'usd'; loading?: boolean; failed?: boolean }) {
   const c = useColors()
   const id = useId()
   const [w, setW] = useState(0)
@@ -85,7 +85,7 @@ export function LineChart({ points, period, onPeriod, unit, loading, failed }: {
 
   return (
     <View style={{ gap: 10 }}>
-      <Tabs value={period} options={PERIODS} onChange={onPeriod} />
+      <Tabs value={period} options={periods ?? (PERIODS as unknown as readonly { key: P; label: string }[])} onChange={onPeriod} />
       <View style={{ height: 20 }}>
         {hit && (
           <T size={13} w={600} num>

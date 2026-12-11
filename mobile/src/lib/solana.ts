@@ -1,4 +1,4 @@
-import { address, createSolanaRpc, getBase64Decoder, getBase64Encoder } from '@solana/kit'
+import { address, createSolanaRpc, getBase58Decoder, getBase64Decoder, getBase64Encoder, isSolanaError, SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR, type Base64EncodedWireTransaction } from '@solana/kit'
 import { env } from '../env'
 
 /** Mainnet RPC. The public endpoint is rate-limited; set EXPO_PUBLIC_SOLANA_RPC_URL for real use. */
@@ -166,3 +166,22 @@ export const shortUnits = (units: bigint | string, decimals: number) =>
 export const base64ToBytes = (b64: string) => new Uint8Array(getBase64Encoder().encode(b64))
 export const bytesToBase64 = (bytes: Uint8Array) => getBase64Decoder().decode(bytes)
 export const solscanTx = (sig: string) => `https://solscan.io/tx/${sig}`
+
+/** The connection dropped mid-send: the transaction may have landed anyway, so it must not be blindly repeated. */
+export class MaybeSentError extends Error {
+  constructor(readonly signature: string) {
+    super('The connection dropped while sending, so it may have gone through. Check Solscan before you try again.')
+  }
+}
+
+/** Sends a signed transaction to Solana and returns its id. */
+export async function sendSigned(signed: Uint8Array): Promise<string> {
+  // A transaction starts with its signature count (one byte), then the fee payer's signature: its id.
+  const id = getBase58Decoder().decode(signed.slice(1, 65))
+  try {
+    return await rpc.sendTransaction(bytesToBase64(signed) as Base64EncodedWireTransaction, { encoding: 'base64', preflightCommitment: 'confirmed' }).send()
+  } catch (err) {
+    const refused = isSolanaError(err) && !(isSolanaError(err, SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR) && err.context.statusCode >= 500)
+    throw refused ? err : new MaybeSentError(id)
+  }
+}

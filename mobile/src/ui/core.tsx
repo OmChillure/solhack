@@ -174,6 +174,32 @@ export function Segmented<V extends string>({ value, options, onChange, label }:
   )
 }
 
+/** A field that opens a list to pick from. */
+export function Select<V extends string>({ label, value, options, onChange, disabled, style }: { label: string; value: V; options: readonly { value: V; label: string }[]; onChange: (v: V) => void; disabled?: boolean; style?: StyleProp<ViewStyle> }) {
+  const c = useColors()
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Pressable onPress={() => setOpen(true)} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} style={[{ height: 48, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: c.hair, opacity: disabled ? 0.5 : 1 }, style]}>
+        <T size={15} w={600} numberOfLines={1} style={{ flex: 1 }}>{options.find((o) => o.value === value)?.label ?? ''}</T>
+        <Icon name="chevron" size={14} color={c.text3} />
+      </Pressable>
+      {open && (
+        <Sheet title={label} onClose={() => setOpen(false)}>
+          <View>
+            {options.map((o) => (
+              <Pressable key={o.value} onPress={() => (onChange(o.value), setOpen(false))} accessibilityRole="radio" accessibilityState={{ checked: o.value === value }} style={{ flexDirection: 'row', alignItems: 'center', height: 48 }}>
+                <T size={15} w={o.value === value ? 600 : 400} style={{ flex: 1 }}>{o.label}</T>
+                {o.value === value && <Icon name="check" size={16} />}
+              </Pressable>
+            ))}
+          </View>
+        </Sheet>
+      )}
+    </>
+  )
+}
+
 /** Underline tabs: the chart ranges. */
 export function Tabs<V extends string>({ value, options, onChange }: { value: V; options: readonly { key: V; label: string }[]; onChange: (v: V) => void }) {
   const c = useColors()
@@ -215,6 +241,10 @@ const ICONS = {
   assets: 'M3 17l6-6 4 4 8-9M15 6h6v6',
   portfolio: 'M12 3a9 9 0 1 0 9 9h-9zM16 3.5A9 9 0 0 1 20.5 8H16z',
   profile: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
+  tools: 'M4 8h15l-4-4M20 16H5l4 4',
+  pencil: 'M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4',
+  pause: 'M9 6v12M15 6v12',
+  play: 'M8 5l11 7-11 7z',
   chevron: 'm6 9 6 6 6-6',
   back: 'm15 6-6 6 6 6',
   close: 'M6 6l12 12M18 6 6 18',
@@ -444,4 +474,11 @@ export function SignInPanel({ title, body }: { title: string; body: string }) {
       <Btn label="Sign in" onPress={connect} style={{ alignSelf: 'stretch', marginTop: 8 }} />
     </Panel>
   )
+}
+
+/** Shows its children only when signed in; otherwise asks to sign in. Children mount after sign-in, so their data loads then. */
+export function SignInGate({ what, children }: { what: string; children: ReactNode }) {
+  const { ready, authenticated } = useAuth()
+  if (authenticated) return <>{children}</>
+  return <Page>{ready ? <SignInPanel title={`Sign in to see ${what}`} body="Funds, assets and your watchlist are open to everyone. Asset pages, your portfolio and your profile need an account." /> : <Skeleton height={280} />}</Page>
 }

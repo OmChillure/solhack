@@ -5,12 +5,13 @@ import { useSparklines, type Period } from '../../features/funds/chart'
 import { SwapCard, type SwapTarget } from '../../features/rwa/SwapCard'
 import { TokenInsights } from '../../features/rwa/TokenInsights'
 import { useCoinChart, useRwaDetail, useTokenPrices } from '../../hooks/queries'
+import { useAuth } from '../../hooks/useAuth'
 import { TYPE_LABEL } from '../../lib/constants'
 import { usdCompact, usdPrice } from '../../lib/format'
 import type { CoinMarket, RwaDetail } from '../../types'
 import { BackBar } from '../../ui/AppBar'
 import { LineChart, Sparkline } from '../../ui/charts'
-import { AssetIcon, Badge, Change, Chip, Collapsible, ErrorNote, Faint, Line, Muted, Note, Page, Panel, PanelHead, Row, Skeleton, StarButton, T } from '../../ui/core'
+import { AssetIcon, Badge, Change, Chip, Collapsible, ErrorNote, Faint, Line, Muted, Note, Page, Panel, PanelHead, Row, SignInGate, Skeleton, StarButton, T } from '../../ui/core'
 import { useColors } from '../../ui/theme'
 
 type Token = NonNullable<RwaDetail['tokens']>[number]
@@ -45,6 +46,17 @@ function useVersions(tokens: Token[]) {
 const issuerOf = (t: Token) => t.issuer_details?.name ?? t.name
 
 export default function AssetScreen() {
+  const { authenticated } = useAuth()
+  if (authenticated) return <Asset />
+  return (
+    <View style={{ flex: 1 }}>
+      <BackBar title="Assets" />
+      <SignInGate what="this asset">{null}</SignInGate>
+    </View>
+  )
+}
+
+function Asset() {
   const c = useColors()
   const { id } = useLocalSearchParams<{ id: string }>()
   const detail = useRwaDetail(id)
@@ -130,6 +142,7 @@ export default function AssetScreen() {
           <Line label="Tokenized market cap" value={usdCompact(m?.market_cap)} />
           <Line label="Volume 24h" value={usdCompact(m?.total_volume)} />
           <Line label="24h range" value={`${usdPrice(m?.low_24h)} – ${usdPrice(m?.high_24h)}`} />
+          <Line label="Versions on Solana" value={String(tokens.length)} />
         </Collapsible>
 
         {current && (
