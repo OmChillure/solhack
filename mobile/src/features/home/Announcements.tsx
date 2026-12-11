@@ -98,10 +98,10 @@ export function Announcements() {
       <View style={{ borderRadius: 20, overflow: 'hidden' }}>
         <ScrollView ref={scroll} horizontal showsHorizontalScrollIndicator={false} snapToInterval={width + GAP} decelerationRate="fast" contentContainerStyle={{ gap: GAP, paddingRight: PEEK }} onScrollBeginDrag={() => setDragging(true)} onScrollEndDrag={settle} onMomentumScrollEnd={settle}>
           {slides.map((s, i) => (
-            <View key={s.id} style={{ width, height: 286, padding: 22, borderRadius: 20, backgroundColor: s.bg, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' }}>
+            <View key={s.id} style={{ width, height: 330, padding: 22, borderRadius: 20, backgroundColor: s.bg, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' }}>
               <T size={22} w={500} color="#fff" style={{ paddingRight: 28 }}>{s.title}</T>
-              <T size={14} color="rgba(255,255,255,0.6)" style={{ marginTop: 8 }} numberOfLines={4}>{s.sub}</T>
-              <View style={{ flex: 1 }}>
+              <T size={14} color="rgba(255,255,255,0.6)" style={{ marginTop: 8 }} numberOfLines={3}>{s.sub}</T>
+              <View style={{ flex: 1, marginVertical: 10 }}>
                 <WordRoll words={s.words} dot={s.dot} active={focused && !reduced && i === index} />
               </View>
               <Pressable onPress={s.cta.onPress} accessibilityRole="button" style={({ pressed }) => ({ alignSelf: 'flex-start', height: 36, paddingHorizontal: 14, borderRadius: 8, justifyContent: 'center', backgroundColor: pressed ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.12)' })}>
