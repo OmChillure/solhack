@@ -1,0 +1,44 @@
+{
+  "expo": {
+    "name": "Tape",
+    "slug": "tape",
+    "scheme": "tape",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "platforms": [
+      "android"
+    ],
+    "android": {
+      "package": "com.tape.seeker",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#0C0C0F",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-web-browser",
+      "expo-font",
+      "expo-image",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160,
+          "backgroundColor": "#000000"
+        }
+      ],
+      "react-native-quick-crypto",
+      "expo-build-properties",
+      "./plugins/withTapeAndroid"
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}
