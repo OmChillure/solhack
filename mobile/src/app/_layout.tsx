@@ -9,10 +9,11 @@ import { useFonts } from 'expo-font'
 import { Stack } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { View } from 'react-native'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { env } from '../env'
+import { Intro } from '../features/intro/Intro'
 import { useMergeLocalWatchlist, useSessionSync } from '../hooks/queries'
 import { useAuth } from '../hooks/useAuth'
 import { useTapeWallet } from '../hooks/useTapeWallet'
@@ -26,15 +27,13 @@ void SplashScreen.preventAutoHideAsync()
 export default function RootLayout() {
   const [loaded, failed] = useFonts({ InterTight_400Regular, InterTight_500Medium, InterTight_600SemiBold, InterTight_800ExtraBold })
   const ready = loaded || !!failed
-  useEffect(() => {
-    if (ready) SplashScreen.hide()
-  }, [ready])
-  if (!ready) return null
+  // The opening screen plays once per launch, over the app as it loads underneath; it needs no fonts.
+  const [intro, setIntro] = useState(true)
 
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        {privy ? (
+        {!ready ? null : privy ? (
           <PrivyProvider client={privy} appId={env.privyAppId!} clientId={env.privyClientId} config={{ embedded: { solana: { createOnLogin: 'all-users' } } }}>
             <QueryClientProvider client={queryClient}>
               <Session />
@@ -44,6 +43,8 @@ export default function RootLayout() {
         ) : (
           <Setup />
         )}
+        {/* The building is the first thing drawn: the system launch screen is hidden as soon as it is. */}
+        {intro && <Intro ready={ready} onShown={() => void SplashScreen.hideAsync()} onDone={() => setIntro(false)} />}
       </ThemeProvider>
     </SafeAreaProvider>
   )

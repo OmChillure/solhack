@@ -303,11 +303,11 @@ export function StarButton({ kind, assetId, label }: { kind: WatchKind; assetId:
 
 const MARK = 'M28.79 71.21 A30 30 0 0 0 80 50 A30 30 0 0 0 50 20 A30 30 0 0 0 20 50 L20 60 Q20 66 15 71.5'
 /** Tape's mark: a roll of tape seen from the side. */
-export function TapeMark({ size = 24 }: { size?: number }) {
+export function TapeMark({ size = 24, color }: { size?: number; color?: string }) {
   const c = useColors()
   return (
     <Svg width={size * 1.072} height={size} viewBox="10.25 15.25 74.5 69.5">
-      <G fill="none" stroke={c.mark} strokeWidth={8.5} strokeLinecap="round">
+      <G fill="none" stroke={color ?? c.mark} strokeWidth={8.5} strokeLinecap="round">
         <Circle cx={50} cy={50} r={9} />
         <Path d={MARK} />
       </G>

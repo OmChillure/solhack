@@ -1,6 +1,6 @@
 import { router, useIsFocused } from 'expo-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AccessibilityInfo, Animated, Easing, Pressable, ScrollView, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native'
+import { AccessibilityInfo, Animated, Easing, PanResponder, Pressable, useWindowDimensions, View } from 'react-native'
 import { useAuth } from '../../hooks/useAuth'
 import { Icon, Row, T } from '../../ui/core'
 import { useColors } from '../../ui/theme'
@@ -18,22 +18,30 @@ interface Slide {
 
 const SLIDE_MS = 6500
 const WORD_MS = 1600
-const GAP = 12
-/** How much of the next slide peeks in at the right. */
-const PEEK = 48
-const PAGE_PADDING = 32
+/** The front card's share of the screen. */
+const CARD = 0.8
+const HEIGHT = 330
+/** The cards behind are smaller and dimmer, so the front one stands out. */
+const BACK_SCALE = 0.86
+const BACK_OPACITY = 0.55
+const PAGE_PADDING = 16
 
-/** The banner on Funds and Assets. It moves on by itself; the button in its corner pauses it, and swiping works too. */
+/**
+ * The banner on Funds and Assets: a stack of cards, the front one centred and the ones before and
+ * after it tucked behind, peeking out on the left and right. It loops, moves on by itself (the
+ * button in its corner pauses it), and follows a swipe; tapping a card behind brings it forward.
+ */
 export function Announcements() {
   const c = useColors()
   const { authenticated, connect } = useAuth()
   const focused = useIsFocused()
   const [reduced, setReduced] = useState(false)
-  const [index, setIndex] = useState(0)
   const [paused, setPaused] = useState(false)
   const [dragging, setDragging] = useState(false)
-  const scroll = useRef<ScrollView>(null)
-  const width = useWindowDimensions().width - PAGE_PADDING - PEEK
+  const screen = useWindowDimensions().width
+  const cardWidth = Math.round(screen * CARD)
+  // How far a card behind sits from the centre: enough to show a sliver past the front card's edge.
+  const shift = (screen - cardWidth) / 2 - 8 + (cardWidth * (1 - BACK_SCALE)) / 2
 
   useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled().then(setReduced).catch(() => {})
@@ -71,54 +79,117 @@ export function Announcements() {
     ],
     [authenticated, connect],
   )
+  const n = slides.length
 
-  const go = (n: number) => {
-    setIndex(n)
-    scroll.current?.scrollTo({ x: n * (width + GAP), animated: !reduced })
+  // `at` counts cards moved past, without wrapping (1.5 = halfway from the second card to the third).
+  const at = useRef(new Animated.Value(0)).current
+  const now = useRef(0)
+  const [front, setFront] = useState(0)
+  useEffect(() => {
+    const id = at.addListener(({ value }) => {
+      now.current = value
+      setFront(Math.round(value))
+    })
+    return () => at.removeListener(id)
+  }, [at])
+  const index = ((front % n) + n) % n
+
+  const go = (to: number) => {
+    if (reduced) return at.setValue(to)
+    Animated.spring(at, { toValue: to, useNativeDriver: true, damping: 20, stiffness: 140, mass: 0.9 }).start()
   }
+  /** The nearest position that shows slide `i` in front. */
+  const toSlide = (i: number) => {
+    const base = Math.round(now.current)
+    const ahead = (((i - base) % n) + n) % n
+    return base + (ahead > n / 2 ? ahead - n : ahead)
+  }
+
+  const drag = useRef({ start: 0 })
+  const pan = useMemo(
+    () =>
+      PanResponder.create({
+        // Horizontal swipes only: taps reach the buttons, and up-down still scrolls the page.
+        onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy) * 1.2,
+        onPanResponderTerminationRequest: () => false,
+        onPanResponderGrant: () => {
+          at.stopAnimation()
+          drag.current.start = now.current
+          setDragging(true)
+        },
+        onPanResponderMove: (_, g) => at.setValue(drag.current.start - g.dx / cardWidth),
+        onPanResponderRelease: (_, g) => {
+          const moved = drag.current.start - g.dx / cardWidth - g.vx * 0.35
+          const from = Math.round(drag.current.start)
+          go(Math.max(from - 1, Math.min(from + 1, Math.round(moved))))
+          setDragging(false)
+        },
+        onPanResponderTerminate: () => {
+          go(Math.round(now.current))
+          setDragging(false)
+        },
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [cardWidth, reduced],
+  )
 
   const running = focused && !paused && !dragging && !reduced
   useEffect(() => {
     if (!running) return
-    const next = (index + 1) % slides.length
-    const t = setTimeout(() => {
-      setIndex(next)
-      scroll.current?.scrollTo({ x: next * (width + GAP), animated: true })
-    }, SLIDE_MS)
+    const t = setTimeout(() => go(front + 1), SLIDE_MS)
     return () => clearTimeout(t)
-  }, [running, index, slides.length, width])
-
-  const settle = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    setIndex(Math.max(0, Math.min(slides.length - 1, Math.round(e.nativeEvent.contentOffset.x / (width + GAP)))))
-    setDragging(false)
-  }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [running, front])
 
   return (
-    <View accessibilityLabel="Announcements" style={{ gap: 12 }}>
-      <View style={{ borderRadius: 20, overflow: 'hidden' }}>
-        <ScrollView ref={scroll} horizontal showsHorizontalScrollIndicator={false} snapToInterval={width + GAP} decelerationRate="fast" contentContainerStyle={{ gap: GAP, paddingRight: PEEK }} onScrollBeginDrag={() => setDragging(true)} onScrollEndDrag={settle} onMomentumScrollEnd={settle}>
-          {slides.map((s, i) => (
-            <View key={s.id} style={{ width, height: 330, padding: 22, borderRadius: 20, backgroundColor: s.bg, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' }}>
-              <T size={22} w={500} color="#fff" style={{ paddingRight: 28 }}>{s.title}</T>
-              <T size={14} color="rgba(255,255,255,0.6)" style={{ marginTop: 8 }} numberOfLines={3}>{s.sub}</T>
-              <View style={{ flex: 1, marginVertical: 10 }}>
-                <WordRoll words={s.words} dot={s.dot} active={focused && !reduced && i === index} />
-              </View>
-              <Pressable onPress={s.cta.onPress} accessibilityRole="button" style={({ pressed }) => ({ alignSelf: 'flex-start', height: 36, paddingHorizontal: 14, borderRadius: 8, justifyContent: 'center', backgroundColor: pressed ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.12)' })}>
-                <T size={13} w={500} color="#fff">{s.cta.label}</T>
+    <View accessibilityLabel="Announcements" style={{ gap: 12, marginHorizontal: -PAGE_PADDING }}>
+      <View style={{ height: HEIGHT }} {...pan.panHandlers}>
+        {slides.map((s, k) => {
+          // Where this card sits relative to the front: -1 behind on the left, 0 in front, 1 behind
+          // on the right, wrapping round so there is always one on each side.
+          const rel = Animated.subtract(Animated.modulo(Animated.add(Animated.multiply(at, -1), k + 1.5 + n * 1000), n), 1.5)
+          const isFront = k === index
+          const behindRight = ((k - index + n) % n) === 1
+          return (
+            <Animated.View
+              key={s.id}
+              importantForAccessibility={isFront ? 'auto' : 'no-hide-descendants'}
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: (screen - cardWidth) / 2,
+                width: cardWidth,
+                height: HEIGHT,
+                zIndex: isFront ? 3 : behindRight ? 2 : 1,
+                opacity: rel.interpolate({ inputRange: [-1.5, -1, 0, 1, 1.5], outputRange: [0, BACK_OPACITY, 1, BACK_OPACITY, 0] }),
+                transform: [
+                  { translateX: rel.interpolate({ inputRange: [-1.5, -1, 0, 1, 1.5], outputRange: [0, -shift, 0, shift, 0] }) },
+                  { scale: rel.interpolate({ inputRange: [-1.5, -1, 0, 1, 1.5], outputRange: [0.8, BACK_SCALE, 1, BACK_SCALE, 0.8] }) },
+                ],
+              }}
+            >
+              <Pressable onPress={isFront ? undefined : () => go(toSlide(k))} disabled={isFront} accessibilityLabel={isFront ? undefined : `Show ${s.title}`} style={{ flex: 1, padding: 22, borderRadius: 20, backgroundColor: s.bg, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' }}>
+                <T size={22} w={500} color="#fff" style={{ paddingRight: 28 }}>{s.title}</T>
+                <T size={14} color="rgba(255,255,255,0.6)" style={{ marginTop: 8 }} numberOfLines={3}>{s.sub}</T>
+                <View style={{ flex: 1, marginVertical: 10 }}>
+                  <WordRoll words={s.words} dot={s.dot} active={focused && !reduced && isFront} />
+                </View>
+                <Pressable onPress={s.cta.onPress} disabled={!isFront} accessibilityRole="button" style={({ pressed }) => ({ alignSelf: 'flex-start', height: 36, paddingHorizontal: 14, borderRadius: 8, justifyContent: 'center', backgroundColor: pressed ? 'rgba(255,255,255,0.2)' : 'rgba(255,255,255,0.12)' })}>
+                  <T size={13} w={500} color="#fff">{s.cta.label}</T>
+                </Pressable>
               </Pressable>
-              {i === index && (
+              {isFront && (
                 <Pressable onPress={() => setPaused((p) => !p)} hitSlop={8} accessibilityRole="button" accessibilityLabel={paused ? 'Resume announcements' : 'Pause announcements'} style={{ position: 'absolute', top: 12, right: 12, width: 32, height: 32, alignItems: 'center', justifyContent: 'center' }}>
                   <Icon name={paused ? 'play' : 'pause'} size={14} color="rgba(255,255,255,0.7)" />
                 </Pressable>
               )}
-            </View>
-          ))}
-        </ScrollView>
+            </Animated.View>
+          )
+        })}
       </View>
       <Row gap={6} style={{ justifyContent: 'center' }}>
         {slides.map((s, i) => (
-          <Pressable key={s.id} onPress={() => go(i)} hitSlop={8} accessibilityRole="tab" accessibilityState={{ selected: i === index }} accessibilityLabel={`Announcement ${i + 1}: ${s.title}`} style={{ height: 6, width: i === index ? 20 : 6, borderRadius: 99, backgroundColor: i === index ? c.text : c.hairStrong }} />
+          <Pressable key={s.id} onPress={() => go(toSlide(i))} hitSlop={8} accessibilityRole="tab" accessibilityState={{ selected: i === index }} accessibilityLabel={`Announcement ${i + 1}: ${s.title}`} style={{ height: 6, width: i === index ? 20 : 6, borderRadius: 99, backgroundColor: i === index ? c.text : c.hairStrong }} />
         ))}
       </Row>
     </View>
