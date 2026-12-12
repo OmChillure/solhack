@@ -15,6 +15,11 @@ export const TRADE = {
    * back to thin on-chain pools that can lose most of the trade.
    */
   maxLoss: 0.015,
+  /**
+   * The most a user may accept when they choose to trade a stock anyway after seeing its worse
+   * price. Above it the swap is never sent: a near-empty pool can take most of the trade.
+   */
+  hardMaxLoss: 0.1,
   /** Smallest swap, in USDC base units ($1): below it the spread eats the trade. */
   minLegRaw: 1_000_000n,
   /** Rebalance moves smaller than this many dollars are left alone. */
@@ -170,9 +175,11 @@ export function lossOf(o: JupiterOrder, solUsdPrice: number): number | null {
 
 /**
  * Quotes every leg for `taker`, with a transaction to sign. Legs with no quote, a quote that
- * doesn't match the request, or a loss above `TRADE.maxLoss` come back blocked, without one.
+ * doesn't match the request, or a loss above `maxLoss` come back blocked, without one. A leg
+ * blocked only for its loss, and within `TRADE.hardMaxLoss`, is marked overridable: quoted again
+ * with that ceiling, it goes through.
  */
-export async function quoteLegs(jupiter: JupiterClient, taker: string, specs: LegSpec[]): Promise<{ legs: FundLeg[]; transactions: Map<string, string> }> {
+export async function quoteLegs(jupiter: JupiterClient, taker: string, specs: LegSpec[], maxLoss: number = TRADE.maxLoss): Promise<{ legs: FundLeg[]; transactions: Map<string, string> }> {
   const sol = await solUsd(jupiter);
   const transactions = new Map<string, string>();
 
@@ -215,10 +222,10 @@ export async function quoteLegs(jupiter: JupiterClient, taker: string, specs: Le
     }
     const loss = lossOf(o, sol);
     if (loss === null) return { ...leg, reason: "No price to check this swap against" };
-    if (loss > TRADE.maxLoss) return { ...leg, reason: `Price ${(loss * 100).toFixed(1)}% worse than fair value right now` };
+    if (loss > maxLoss) return { ...leg, loss, overridable: loss <= TRADE.hardMaxLoss, reason: `Price ${(loss * 100).toFixed(1)}% worse than fair value right now` };
 
     transactions.set(o.requestId, o.transaction);
-    return { ...leg, status: "quoted" };
+    return { ...leg, loss, status: "quoted" };
   });
 
   return { legs, transactions };

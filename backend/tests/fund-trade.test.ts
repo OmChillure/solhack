@@ -147,7 +147,25 @@ describe("fund trade routes", () => {
     const { call } = await setup((url) => (url.searchParams.get("outputMint") === B ? order(url, { outUsd: 1 }) : order(url)));
     const quoted = await (await call("/api/funds/ark-innovation/quote", json({ side: "buy", amount: "100000000" }))).json();
     expect(quoted.transactions.map((t: { ticker: string }) => t.ticker)).toEqual(["AAPL"]);
-    expect(quoted.order.summary.blocked).toEqual([{ ticker: "MSFT", reason: expect.stringMatching(/worse than fair value/) }]);
+    expect(quoted.order.summary.blocked).toEqual([{ ticker: "MSFT", reason: expect.stringMatching(/worse than fair value/), loss: expect.any(Number), overridable: false }]);
+  });
+
+  test("a swap kept out only by its price goes through when the user accepts it, up to 10% worse", async () => {
+    // MSFT gets $40: $38 back is 5% worse than fair value.
+    const { call } = await setup((url) => (url.searchParams.get("outputMint") === B ? order(url, { outUsd: 38 }) : order(url)));
+    const strict = await (await call("/api/funds/ark-innovation/quote", json({ side: "buy", amount: "100000000" }))).json();
+    expect(strict.order.summary.blocked).toEqual([{ ticker: "MSFT", reason: expect.stringMatching(/5\.0% worse/), loss: expect.closeTo(0.05, 5), overridable: true }]);
+
+    const accepted = await (await call("/api/funds/ark-innovation/quote", json({ side: "buy", amount: "100000000", acceptWorse: true }))).json();
+    expect(accepted.transactions.map((t: { ticker: string }) => t.ticker)).toEqual(["AAPL", "MSFT"]);
+    expect(accepted.order.summary).toMatchObject({ swaps: 2, blocked: [] });
+  });
+
+  test("accepting a worse price never lets through a swap that loses most of its value", async () => {
+    const { call } = await setup((url) => (url.searchParams.get("outputMint") === B ? order(url, { outUsd: 1 }) : order(url)));
+    const quoted = await (await call("/api/funds/ark-innovation/quote", json({ side: "buy", amount: "100000000", acceptWorse: true }))).json();
+    expect(quoted.transactions.map((t: { ticker: string }) => t.ticker)).toEqual(["AAPL"]);
+    expect(quoted.order.summary.blocked[0]).toMatchObject({ ticker: "MSFT", overridable: false });
   });
 
   test("auto-rebalance needs the server's signer", async () => {

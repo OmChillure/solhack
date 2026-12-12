@@ -8,7 +8,7 @@ import { HttpError, notFound } from "../lib/errors";
 import { baseUnits } from "../lib/schemas";
 import { validate } from "../lib/validate";
 import { fundBySlug } from "../services/funds/baskets";
-import { applyLegs, executeLegs, orderStatus, planBuy, planSell, pricesFor, quoteLegs } from "../services/funds/trade";
+import { applyLegs, executeLegs, orderStatus, planBuy, planSell, pricesFor, quoteLegs, TRADE } from "../services/funds/trade";
 import type { AppDeps, AppEnv } from "../types";
 
 const slugParam = z.object({ slug: z.string().regex(/^[a-z0-9-]{1,60}$/) });
@@ -23,6 +23,7 @@ const publicLeg = (l: FundLeg) => ({
   status: l.status,
   reason: l.reason ?? null,
   signature: l.signature ?? null,
+  loss: l.loss ?? null,
 });
 
 /** What the user sees before and after signing: what goes in, what comes out, and what it costs. */
@@ -33,7 +34,8 @@ export function summarize(legs: FundLeg[]) {
   const depositUsd = live.reduce((s, l) => s + l.depositUsd, 0);
   return {
     swaps: live.length,
-    blocked: legs.filter((l) => l.status === "blocked").map((l) => ({ ticker: l.ticker, reason: l.reason ?? null })),
+    /** Not in this trade. `overridable`: only its price kept it out, and the user may accept it. */
+    blocked: legs.filter((l) => l.status === "blocked").map((l) => ({ ticker: l.ticker, reason: l.reason ?? null, loss: l.loss ?? null, overridable: !!l.overridable })),
     inUsd,
     outUsd,
     /** Comes back when the token accounts are closed. */
@@ -109,8 +111,9 @@ export const fundTradeRoutes = ({ db, jupiter, signer }: AppDeps) => {
       validate(
         "json",
         z.discriminatedUnion("side", [
-          z.object({ side: z.literal("buy"), amount: baseUnits }),
-          z.object({ side: z.literal("sell"), fraction: z.number().gt(0).max(1) }),
+          // acceptWorse: the user saw which stocks had no fair price and chose to trade them anyway.
+          z.object({ side: z.literal("buy"), amount: baseUnits, acceptWorse: z.boolean().default(false) }),
+          z.object({ side: z.literal("sell"), fraction: z.number().gt(0).max(1), acceptWorse: z.boolean().default(false) }),
         ]),
       ),
       async (c) => {
@@ -128,7 +131,7 @@ export const fundTradeRoutes = ({ db, jupiter, signer }: AppDeps) => {
           specs = planSell(p?.units ?? {}, new Map(row.holdings.map((h) => [h.mint, h.ticker])), body.fraction);
         }
 
-        const { legs, transactions } = await quoteLegs(jupiter, user.walletAddress, specs);
+        const { legs, transactions } = await quoteLegs(jupiter, user.walletAddress, specs, body.acceptWorse ? TRADE.hardMaxLoss : TRADE.maxLoss);
         if (!transactions.size) throw new HttpError(502, "UPSTREAM_ERROR", "No stock in this fund can be traded right now. Try again during US market hours.");
         const order = await positions.createOrder({ userId: user.id, slug, kind: body.side, wallet: user.walletAddress, legs });
 

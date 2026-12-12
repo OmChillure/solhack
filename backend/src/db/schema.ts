@@ -194,6 +194,10 @@ export interface FundLeg {
   /** Why it was blocked or failed. */
   reason?: string;
   signature?: string;
+  /** Share of the value lost to fee and spread, when priced. */
+  loss?: number | null;
+  /** Blocked only for its price, and within what the user may accept: it can be included if they say so. */
+  overridable?: boolean;
 }
 
 export const fundOrders = pgTable(

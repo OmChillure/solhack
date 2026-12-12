@@ -9,7 +9,7 @@ import { useConnect } from '../../hooks/useConnect'
 import { useTapeWallet } from '../../hooks/useTapeWallet'
 import { usdPrice } from '../../lib/format'
 import { base64ToBytes, bytesToBase64, fromUnits, toUnits, USDC_MINT } from '../../lib/solana'
-import { executeFundOrder, quoteFundTrade, setAutoRebalance, useFundPosition, useFundSigner, type FundOrder, type FundQuote, type TradeRequest } from './trade'
+import { executeFundOrder, FAIR_LOSS, quoteFundTrade, setAutoRebalance, useFundPosition, useFundSigner, type FundOrder, type FundQuote, type TradeRequest } from './trade'
 import { refreshPortfolio } from '../portfolio/api'
 
 const SELL_SHARES = [
@@ -30,6 +30,9 @@ type Phase =
 const FRESH_MS = 20_000
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : 'Something went wrong')
+
+/** Small costs in cents: a fraction of a cent reads as "< $0.01", not eight decimals. */
+const cents = (v: number) => (v <= 0 ? '$0.00' : v < 0.01 ? '< $0.01' : `$${v.toFixed(2)}`)
 
 /**
  * Buy or sell a whole fund from the Tape wallet: one swap per stock, priced together, approved in
@@ -55,6 +58,7 @@ export function FundTradeCard({ slug, listed, minWeight }: { slug: string; liste
   const [share, setShare] = useState<number>(1)
   const [auto, setAuto] = useState(true)
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' })
+  const [repricing, setRepricing] = useState(false)
 
   const held = position.data?.valueUsd ?? 0
   const amount = toUnits(text, 6)
@@ -76,6 +80,20 @@ export function FundTradeCard({ slug, listed, minWeight }: { slug: string; liste
       setPhase({ kind: 'review', quote: await quoteFundTrade(slug, req), req, at: Date.now() })
     } catch (err) {
       setPhase({ kind: 'error', message: errorText(err) })
+    }
+  }
+
+  /** The user's answer to stocks left out for their price: trade without them, or accept the worse price. */
+  async function choose(acceptWorse: boolean) {
+    if (phase.kind !== 'review' || !!phase.req.acceptWorse === acceptWorse) return
+    const req = { ...phase.req, acceptWorse }
+    setRepricing(true)
+    try {
+      setPhase({ kind: 'review', quote: await quoteFundTrade(slug, req), req, at: Date.now() })
+    } catch (err) {
+      setPhase({ kind: 'error', message: errorText(err) })
+    } finally {
+      setRepricing(false)
     }
   }
 
@@ -160,6 +178,9 @@ export function FundTradeCard({ slug, listed, minWeight }: { slug: string; liste
         <Review
           quote={phase.quote}
           side={phase.req.side}
+          acceptWorse={!!phase.req.acceptWorse}
+          repricing={repricing}
+          onChoose={choose}
           auto={phase.req.side === 'buy' && canAuto ? auto : null}
           onAuto={setAuto}
           onConfirm={() => confirm(phase.quote, phase.req, phase.at)}
@@ -250,9 +271,21 @@ function Row({ label, value, hint }: { label: string; value: string; hint?: stri
   )
 }
 
+/** Why a stock is left out, in a few words. */
+const whyOut = (reason: string | null) => {
+  const r = reason ?? ''
+  if (/market hours|market is closed/i.test(r)) return 'US market closed'
+  if (/minimum size/i.test(r)) return 'under the $1 minimum'
+  if (/worse than fair/i.test(r)) return 'price too far off'
+  return 'can’t trade now'
+}
+
 function Review({
   quote,
   side,
+  acceptWorse,
+  repricing,
+  onChoose,
   auto,
   onAuto,
   onConfirm,
@@ -260,24 +293,73 @@ function Review({
 }: {
   quote: FundQuote
   side: 'buy' | 'sell'
+  acceptWorse: boolean
+  repricing: boolean
+  onChoose: (acceptWorse: boolean) => void
   auto: boolean | null
   onAuto: (v: boolean) => void
   onConfirm: () => void
   onBack: () => void
 }) {
   const s = quote.order.summary
+  const verb = side === 'buy' ? 'Buy' : 'Sell'
+  // Left out for their price, but the user may take them: still out (not accepted), or in at a worse price (accepted).
+  const priced = acceptWorse
+    ? quote.order.legs.filter((l) => l.status === 'quoted' && (l.loss ?? 0) > FAIR_LOSS).map((l) => ({ ticker: l.ticker, loss: l.loss }))
+    : s.blocked.filter((b) => b.overridable).map((b) => ({ ticker: b.ticker, loss: b.loss }))
+  // Out whatever the user says: no quote at all (market closed), or a price too far off to send.
+  const stuck = s.blocked.filter((b) => !b.overridable)
+  const fair = acceptWorse ? s.swaps - priced.length : s.swaps
+  const all = fair + priced.length
+  const names = priced.map((p) => p.ticker).join(', ')
+  const option = (on: boolean, label: string, detail: string, onPress: () => void) => (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={on}
+      disabled={repricing}
+      onClick={onPress}
+      className={cx(
+        'grid gap-[2px] text-left px-3 py-2 rounded-[10px] border cursor-pointer disabled:cursor-wait',
+        on ? 'border-hair-strong bg-surface-2' : 'border-hair bg-transparent hover:bg-surface-2',
+      )}
+    >
+      <span className="text-[14px] font-medium">{label}</span>
+      <span className={cx(muted, small)}>{detail}</span>
+    </button>
+  )
+
   return (
     <div className="grid gap-3">
       <Row label={side === 'buy' ? 'You pay' : 'You sell'} value={usdPrice(s.inUsd)} />
       <Row label={side === 'buy' ? 'Stocks you get' : 'USDC you get'} value={usdPrice(s.outUsd)} />
-      <Row label="Fees and spread" value={usdPrice(s.costUsd)} hint="Jupiter's fee and the market makers' spread" />
-      {s.depositUsd > 0 && <Row label="Token-account deposits" value={usdPrice(s.depositUsd)} hint="One per new stock. You get it back when you sell all of that stock." />}
+      <Row label="Fees and spread" value={cents(s.costUsd)} hint="Jupiter's fee and the market makers' spread" />
+      {s.depositUsd > 0 && <Row label="Token-account deposits" value={cents(s.depositUsd)} hint="One per new stock. You get it back when you sell all of that stock." />}
       <Row label="Swaps" value={String(s.swaps)} />
-      {s.blocked.length > 0 && (
-        <p className={cx(muted, small, 'm-0')}>
-          Skipped for now (no fair price): {s.blocked.map((b) => b.ticker).join(', ')}. {side === 'buy' ? 'Their share stays in USDC.' : 'They stay in your wallet.'}
-        </p>
+
+      {(priced.length > 0 || stuck.length > 0) && (
+        <div className="grid gap-1 p-3 rounded-[10px] bg-surface-2 text-[13px]" role="note">
+          {priced.length > 0 && (
+            <span>
+              <b>No fair price right now:</b> {priced.map((p) => `${p.ticker}${p.loss != null ? ` (${(p.loss * 100).toFixed(1)}% worse)` : ''}`).join(', ')}.
+            </span>
+          )}
+          {stuck.length > 0 && (
+            <span>
+              <b>Can’t trade now:</b> {stuck.map((b) => `${b.ticker} (${whyOut(b.reason)})`).join(', ')}. {side === 'buy' ? 'Their share stays in USDC.' : 'They stay in your wallet.'}
+            </span>
+          )}
+        </div>
       )}
+
+      {priced.length > 0 && (
+        <div className="grid gap-2" role="radiogroup" aria-label="What to do with them">
+          {option(!acceptWorse, `${verb} these ${fair}`, `Leave out ${names} for now.`, () => onChoose(false))}
+          {option(acceptWorse, `${verb} all ${all}`, `Accept the worse price on ${names}.`, () => onChoose(true))}
+          {option(false, 'Go back', 'Change the amount, or wait for better prices.', onBack)}
+        </div>
+      )}
+
       {auto !== null && (
         <label className="flex items-start gap-2 text-[13px] text-fg-2">
           <input type="checkbox" className="mt-[3px]" checked={auto} onChange={(e) => onAuto(e.target.checked)} />
@@ -285,11 +367,21 @@ function Review({
         </label>
       )}
       <div className="grid grid-cols-[auto_1fr] gap-2">
-        <button type="button" onClick={onBack} className="h-12 px-4 rounded-[10px] border border-hair bg-transparent text-[14px] font-medium text-fg-2 cursor-pointer hover:text-fg">
+        <button
+          type="button"
+          onClick={onBack}
+          disabled={repricing}
+          className="h-12 px-4 rounded-[10px] border border-hair bg-transparent text-[14px] font-medium text-fg-2 cursor-pointer hover:text-fg"
+        >
           Back
         </button>
-        <button type="button" onClick={onConfirm} className="h-12 rounded-[10px] border-0 bg-tape-ink text-[15px] font-semibold text-white cursor-pointer hover:opacity-90">
-          {side === 'buy' ? 'Buy fund' : 'Sell'}
+        <button
+          type="button"
+          onClick={onConfirm}
+          disabled={repricing}
+          className="h-12 rounded-[10px] border-0 bg-tape-ink text-[15px] font-semibold text-white cursor-pointer hover:opacity-90 disabled:opacity-40 disabled:cursor-wait"
+        >
+          {repricing ? 'Pricing…' : priced.length > 0 ? (acceptWorse ? `${verb} all ${all} stocks` : `${verb} ${fair} stocks`) : side === 'buy' ? 'Buy fund' : 'Sell'}
         </button>
       </div>
     </div>

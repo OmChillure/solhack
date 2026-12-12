@@ -11,11 +11,14 @@ export interface TradeLeg {
   status: 'quoted' | 'blocked' | 'done' | 'failed'
   reason: string | null
   signature: string | null
+  /** Share of the value lost to fee and spread, when priced. */
+  loss: number | null
 }
 
 export interface TradeSummary {
   swaps: number
-  blocked: { ticker: string; reason: string | null }[]
+  /** Not in this trade. `overridable`: only its price kept it out, and the user may accept it. */
+  blocked: { ticker: string; reason: string | null; loss: number | null; overridable: boolean }[]
   inUsd: number
   outUsd: number
   /** Token-account deposits: come back when the accounts are closed. */
@@ -49,7 +52,11 @@ export interface FundPosition {
   orders: FundOrder[]
 }
 
-export type TradeRequest = { side: 'buy'; amount: string } | { side: 'sell'; fraction: number }
+/** `acceptWorse`: include the stocks kept out only by their price (the server still caps how bad). */
+export type TradeRequest = { side: 'buy'; amount: string; acceptWorse?: boolean } | { side: 'sell'; fraction: number; acceptWorse?: boolean }
+
+/** Above this share lost to fee and spread, a swap is left out unless the user accepts it (the server's limit). */
+export const FAIR_LOSS = 0.015
 
 export const useFundPosition = (slug: string, enabled: boolean) =>
   useQuery({
