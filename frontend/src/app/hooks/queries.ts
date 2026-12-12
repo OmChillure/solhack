@@ -259,7 +259,7 @@ export const executeSwap = (signedTransaction: string, requestId: string) =>
 
 /* ── cross-chain (LI.FI) ─────────────────────────────────── */
 
-export type BridgeChain = 'ETH' | 'BAS' | 'ARB' | 'OPT' | 'POL' | 'BSC'
+export type BridgeChain = 'SOL' | 'ETH' | 'BAS' | 'ARB' | 'OPT' | 'POL' | 'BSC'
 
 export interface BridgeToken {
   address: string

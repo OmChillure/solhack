@@ -5,36 +5,49 @@ import { baseUnits, evmAddress, solAddress } from "../lib/schemas";
 import { validate } from "../lib/validate";
 import type { AppDeps, AppEnv } from "../types";
 
-/** Chains a Tape wallet can send to, by LI.FI chain key. The Tape wallet is a Solana wallet, so Solana is always the source. */
-export const BRIDGE_CHAINS = ["ETH", "BAS", "ARB", "OPT", "POL", "BSC"] as const;
+/**
+ * Chains a Tape wallet can send to, by LI.FI chain key. The Tape wallet is a Solana wallet, so
+ * Solana is always the source; Solana as the destination is a swap to a Solana address.
+ */
+export const BRIDGE_CHAINS = ["SOL", "ETH", "BAS", "ARB", "OPT", "POL", "BSC"] as const;
+
+/** The destination token and address are Solana ones on Solana, EVM ones elsewhere. */
+const quoteQuery = z
+  .object({
+    toChain: z.enum(BRIDGE_CHAINS),
+    fromToken: solAddress,
+    toToken: z.string(),
+    fromAmount: baseUnits,
+    fromAddress: solAddress,
+    toAddress: z.string(),
+    slippage: z.coerce.number().min(0.0001).max(0.05).default(0.005),
+  })
+  .superRefine((q, ctx) => {
+    const shape = q.toChain === "SOL" ? solAddress : evmAddress;
+    for (const key of ["toToken", "toAddress"] as const) {
+      const r = shape.safeParse(q[key]);
+      if (!r.success) ctx.addIssue({ code: "custom", path: [key], message: r.error.issues[0]?.message ?? "is invalid" });
+    }
+    if (q.toChain === "SOL" && q.toToken === q.fromToken) ctx.addIssue({ code: "custom", path: ["toToken"], message: "must differ from fromToken: the same token on Solana is a plain transfer" });
+  });
 
 
 const sumUsd = (costs: { amountUSD?: string }[] = []) => costs.reduce((s, c) => s + (Number(c.amountUSD) || 0), 0);
 
-/** Cross-chain swaps through LI.FI, from the user's Tape wallet on Solana to another chain. */
+/** Swaps through LI.FI from the user's Tape wallet on Solana: to another chain, or to another token on Solana. */
 export const bridgeRoutes = ({ lifi }: AppDeps) =>
   new Hono<AppEnv>()
     .get(
       "/quote",
-      validate(
-        "query",
-        z.object({
-          toChain: z.enum(BRIDGE_CHAINS),
-          fromToken: solAddress,
-          toToken: evmAddress,
-          fromAmount: baseUnits,
-          fromAddress: solAddress,
-          toAddress: evmAddress,
-          slippage: z.coerce.number().min(0.0001).max(0.05).default(0.005),
-        }),
-      ),
+      validate("query", quoteQuery),
       async (c) => {
         const q = c.req.valid("query");
         const quote = await lifi.quote({ ...q, fromChain: "SOL" });
         const tx = quote.transactionRequest?.data;
         if (!tx) throw new HttpError(502, "UPSTREAM_ERROR", "LI.FI returned a quote without a transaction");
         // The user signs whatever comes back: it must move their tokens to the address they gave.
-        const same = (a: string | undefined, b: string) => a?.toLowerCase() === b.toLowerCase();
+        // EVM addresses are case-insensitive; Solana ones are not.
+        const same = (a: string | undefined, b: string) => (b.startsWith("0x") ? a?.toLowerCase() === b.toLowerCase() : a === b);
         const a = quote.action;
         if (!same(a.fromToken.address, q.fromToken) || !same(a.toToken.address, q.toToken) || !same(a.toAddress, q.toAddress) || quote.estimate.fromAmount !== q.fromAmount) {
           throw new HttpError(502, "UPSTREAM_ERROR", "LI.FI's quote doesn't match the transfer requested");

@@ -446,6 +446,33 @@ describe("cross-chain swaps (LI.FI)", () => {
     expect(calls.length).toBe(0);
   });
 
+  test("Solana as the destination: a swap to a Solana address, EVM addresses refused", async () => {
+    const SOL = "11111111111111111111111111111111";
+    const OTHER = "7EcDhSYGxXyscszYEp35KHN8vvw3svAuLKTzXwCFLtV";
+    const { call, calls } = await makeApp({
+      routes: {
+        "/v1/quote": () =>
+          Response.json({
+            id: "q2",
+            tool: "jupiter",
+            action: { fromToken: { address: USDC, symbol: "USDC", decimals: 6 }, toToken: { address: SOL, symbol: "SOL", decimals: 9 }, slippage: 0.005, toAddress: OTHER },
+            estimate: { fromAmount: "10000000", toAmount: "60000000", toAmountMin: "59700000" },
+            transactionRequest: { data: "AQID" },
+          }),
+      },
+    });
+    const sol = `/api/bridge/quote?toChain=SOL&fromToken=${USDC}&toToken=${SOL}&fromAmount=10000000&fromAddress=${WALLET}&toAddress=${OTHER}`;
+    const res = await call(sol, { token: TOKEN });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ toAmount: "60000000", transaction: "AQID" });
+    expect(Object.fromEntries(calls.find((c) => c.url.pathname === "/v1/quote")!.url.searchParams)).toMatchObject({ fromChain: "SOL", toChain: "SOL", toAddress: OTHER });
+    // An EVM address, or the same token (a plain transfer, not a swap), is refused before LI.FI is asked.
+    const before = calls.length;
+    expect((await call(sol.replace(`toAddress=${OTHER}`, `toAddress=${EVM}`), { token: TOKEN })).status).toBe(400);
+    expect((await call(sol.replace(`toToken=${SOL}`, `toToken=${USDC}`), { token: TOKEN })).status).toBe(400);
+    expect(calls.length).toBe(before);
+  });
+
   test("status: pending until LI.FI has indexed it, then the receiving transaction", async () => {
     const SIG = "5".repeat(88);
     let body: Response | null = null;

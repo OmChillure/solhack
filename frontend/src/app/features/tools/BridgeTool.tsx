@@ -5,6 +5,7 @@ import { ErrorNote } from '../../components/ui/ErrorNote'
 import { btn, CARET, cx, field, linkish, muted, note, panel, select, skelBlock, small } from '../../components/ui/styles'
 import { useBridgeQuote, useBridgeStatus, useWalletBalance, type BridgeChain } from '../../hooks/queries'
 import { useTapeWallet } from '../../hooks/useTapeWallet'
+import { checkSolanaAddress } from '../../lib/withdraw'
 import { shortAddr, usdPrice } from '../../lib/format'
 import { base64ToBytes, fromUnits, LIFI_SOL, shortUnits, signatureToString, solscanTx, spendable, stillGood, toUnits, USDC_MINT, USDT_MINT } from '../../lib/solana'
 
@@ -17,17 +18,31 @@ const FROM = [
 
 const NATIVE = '0x0000000000000000000000000000000000000000'
 
-/** Destination chains (LI.FI keys), their native coin and USDC contract. */
-const CHAINS: { id: BridgeChain; name: string; native: string; usdc: string }[] = [
-  { id: 'BAS', name: 'Base', native: 'ETH', usdc: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913' },
-  { id: 'ETH', name: 'Ethereum', native: 'ETH', usdc: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48' },
-  { id: 'ARB', name: 'Arbitrum', native: 'ETH', usdc: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831' },
-  { id: 'OPT', name: 'Optimism', native: 'ETH', usdc: '0x0b2C639c533813f4Aa9D7837cAf62653d097Ff85' },
-  { id: 'POL', name: 'Polygon', native: 'POL', usdc: '0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359' },
-  { id: 'BSC', name: 'BNB Chain', native: 'BNB', usdc: '0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d' },
+interface Chain {
+  id: BridgeChain
+  name: string
+  /** What can be received there: token address (LI.FI's) and symbol. */
+  receive: { token: string; symbol: string }[]
+}
+
+/** EVM destinations: USDC or the chain's native coin. */
+const evm = (id: BridgeChain, name: string, native: string, usdc: string): Chain => ({ id, name, receive: [{ token: usdc, symbol: 'USDC' }, { token: NATIVE, symbol: native }] })
+
+/** Destination chains, by LI.FI key. On Solana it is a swap to another token, sent to any Solana address. */
+const CHAINS: Chain[] = [
+  { id: 'SOL', name: 'Solana', receive: FROM.map((t) => ({ token: t.mint, symbol: t.symbol })) },
+  evm('BAS', 'Base', 'ETH', '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913'),
+  evm('ETH', 'Ethereum', 'ETH', '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48'),
+  evm('ARB', 'Arbitrum', 'ETH', '0xaf88d065e77c8cC2239327C5EDb3A432268e5831'),
+  evm('OPT', 'Optimism', 'ETH', '0x0b2C639c533813f4Aa9D7837cAf62653d097Ff85'),
+  evm('POL', 'Polygon', 'POL', '0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359'),
+  evm('BSC', 'BNB Chain', 'BNB', '0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d'),
 ]
 
 const EVM_ADDRESS = /^0x[0-9a-fA-F]{40}$/
+
+/** What can be received on `chain` when sending `fromMint`: on Solana, any of the three but the one sent. */
+const receivable = (chain: Chain, fromMint: string) => (chain.id === 'SOL' ? chain.receive.filter((r) => r.token !== fromMint) : chain.receive)
 
 function sendError(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err)
@@ -39,7 +54,7 @@ function sendError(err: unknown): string {
 
 const duration = (s: number | null) => (s == null ? '—' : s < 90 ? `about ${Math.max(1, Math.round(s))}s` : `about ${Math.round(s / 60)} min`)
 
-/** Tools page: send tokens from the Tape wallet on Solana to another chain, routed by LI.FI. */
+/** Tools page: send tokens from the Tape wallet on Solana to another chain, or swap them to another token on Solana, routed by LI.FI. */
 export function BridgeTool() {
   const qc = useQueryClient()
   const tape = useTapeWallet()
@@ -50,7 +65,7 @@ export function BridgeTool() {
 
   const [fromMint, setFromMint] = useState<string>(USDC_MINT)
   const [chainId, setChainId] = useState<BridgeChain>('BAS')
-  const [toKind, setToKind] = useState<'usdc' | 'native'>('usdc')
+  const [toPick, setToPick] = useState<string>('')
   const [amount, setAmount] = useState('')
   const [debounced, setDebounced] = useState('')
   const [toAddress, setToAddress] = useState('')
@@ -65,20 +80,24 @@ export function BridgeTool() {
 
   const from = FROM.find((t) => t.mint === fromMint)!
   const chain = CHAINS.find((c) => c.id === chainId)!
+  const options = receivable(chain, fromMint)
+  // The picked token if it can be received here, else the first that can.
+  const toToken = options.find((o) => o.token === toPick)?.token ?? options[0]!.token
   const bal = useWalletBalance(owner, fromMint)
   const balance = bal.data?.amount ?? 0n
   const units = toUnits(debounced, from.decimals)
   const canSpend = spendable(balance, fromMint === LIFI_SOL)
   const tooMuch = units != null && units > canSpend
   const needsFeeSol = tooMuch && units != null && units <= balance
-  const addressOk = EVM_ADDRESS.test(toAddress.trim())
+  const solanaCheck = chainId === 'SOL' ? checkSolanaAddress(toAddress) : null
+  const addressOk = solanaCheck ? solanaCheck.ok : EVM_ADDRESS.test(toAddress.trim())
 
   const quote = useBridgeQuote(
     owner && units && !tooMuch && addressOk
       ? {
           toChain: chainId,
           fromToken: fromMint,
-          toToken: toKind === 'usdc' ? chain.usdc : NATIVE,
+          toToken,
           fromAmount: units.toString(),
           fromAddress: owner,
           toAddress: toAddress.trim(),
@@ -144,8 +163,8 @@ export function BridgeTool() {
       <header className="grid gap-1 max-w-[640px]">
         <h2 className="text-[20px] font-semibold tracking-[-0.01em]">Cross-chain transfer</h2>
         <p className={cx(muted, 'm-0 text-[14px]')}>
-          Move USDC, USDT or SOL from your Tape wallet on Solana to Base, Ethereum, Arbitrum, Optimism, Polygon or BNB Chain. LI.FI finds the bridge;
-          your wallet signs one Solana transaction.
+          Move USDC, USDT or SOL from your Tape wallet to another Solana address (as a different token), or to Base, Ethereum, Arbitrum, Optimism,
+          Polygon or BNB Chain. LI.FI finds the route; your wallet signs one Solana transaction.
         </p>
       </header>
 
@@ -211,12 +230,15 @@ export function BridgeTool() {
           </label>
           <label className="grid gap-2">
             <span className={cx(muted, small)}>You receive</span>
-            <select className={cx(select, 'h-11')} style={CARET} value={toKind} disabled={sending} onChange={(e) => {
-              setToKind(e.target.value as 'usdc' | 'native')
+            <select className={cx(select, 'h-11')} style={CARET} value={toToken} disabled={sending} onChange={(e) => {
+              setToPick(e.target.value)
               reset()
             }}>
-              <option value="usdc">USDC</option>
-              <option value="native">{chain.native}</option>
+              {options.map((o) => (
+                <option key={o.token} value={o.token}>
+                  {o.symbol}
+                </option>
+              ))}
             </select>
           </label>
         </div>
@@ -225,7 +247,7 @@ export function BridgeTool() {
           <span className={cx(muted, small)}>Receiving address on {chain.name}</span>
           <input
             className={cx(field, 'h-11 font-mono text-[13px]')}
-            placeholder="0x…"
+            placeholder={chainId === 'SOL' ? 'Solana address' : '0x…'}
             spellCheck={false}
             autoComplete="off"
             value={toAddress}
@@ -236,7 +258,9 @@ export function BridgeTool() {
             }}
             aria-invalid={toAddress.trim() !== '' && !addressOk}
           />
-          {toAddress.trim() !== '' && !addressOk && <span className="text-[12px] text-bad-text">That isn’t an EVM address (0x followed by 40 hex characters).</span>}
+          {toAddress.trim() !== '' && !addressOk && (
+            <span className="text-[12px] text-bad-text">{solanaCheck && !solanaCheck.ok ? (EVM_ADDRESS.test(toAddress.trim()) ? 'That’s an EVM address: pick its chain above, or enter a Solana address.' : solanaCheck.reason || 'Not a valid Solana address.') : 'That isn’t an EVM address (0x followed by 40 hex characters).'}</span>
+          )}
         </label>
 
         {units && !tooMuch && addressOk && quote.isError && <ErrorNote error={quote.error} what="A route" onRetry={() => quote.refetch()} />}
@@ -270,7 +294,7 @@ export function BridgeTool() {
             <a className={linkish} href={solscanTx(sent.signature)} target="_blank" rel="noreferrer">
               Solana transaction
             </a>
-            {s?.receivingTx && (
+            {s?.receivingTx && sent.chain !== 'SOL' && (
               <>
                 {' · '}
                 <a className={linkish} href={s.receivingTx} target="_blank" rel="noreferrer">
