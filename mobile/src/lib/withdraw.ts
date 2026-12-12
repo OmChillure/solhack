@@ -13,7 +13,7 @@ import {
 } from '@solana/kit'
 import { getTransferSolInstruction } from '@solana-program/system'
 import { findAssociatedTokenPda, getCreateAssociatedTokenIdempotentInstructionAsync, getTransferCheckedInstruction } from '@solana-program/token'
-import { LIFI_SOL, rpc, SOL_MINT } from './solana'
+import { NATIVE_SOL, rpc, SOL_MINT } from './solana'
 
 export type AddressCheck = { ok: true } | { ok: false; reason: string }
 
@@ -40,7 +40,7 @@ export interface TransferPrep {
 export async function prepareTransfer(mint: string): Promise<TransferPrep> {
   const [{ value: blockhash, context }, info] = await Promise.all([
     rpc.getLatestBlockhash().send(),
-    mint === SOL_MINT || mint === LIFI_SOL ? Promise.resolve(null) : rpc.getAccountInfo(address(mint), { encoding: 'base64' }).send(),
+    mint === SOL_MINT || mint === NATIVE_SOL ? Promise.resolve(null) : rpc.getAccountInfo(address(mint), { encoding: 'base64' }).send(),
   ])
   if (info && !info.value) throw new Error('Could not read this token on Solana.')
   return { blockhash, tokenProgram: info?.value?.owner, slot: Number(context.slot) }
@@ -58,7 +58,7 @@ export async function buildWithdrawTx({ owner, to, mint, amount, decimals, prep 
   const dest = address(to)
 
   let instructions
-  if (mint === SOL_MINT || mint === LIFI_SOL) {
+  if (mint === SOL_MINT || mint === NATIVE_SOL) {
     instructions = [getTransferSolInstruction({ source: signer, destination: dest, amount })]
   } else {
     const mintAddr = address(mint)

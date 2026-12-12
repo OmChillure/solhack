@@ -35,10 +35,6 @@ const EnvSchema = z.object({
   // returns come from the Solana tokens' own history, which is often shorter than a year.
   TIINGO_API_KEY: optionalString,
 
-  // Optional: LI.FI (cross-chain swaps) works without a key, just under a lower rate limit.
-  LIFI_API_KEY: optionalString,
-  LIFI_INTEGRATOR: z.string().trim().min(1).default("tape"),
-
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(120),
 
   /** "off" stops the daily funds job in this process (run `bun run funds:ingest` by hand instead). */

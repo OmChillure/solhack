@@ -12,7 +12,7 @@ import {
 } from '@solana/kit'
 import { getTransferSolInstruction } from '@solana-program/system'
 import { findAssociatedTokenPda, getCreateAssociatedTokenIdempotentInstructionAsync, getTransferCheckedInstruction } from '@solana-program/token'
-import { LIFI_SOL, rpc, SOL_MINT } from './solana'
+import { NATIVE_SOL, rpc, SOL_MINT } from './solana'
 
 export type AddressCheck = { ok: true } | { ok: false; reason: string }
 
@@ -38,7 +38,7 @@ export async function buildWithdrawTx({ owner, to, mint, amount, decimals }: { o
   const dest = address(to)
 
   let instructions
-  if (mint === SOL_MINT || mint === LIFI_SOL) {
+  if (mint === SOL_MINT || mint === NATIVE_SOL) {
     instructions = [getTransferSolInstruction({ source: signer, destination: dest, amount })]
   } else {
     const mintAddr = address(mint)

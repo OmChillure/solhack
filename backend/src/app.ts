@@ -8,7 +8,6 @@ import { requireAuth } from "./lib/require-auth";
 import { notFound, onError } from "./lib/error-handler";
 import { rateLimit } from "./lib/rate-limit";
 import { authRoutes } from "./routes/auth";
-import { bridgeRoutes } from "./routes/bridge";
 import { coinMarketRoutes, coinRoutes } from "./routes/coins";
 import { fundTradeRoutes } from "./routes/fund-trade";
 import { fundsRoutes } from "./routes/funds";
@@ -67,8 +66,7 @@ export function createApp(deps: AppDeps) {
     .route("/watchlist", watchlistRoutes(deps))
     .route("/portfolio", portfolioRoutes(deps))
     .route("/swap", swapRoutes(deps))
-    .route("/funds", fundTradeRoutes(deps))
-    .route("/bridge", bridgeRoutes(deps));
+    .route("/funds", fundTradeRoutes(deps));
 
   // Registered first so /api/public/* never reaches requireAuth. Funds come before the rest of
   // the public API because their data isn't CoinGecko's.

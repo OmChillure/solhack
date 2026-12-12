@@ -8,7 +8,6 @@ import { CoinDetail } from '../features/tokens/CoinDetail'
 import { Announcements, type Announcement } from '../features/home/Announcements'
 import { FundDetail } from '../features/funds/FundDetail'
 import { FundsView } from '../features/funds/FundsView'
-import { BridgeTool } from '../features/tools/BridgeTool'
 import { Highlights } from '../features/home/Highlights'
 import { PortfolioView } from '../features/portfolio/PortfolioView'
 import { DEMO_ON } from '../features/portfolio/demo'
@@ -21,7 +20,7 @@ import { useUrlState } from '../hooks/useUrlState'
 import { cx } from '../components/ui/styles'
 
 /** Every page the top nav or the wallet chip opens. Funds is the default. */
-const VIEWS = ['funds', 'assets', 'portfolio', 'tools', 'profile'] as const
+const VIEWS = ['funds', 'assets', 'portfolio', 'profile'] as const
 type View = (typeof VIEWS)[number]
 
 const chip = (on: boolean) =>
@@ -189,11 +188,6 @@ export function DashboardPage() {
                   <PortfolioView onOpenCoin={(id) => openAsset('coin', id)} onOpenFund={(slug) => openAsset('fund', slug)} />
                 </ConnectGate>
               ))}
-            {view === 'tools' && (
-              <ConnectGate what="cross-chain transfers">
-                <BridgeTool />
-              </ConnectGate>
-            )}
           </>
         )}
       </main>

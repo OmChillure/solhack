@@ -241,7 +241,6 @@ const ICONS = {
   assets: 'M3 17l6-6 4 4 8-9M15 6h6v6',
   portfolio: 'M12 3a9 9 0 1 0 9 9h-9zM16 3.5A9 9 0 0 1 20.5 8H16z',
   profile: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
-  tools: 'M4 8h15l-4-4M20 16H5l4 4',
   pencil: 'M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4',
   pause: 'M9 6v12M15 6v12',
   play: 'M8 5l11 7-11 7z',

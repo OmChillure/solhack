@@ -8,8 +8,8 @@ export const rpcSubscriptions = createSolanaRpcSubscriptions(RPC_URL.replace(/^h
 
 /** SOL, as Jupiter names it (the wrapped-SOL mint; Jupiter wraps and unwraps native SOL itself). */
 export const SOL_MINT = 'So11111111111111111111111111111111111111112'
-/** LI.FI's address for native SOL, for cross-chain transfers. */
-export const LIFI_SOL = '11111111111111111111111111111111'
+/** Native SOL in a balance list (the System Program address), as the backend's portfolio expects. */
+export const NATIVE_SOL = '11111111111111111111111111111111'
 export const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
 export const USDT_MINT = 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB'
 /** Dollar stablecoins: an amount in these reads as dollars. */
@@ -52,7 +52,7 @@ interface ParsedTokenAccount {
 
 const TOKEN_PROGRAMS = ['TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA', 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb'] as const
 
-/** One balance of a wallet: SOL (as LI.FI's native-SOL address) or a token, in smallest units. */
+/** One balance of a wallet: SOL (as the native-SOL address) or a token, in smallest units. */
 export interface WalletBalance {
   mint: string
   amount: string
@@ -78,13 +78,13 @@ export async function getWalletBalances(owner: string): Promise<WalletBalance[]>
     }
   }
   const out = [...byMint.values()].filter((b) => b.amount !== '0')
-  if (sol.value > 0n) out.push({ mint: LIFI_SOL, amount: sol.value.toString(), decimals: 9 })
+  if (sol.value > 0n) out.push({ mint: NATIVE_SOL, amount: sol.value.toString(), decimals: 9 })
   return out
 }
 
 /** SOL or any SPL / Token-2022 balance of `owner`. A mint the wallet has never held reads as null. */
 export async function getBalance(owner: string, mint: string): Promise<Balance | null> {
-  if (mint === SOL_MINT || mint === LIFI_SOL) {
+  if (mint === SOL_MINT || mint === NATIVE_SOL) {
     const { value } = await rpc.getBalance(address(owner)).send()
     return { amount: value, decimals: 9 }
   }
@@ -133,7 +133,7 @@ interface ParsedMint {
 
 /** The mint's live multiplier (a scheduled new one counts once its time has come); 1 for SOL and plain tokens. */
 export async function getScale(mint: string): Promise<Scale> {
-  if (mint === SOL_MINT || mint === LIFI_SOL) return UNSCALED
+  if (mint === SOL_MINT || mint === NATIVE_SOL) return UNSCALED
   const { value } = await rpc.getAccountInfo(address(mint), { encoding: 'jsonParsed' }).send()
   const cfg = (value?.data as ParsedMint | undefined)?.parsed?.info?.extensions?.find((e) => e.extension === 'scaledUiAmountConfig')?.state
   if (!cfg) return UNSCALED

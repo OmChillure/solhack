@@ -13,13 +13,12 @@ const menuItem =
   'flex items-center w-full h-[34px] py-0 px-[10px] border-0 rounded-[6px] bg-transparent [font:inherit] text-[14px] text-left no-underline cursor-pointer hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none'
 
 
-export type Section = 'funds' | 'assets' | 'portfolio' | 'tools'
+export type Section = 'funds' | 'assets' | 'portfolio'
 
 const SECTIONS: { id: Section; label: string }[] = [
   { id: 'funds', label: 'Funds' },
   { id: 'assets', label: 'Assets' },
   { id: 'portfolio', label: 'Portfolio' },
-  { id: 'tools', label: 'Tools' },
 ]
 
 export function Topbar({
