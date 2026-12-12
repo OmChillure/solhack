@@ -22,6 +22,7 @@ export function NetWorthCard<P extends string>({
   actions,
   loading,
   empty,
+  pnl,
 }: {
   total: number
   series: [number, number][]
@@ -33,6 +34,8 @@ export function NetWorthCard<P extends string>({
   loading?: boolean
   /** Shown in place of the change and chart when the wallet holds nothing. */
   empty?: ReactNode
+  /** All-time profit or loss from the wallet's trades; null when it couldn't be worked out. */
+  pnl?: { realized: number; unrealized: number } | null
 }) {
   const first = series[0]?.[1]
   const change = first && series.length > 1 ? { usd: total - first, pct: (total / first - 1) * 100 } : null
@@ -47,7 +50,6 @@ export function NetWorthCard<P extends string>({
         <div className="grid gap-2 min-w-0">
           <div className="flex items-center gap-2">
             <span className="text-[15px] font-medium text-fg-2">Net worth</span>
-            {!empty && <PeriodMenu periods={periods} value={period} onChange={(p) => (onPeriod(p), setHover(null))} />}
           </div>
           <span className="text-[46px] leading-none font-semibold tracking-[-0.035em] tabular-nums max-phone:text-[36px]">{usd(shown ? shown[1] : total)}</span>
           {empty ? (
@@ -70,13 +72,52 @@ export function NetWorthCard<P extends string>({
         </div>
         <div className="flex gap-2">{actions}</div>
       </div>
+      {!empty && pnl && <PnlStrip pnl={pnl} total={total} />}
     </section>
     {!empty && (
-      <section className="overflow-hidden rounded-[20px] border border-hair bg-surface pt-2" aria-label="Net worth over time">
-        <Area series={series} up={up} onHover={setHover} loading={loading} />
+      <section className="relative rounded-[20px] border border-hair bg-surface" aria-label="Net worth over time">
+        <div className="flex justify-end px-5 pt-4 max-phone:px-4">
+          <PeriodMenu periods={periods} value={period} onChange={(p) => (onPeriod(p), setHover(null))} />
+        </div>
+        <div className="overflow-hidden rounded-b-[19px]">
+          <Area series={series} up={up} onHover={setHover} loading={loading} />
+        </div>
       </section>
     )}
     </>
+  )
+}
+
+/** All-time PnL: the total, up or down, with what's still held and what's been sold. */
+function PnlStrip({ pnl, total }: { pnl: { realized: number; unrealized: number }; total: number }) {
+  const all = pnl.realized + pnl.unrealized
+  // Return on what the current holdings cost.
+  const cost = total - pnl.unrealized
+  const pct = cost > 0 ? (all / cost) * 100 : null
+  const Item = ({ label, v, big }: { label: string; v: number; big?: boolean }) => {
+    const up = v >= -0.005
+    return (
+      <div className="grid gap-1 min-w-0">
+        <span className="text-[13px] text-fg-3">{label}</span>
+        <span className={cx('inline-flex items-center gap-[6px] font-semibold tabular-nums', big ? 'text-[20px]' : 'text-[16px]', up ? 'text-good-text' : 'text-bad-text')}>
+          <svg width={big ? 11 : 9} height={big ? 11 : 9} viewBox="0 0 10 10" aria-hidden="true" className={up ? '' : 'rotate-180'}>
+            <path d="M5 1.5 9 8H1z" fill="currentColor" />
+          </svg>
+          {up ? '+' : '−'}
+          {usd(Math.abs(v))}
+          {big && pct != null && <span className="text-[14px] font-medium">({up ? '+' : '−'}{Math.abs(pct).toFixed(2)}%)</span>}
+        </span>
+      </div>
+    )
+  }
+  return (
+    <div className="grid grid-cols-[auto_auto_auto] justify-start gap-x-10 gap-y-3 px-6 py-4 border-t border-hair max-phone:px-4 max-phone:grid-cols-2 max-phone:gap-x-6">
+      <div className="max-phone:col-span-2">
+        <Item label="Profit and loss, all time" v={all} big />
+      </div>
+      <Item label="On what you hold" v={pnl.unrealized} />
+      <Item label="From sales" v={pnl.realized} />
+    </div>
   )
 }
 
@@ -111,7 +152,7 @@ function PeriodMenu<P extends string>({ periods, value, onChange }: { periods: r
         </svg>
       </button>
       {open && (
-        <div role="listbox" aria-label="Period" className="absolute left-0 top-9 z-10 w-[168px] p-[6px] rounded-[12px] border border-hair bg-surface shadow-[0_12px_32px_rgba(0,0,0,0.10)] animate-fade">
+        <div role="listbox" aria-label="Period" className="absolute right-0 top-9 z-10 w-[168px] p-[6px] rounded-[12px] border border-hair bg-surface shadow-[0_12px_32px_rgba(0,0,0,0.10)] animate-fade">
           {periods.map((p) => (
             <button
               key={p.key}

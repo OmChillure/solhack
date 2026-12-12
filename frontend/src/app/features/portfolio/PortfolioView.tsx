@@ -130,6 +130,7 @@ export function PortfolioView({ onOpenCoin }: { onOpenCoin: (id: string) => void
         onPeriod={setPeriod}
         periodWords={PERIOD_WORDS[period]}
         loading={!DEMO_ON && chart.isLoading}
+        pnl={DEMO_ON ? { unrealized: rows.reduce((t, r) => t + (r.pnl ?? 0), 0), realized: 184.5 } : p?.pnl}
         actions={
           <>
             <ActionTile label="Receive" onClick={() => setReceive(true)} disabled={!wallet}>
@@ -277,6 +278,11 @@ function TopHoldings({ rows, total, onOpenCoin }: { rows: Row[]; total: number; 
         <h3 className="m-0 text-[15px] font-semibold">Top holdings</h3>
         <span className="min-w-[24px] h-[22px] px-[7px] grid place-items-center rounded-full bg-surface-3 text-[12px] font-medium tabular-nums text-fg-2">{rows.length}</span>
       </div>
+      <div className="flex items-center gap-3 px-5 py-2 border-t border-hair text-[12px] text-fg-3">
+        <span className="flex-1">Asset</span>
+        <span className="w-[112px] text-right max-phone:hidden">Profit / loss</span>
+        <span className="w-[104px] text-right max-phone:w-auto">Value</span>
+      </div>
       <ul className="m-0 p-0 list-none border-t border-hair">
         {shown.map((r) => {
           const open = r.coinId ? () => onOpenCoin(r.coinId!) : undefined
@@ -294,15 +300,27 @@ function TopHoldings({ rows, total, onOpenCoin }: { rows: Row[]; total: number; 
                   <span className="text-[14px] font-medium truncate">{r.name}</span>
                   <span className="flex items-center gap-[6px] text-[12px] text-fg-3">
                     {r.symbol}
-                    <span className={badge()}>{SECTOR_LABEL[r.sector]}</span>
+                    <span className={cx(badge(), 'max-phone:hidden')}>{SECTOR_LABEL[r.sector]}</span>
                   </span>
                 </div>
-                <div className="grid justify-items-end">
+                <div className="max-phone:hidden">
+                  <HoldingPnl pnl={r.pnl} value={r.value} />
+                </div>
+                <div className="grid justify-items-end w-[104px] max-phone:w-auto">
                   <span className="text-[14px] font-semibold tabular-nums">{usd(r.value)}</span>
-                  <span className="flex items-baseline gap-2 text-[12px] tabular-nums">
+                  <span className="flex items-baseline gap-2 text-[12px] tabular-nums max-phone:hidden">
                     <span className="text-fg-3">{((r.value / total) * 100).toFixed(1)}%</span>
                     {r.sector !== 'cash' && <Change value={r.change24h} />}
                   </span>
+                  {r.pnl != null && (
+                    <span className={cx('hidden max-phone:inline-flex items-center gap-1 text-[12px] font-medium tabular-nums', r.pnl >= -0.005 ? 'text-good-text' : 'text-bad-text')}>
+                      <svg width="7" height="7" viewBox="0 0 10 10" aria-hidden="true" className={r.pnl >= -0.005 ? '' : 'rotate-180'}>
+                        <path d="M5 1.5 9 8H1z" fill="currentColor" />
+                      </svg>
+                      {r.pnl >= -0.005 ? '+' : '−'}
+                      {usd(Math.abs(r.pnl))}
+                    </span>
+                  )}
                 </div>
               </div>
             </li>
@@ -320,6 +338,26 @@ function TopHoldings({ rows, total, onOpenCoin }: { rows: Row[]; total: number; 
         </button>
       )}
     </section>
+  )
+}
+
+/** One holding's profit or loss, up or down, with its return on what it cost. */
+function HoldingPnl({ pnl, value }: { pnl: number | null; value: number }) {
+  if (pnl == null) return <span className="w-[112px] text-right text-[13px] text-fg-3">—</span>
+  const up = pnl >= -0.005
+  const cost = value - pnl
+  const pct = cost > 0 ? (pnl / cost) * 100 : null
+  return (
+    <div className={cx('grid justify-items-end w-[112px] tabular-nums', up ? 'text-good-text' : 'text-bad-text')}>
+      <span className="inline-flex items-center gap-1 text-[13px] font-semibold">
+        <svg width="8" height="8" viewBox="0 0 10 10" aria-hidden="true" className={up ? '' : 'rotate-180'}>
+          <path d="M5 1.5 9 8H1z" fill="currentColor" />
+        </svg>
+        {up ? '+' : '−'}
+        {usd(Math.abs(pnl))}
+      </span>
+      {pct != null && <span className="text-[12px]">{up ? '+' : '−'}{Math.abs(pct).toFixed(2)}%</span>}
+    </div>
   )
 }
 
