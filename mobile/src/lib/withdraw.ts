@@ -1,5 +1,6 @@
 import {
   address,
+  type Address,
   appendTransactionMessageInstructions,
   compileTransaction,
   createNoopSigner,
@@ -27,13 +28,32 @@ export function checkSolanaAddress(text: string, self?: string | null): AddressC
   return { ok: true }
 }
 
+/** What a transfer needs from Solana: read before a wallet is opened, so nothing waits on the network while it's on screen. */
+export interface TransferPrep {
+  blockhash: Awaited<ReturnType<ReturnType<typeof rpc.getLatestBlockhash>['send']>>['value']
+  /** The mint's token program (classic or Token-2022); absent for SOL. */
+  tokenProgram?: Address
+  /** The slot the blockhash was read at: wallets that send the transaction (Phantom) require it. */
+  slot: number
+}
+
+export async function prepareTransfer(mint: string): Promise<TransferPrep> {
+  const [{ value: blockhash, context }, info] = await Promise.all([
+    rpc.getLatestBlockhash().send(),
+    mint === SOL_MINT || mint === LIFI_SOL ? Promise.resolve(null) : rpc.getAccountInfo(address(mint), { encoding: 'base64' }).send(),
+  ])
+  if (info && !info.value) throw new Error('Could not read this token on Solana.')
+  return { blockhash, tokenProgram: info?.value?.owner, slot: Number(context.slot) }
+}
+
 /**
  * An unsigned transaction moving `amount` (raw units) of `mint` from `owner` to `to`, encoded for
  * the wallet to sign and send. SOL is a plain transfer; a token goes from the owner's token
  * account to the recipient's, which is created first if it doesn't exist (the owner pays its
- * rent). The token program (classic or Token-2022) is read from the mint.
+ * rent). With `prep` it makes no network calls.
  */
-export async function buildWithdrawTx({ owner, to, mint, amount, decimals }: { owner: string; to: string; mint: string; amount: bigint; decimals: number }): Promise<Uint8Array> {
+export async function buildWithdrawTx({ owner, to, mint, amount, decimals, prep }: { owner: string; to: string; mint: string; amount: bigint; decimals: number; prep?: TransferPrep }): Promise<Uint8Array> {
+  const { blockhash, tokenProgram } = prep ?? (await prepareTransfer(mint))
   const signer = createNoopSigner(address(owner))
   const dest = address(to)
 
@@ -42,18 +62,15 @@ export async function buildWithdrawTx({ owner, to, mint, amount, decimals }: { o
     instructions = [getTransferSolInstruction({ source: signer, destination: dest, amount })]
   } else {
     const mintAddr = address(mint)
-    const info = await rpc.getAccountInfo(mintAddr, { encoding: 'base64' }).send()
-    if (!info.value) throw new Error('Could not read this token on Solana.')
-    const tokenProgram = info.value.owner
-    const [source] = await findAssociatedTokenPda({ owner: address(owner), mint: mintAddr, tokenProgram })
-    const [destination] = await findAssociatedTokenPda({ owner: dest, mint: mintAddr, tokenProgram })
+    const program = tokenProgram!
+    const [source] = await findAssociatedTokenPda({ owner: address(owner), mint: mintAddr, tokenProgram: program })
+    const [destination] = await findAssociatedTokenPda({ owner: dest, mint: mintAddr, tokenProgram: program })
     instructions = [
-      await getCreateAssociatedTokenIdempotentInstructionAsync({ payer: signer, owner: dest, mint: mintAddr, tokenProgram }),
-      getTransferCheckedInstruction({ source, mint: mintAddr, destination, authority: signer, amount, decimals }, { programAddress: tokenProgram }),
+      await getCreateAssociatedTokenIdempotentInstructionAsync({ payer: signer, owner: dest, mint: mintAddr, tokenProgram: program }),
+      getTransferCheckedInstruction({ source, mint: mintAddr, destination, authority: signer, amount, decimals }, { programAddress: program }),
     ]
   }
 
-  const { value: blockhash } = await rpc.getLatestBlockhash().send()
   const message = pipe(
     createTransactionMessage({ version: 0 }),
     (m) => setTransactionMessageFeePayerSigner(signer, m),

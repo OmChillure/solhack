@@ -1,24 +1,23 @@
-import { useLoginWithOAuth, useLoginWithSiws } from '@privy-io/expo'
+import { useLoginWithSiws } from '@privy-io/expo'
 import { router } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { env } from '../env'
 import { useAuth } from '../hooks/useAuth'
-import { signInWithWallet, walletSignInError } from '../lib/seeker'
-import { Btn, IconButton, Muted, Note, Row, T, TapeMark } from '../ui/core'
+import { isSeeker, signInWithWallet, WALLET_TITLE, walletError } from '../lib/seeker'
+import { Btn, Faint, IconButton, Muted, Note, Row, T, TapeMark } from '../ui/core'
 import { useColors } from '../ui/theme'
 
 const leave = () => (router.canGoBack() ? router.back() : router.replace('/'))
 
-/** Sign in with the Seeker wallet, Google or X. The account is the same one the website uses. */
+/** Sign in with Seed Vault on a Seeker, or any Solana wallet app elsewhere. The account is the same one the website uses. */
 export default function SignInScreen() {
   const c = useColors()
   const inset = useSafeAreaInsets()
   const { authenticated } = useAuth()
-  const oauth = useLoginWithOAuth()
   const siws = useLoginWithSiws()
-  const [busy, setBusy] = useState<'wallet' | 'google' | 'twitter' | null>(null)
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -26,29 +25,16 @@ export default function SignInScreen() {
   }, [authenticated])
 
   async function withWallet() {
-    setBusy('wallet')
+    setBusy(true)
     setError(null)
     try {
       const from = { domain: new URL(env.siteUrl).host, uri: env.siteUrl }
       const { message, signature } = await signInWithWallet(async (address) => (await siws.generateMessage({ wallet: { address }, from })).message)
-      await siws.login({ message, signature, wallet: { walletClientType: 'seeker', connectorType: 'mobile_wallet_adapter' } })
+      await siws.login({ message, signature, wallet: { walletClientType: isSeeker ? 'seeker' : 'mobile_wallet_adapter', connectorType: 'mobile_wallet_adapter' } })
     } catch (err) {
-      setError(walletSignInError(err))
+      setError(walletError(err))
     } finally {
-      setBusy(null)
-    }
-  }
-
-  async function withOAuth(provider: 'google' | 'twitter') {
-    setBusy(provider)
-    setError(null)
-    try {
-      await oauth.login({ provider })
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err)
-      setError(/cancel|dismiss/i.test(msg) ? null : msg)
-    } finally {
-      setBusy(null)
+      setBusy(false)
     }
   }
 
@@ -64,9 +50,8 @@ export default function SignInScreen() {
       </View>
       <View style={{ gap: 10 }}>
         {error && <Note tone="error">{error}</Note>}
-        <Btn label={busy === 'wallet' ? 'Waiting for your wallet…' : 'Continue with Seeker wallet'} disabled={!!busy} onPress={withWallet} />
-        <Btn kind="ghost" label={busy === 'google' ? 'Opening Google…' : 'Continue with Google'} disabled={!!busy} onPress={() => withOAuth('google')} />
-        <Btn kind="ghost" label={busy === 'twitter' ? 'Opening X…' : 'Continue with X'} disabled={!!busy} onPress={() => withOAuth('twitter')} />
+        <Btn label={busy ? `Waiting for ${WALLET_TITLE}…` : `Continue with ${WALLET_TITLE}`} disabled={busy} onPress={withWallet} />
+        <Faint size={12} style={{ textAlign: 'center' }}>{isSeeker ? 'Seed Vault approves it on this phone.' : 'Opens a Solana wallet app on this phone, like Phantom or Solflare.'} It only signs a message: nothing is sent.</Faint>
       </View>
     </View>
   )

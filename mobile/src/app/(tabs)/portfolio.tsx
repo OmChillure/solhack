@@ -6,11 +6,12 @@ import { useFunds } from '../../features/funds/api'
 import { ISSUER_LABEL } from '../../features/funds/format'
 import { LogoStack } from '../../features/funds/parts'
 import { usePortfolio, usePortfolioChart, type ChartScope } from '../../features/portfolio/api'
+import { DepositSheet } from '../../features/portfolio/DepositSheet'
 import { WithdrawSheet } from '../../features/portfolio/WithdrawSheet'
 import { useAuth } from '../../hooks/useAuth'
 import { shortAddr, timeAgo, usdCompact } from '../../lib/format'
 import { AreaChart } from '../../ui/charts'
-import { AssetIcon, Badge, Change, CopyButton, ErrorNote, Faint, font, Icon, Muted, Page, Panel, PanelHead, Row, Segmented, Sheet, SignInPanel, Skeleton, T, Tabs, TapeAvatar, type IconName } from '../../ui/core'
+import { AssetIcon, Badge, Change, CopyButton, ErrorNote, Faint, font, Icon, Muted, Page, Panel, PanelHead, Row, Segmented, SignInPanel, Skeleton, T, Tabs, TapeAvatar, type IconName } from '../../ui/core'
 import { useColors } from '../../ui/theme'
 
 const PERIODS = [
@@ -64,7 +65,7 @@ function Portfolio() {
   const [period, setPeriod] = useState<Period>('30')
   const [scope, setScope] = useState<ChartScope>('all')
   const [tab, setTab] = useState<'assets' | 'funds'>('assets')
-  const [sheet, setSheet] = useState<'receive' | 'withdraw' | null>(null)
+  const [sheet, setSheet] = useState<'deposit' | 'withdraw' | null>(null)
   const [scrub, setScrub] = useState<number | null>(null)
   const p = portfolio.data
   const chart = usePortfolioChart(period, scope, !!p && p.totalValue > 0)
@@ -113,7 +114,7 @@ function Portfolio() {
               {up ? '▲' : '▼'} {usd(Math.abs(change.usd))} ({Math.abs(change.pct).toFixed(2)}%) <Faint size={14}>{PERIODS.find((x) => x.key === period)!.words}</Faint>
             </T>
           ) : (
-            <Faint size={14}>{total <= 0 ? 'Nothing here yet. Tap Receive to add USDC.' : shown <= 0 ? (scope === 'funds' ? 'No funds yet.' : 'No stocks yet.') : ' '}</Faint>
+            <Faint size={14}>{total <= 0 ? 'Nothing here yet. Tap Deposit to add USDC.' : shown <= 0 ? (scope === 'funds' ? 'No funds yet.' : 'No stocks yet.') : ' '}</Faint>
           )}
           {total > 0 && <Segmented value={scope} options={SCOPES} onChange={(v) => (setScope(v), setScrub(null))} label="Show performance of" />}
         </View>
@@ -128,7 +129,7 @@ function Portfolio() {
       </Panel>
 
       <Row gap={10}>
-        <Action icon="receive" label="Receive" onPress={() => setSheet('receive')} />
+        <Action icon="receive" label="Deposit" onPress={() => setSheet('deposit')} />
         <Action icon="withdraw" label="Withdraw" onPress={() => setSheet('withdraw')} disabled={!lines.some((l) => l.symbol === 'USDC' && l.value > 0)} />
       </Row>
 
@@ -162,15 +163,7 @@ function Portfolio() {
         </Panel>
       )}
 
-      {sheet === 'receive' && (
-        <Sheet title="Receive" onClose={() => setSheet(null)}>
-          <Muted>Your Tape wallet address on Solana. Tokens sent from other networks won’t arrive.</Muted>
-          <Row style={{ padding: 16, borderRadius: 12, backgroundColor: c.surface2 }}>
-            <T w={500} selectable style={{ flex: 1 }}>{p.wallet}</T>
-            <CopyButton text={p.wallet} label="Copy address" />
-          </Row>
-        </Sheet>
-      )}
+      {sheet === 'deposit' && <DepositSheet tapeWallet={p.wallet} onClose={() => setSheet(null)} />}
       {sheet === 'withdraw' && <WithdrawSheet onClose={() => setSheet(null)} />}
     </Page>
   )

@@ -1,4 +1,4 @@
-import { address, createSolanaRpc, getBase58Decoder, getBase64Decoder, getBase64Encoder, isSolanaError, SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR, type Base64EncodedWireTransaction } from '@solana/kit'
+import { address, createSolanaRpc, signature as asSignature, getBase58Decoder, getBase64Decoder, getBase64Encoder, isSolanaError, SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR, type Base64EncodedWireTransaction } from '@solana/kit'
 import { env } from '../env'
 
 /** Mainnet RPC. The public endpoint is rate-limited; set EXPO_PUBLIC_SOLANA_RPC_URL for real use. */
@@ -184,4 +184,19 @@ export async function sendSigned(signed: Uint8Array): Promise<string> {
     const refused = isSolanaError(err) && !(isSolanaError(err, SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR) && err.context.statusCode >= 500)
     throw refused ? err : new MaybeSentError(id)
   }
+}
+
+/** Waits up to 30 seconds for Solana to confirm. "unknown" is not a failure: it may still land. */
+export async function waitForConfirmation(sig: string): Promise<'confirmed' | 'failed' | 'unknown'> {
+  for (let i = 0; i < 20; i++) {
+    await new Promise((r) => setTimeout(r, 1500))
+    try {
+      const s = (await rpc.getSignatureStatuses([asSignature(sig)]).send()).value[0]
+      if (s?.err) return 'failed'
+      if (s?.confirmationStatus === 'confirmed' || s?.confirmationStatus === 'finalized') return 'confirmed'
+    } catch {
+      /* a busy RPC: ask again */
+    }
+  }
+  return 'unknown'
 }

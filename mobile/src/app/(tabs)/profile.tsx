@@ -6,6 +6,7 @@ import { useMe } from '../../hooks/queries'
 import { useAuth } from '../../hooks/useAuth'
 import { useTapeSigner, useTapeWallet } from '../../hooks/useTapeWallet'
 import { shortAddr, timeAgo, usdPrice } from '../../lib/format'
+import { WALLET_TITLE } from '../../lib/seeker'
 import { AssetIcon, Badge, Btn, CopyButton, ErrorNote, Faint, Line, Muted, Note, Page, Panel, Row, SignInPanel, Skeleton, T, TextLink } from '../../ui/core'
 import { useTheme } from '../../ui/theme'
 
@@ -16,7 +17,7 @@ export default function ProfileScreen() {
   const { mode, toggle } = useTheme()
   return (
     <Page>
-      {!ready ? <Skeleton height={200} /> : authenticated ? <Account /> : <SignInPanel title="Sign in to Tape" body="Use Google, X or your Seeker wallet. Your Tape wallet is created on first sign-in." />}
+      {!ready ? <Skeleton height={200} /> : authenticated ? <Account /> : <SignInPanel title="Sign in to Tape" body={`Sign in with ${WALLET_TITLE}. Your Tape wallet is created on first sign-in.`} />}
       <Btn kind="ghost" label={mode === 'dark' ? 'Light mode' : 'Dark mode'} onPress={toggle} />
       <View style={{ alignItems: 'center' }}>
         <TextLink label="Data by CoinGecko API" href="https://www.coingecko.com/en/api" />
