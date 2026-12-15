@@ -31,6 +31,9 @@ const FRESH_MS = 20_000
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : 'Something went wrong')
 
+/** Privy refuses to add a signer the wallet already has (one signer serves every fund): that's fine. */
+const alreadyAdded = (err: unknown) => err instanceof Error && /duplicate signer/i.test(err.message)
+
 /** Small costs in cents: a fraction of a cent reads as "< $0.01", not eight decimals. */
 const cents = (v: number) => (v <= 0 ? '$0.00' : v < 0.01 ? '< $0.01' : `$${v.toFixed(2)}`)
 
@@ -102,7 +105,9 @@ export function FundTradeCard({ slug, listed, minWeight }: { slug: string; liste
     try {
       if (req.side === 'buy' && auto && canAuto) {
         setPhase({ kind: 'sending', step: 'Allowing Tape to rebalance this fund…' })
-        await addSigners({ address: owner, signers: [{ signerId: signer.data!.signerId! }] })
+        await addSigners({ address: owner, signers: [{ signerId: signer.data!.signerId! }] }).catch((err) => {
+          if (!alreadyAdded(err)) throw err
+        })
         await setAutoRebalance(slug, true)
       }
 
@@ -145,7 +150,9 @@ export function FundTradeCard({ slug, listed, minWeight }: { slug: string; liste
   async function toggleAuto(on: boolean) {
     if (!owner) return
     try {
-      if (on) await addSigners({ address: owner, signers: [{ signerId: signer.data!.signerId! }] })
+      if (on) await addSigners({ address: owner, signers: [{ signerId: signer.data!.signerId! }] }).catch((err) => {
+        if (!alreadyAdded(err)) throw err
+      })
       await setAutoRebalance(slug, on)
       qc.invalidateQueries({ queryKey: ['funds', slug, 'position'] })
     } catch (err) {

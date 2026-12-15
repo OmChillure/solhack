@@ -31,6 +31,9 @@ const FRESH_MS = 20_000
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : 'Something went wrong')
 
+/** Privy refuses to add a signer the wallet already has (one signer serves every fund): that's fine. */
+const alreadyAdded = (err: unknown) => err instanceof Error && /duplicate signer/i.test(err.message)
+
 /**
  * Buy or sell a whole fund from the Tape wallet: one swap per stock, priced together, approved in
  * one go. On a first buy the user can let Tape rebalance the fund for them: that adds Tape's signer
@@ -78,7 +81,9 @@ export function FundTradeCard({ slug, listed, minWeight }: { slug: string; liste
   }
 
   async function allowTape() {
-    await addSigners({ address: owner!, signers: [{ signerId: signer.data!.signerId!, policyIds: [] }] })
+    await addSigners({ address: owner!, signers: [{ signerId: signer.data!.signerId!, policyIds: [] }] }).catch((err) => {
+      if (!alreadyAdded(err)) throw err
+    })
     await setAutoRebalance(slug, true)
   }
 
