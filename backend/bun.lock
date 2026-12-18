@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "solhack-backend",
+      "name": "tape-backend",
       "dependencies": {
         "@hono/zod-validator": "^0.9.1",
         "@privy-io/node": "^0.42.0",
