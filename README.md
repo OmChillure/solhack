@@ -3,7 +3,7 @@
 Tokenized stocks, ETFs and commodities from every issuer and chain, in one table. Sign in with a
 Solana wallet to keep a watchlist, open charts and see on-chain details for each token.
 
-Live: [solhack-seven.vercel.app](https://tapefunds.com)
+Live: [tapefunds.com](https://tapefunds.com)
 
 | Folder                     | What it is                                                                                     |
 | -------------------------- | ---------------------------------------------------------------------------------------------- |
